@@ -55,7 +55,7 @@ Repères pratiques :
 
 ## Ports
 
-| Port | Rôle | Adaptateur | Faux pour les tests |
+| Port | Rôle | Adaptateur | Fake pour les tests |
 |---|---|---|---|
 | `FrameSource` | fichiers FITS d'une source, en-têtes, empreinte d'un fichier | `FilesystemFrameSource` | `InMemoryFrameSource` |
 | `PixelReader` | facteur ADU d'une image brute | `FitsPixelReader` | `FakePixelReader` |
@@ -72,9 +72,38 @@ Repères pratiques :
 | `PlateSolver` | WCS des images calibrées (séries en parallèle) | `InternalPlateSolver` | `FakePlateSolver` |
 | `AstrometryReport` | `astrometry.md` | `AstrometryReportAdapter` | `RecordingAstrometryReport` |
 
-Les faux sont dans `tests/fakes.py`. Chacun passe les mêmes **tests de contrat** que l'adaptateur
+Les fakes sont dans `tests/fakes.py`. Chacun passe les mêmes **tests de contrat** que l'adaptateur
 réel (`tests/contracts/`), avec le vrai Siril sous le marqueur `siril`. Les tests de cas d'usage
 peuvent donc s'appuyer sur eux.
+
+### Fakes, stubs, spies, mocks : la terminologie
+
+Dans ce projet, **fake** (on garde le mot anglais) désigne toute implémentation d'un port écrite
+pour les tests : les classes `Fake*`, `InMemory*` et `Recording*` de `tests/fakes.py`. Elles évitent
+le réseau, le disque et Siril, et rendent les tests rapides et reproductibles.
+
+Au sens strict, la terminologie courante (G. Meszaros, *xUnit Test Patterns*, reprise par M. Fowler)
+distingue cinq « doublures de test » :
+
+| Terme | Ce que c'est |
+|---|---|
+| dummy | objet passé seulement pour remplir un paramètre, jamais utilisé |
+| stub | renvoie des réponses préparées d'avance, sans logique |
+| spy | stub qui enregistre aussi les appels reçus, vérifiés ensuite par le test |
+| mock | programmé avec les appels attendus et qui échoue lui-même s'ils n'arrivent pas comme prévu (`unittest.mock`, `assert_called_once_with`) |
+| fake | vraie implémentation qui fonctionne, mais simplifiée (en mémoire au lieu du disque ou du réseau) |
+
+Nos classes mélangent ces genres. Par exemple :
+- `InMemoryArtifactStore` est un fake au sens strict : le dossier de travail fonctionne, dans un dictionnaire.
+- `FakeStarCatalog` filtre comme le vrai catalogue (cône, magnitude, tri), sur une liste fixe : fake et spy (`calls`).
+- `FakePlateSolver` ne résout rien : il fabrique une WCS d'après l'en-tête. C'est un stub et un spy.
+- Les `Recording*` sont des spies : ils notent ce qu'on leur demande d'écrire.
+
+**Pas de mock au sens strict, par choix.** Les tests vérifient le résultat (ce qui est écrit, ce qui
+est renvoyé, les appels enregistrés), pas la façon d'appeler les ports. Ils restent donc valables quand
+on réorganise le code. Les tests de contrat garantissent en plus que chaque fake se comporte comme le
+vrai adaptateur. Pour remplacer ponctuellement une bibliothèque tierce, on utilise `monkeypatch` comme
+un stub : par exemple `requests.Session.request` dans le test qui fige le comportement de pyvo.
 
 ## Configuration
 
@@ -88,11 +117,11 @@ peuvent donc s'appuyer sur eux.
 
 Exemple : l'astrométrie (faite au jalon M3 en suivant ces étapes : `domain/astrometry.py`, `domain/stars.py`, `domain/qa/astrometry.py`, `application/astrometry.py`, `adapters/plate_solver.py`, `adapters/star_catalog.py`).
 1. **Domaine** : les décisions et les calculs purs, comme la validation d'une solution WCS ou l'échelle attendue à partir de `FOCALLEN` et `XPIXSZ`, avec leurs tests dans `tests/domain/` (hypothesis si la règle s'y prête, voir plus bas).
-2. **Port** : `PlateSolver` dans `application/ports.py`, et son faux dans `tests/fakes.py`.
-3. **Cas d'usage** : `application/astrometry.py` (cache, provenance, publication via `ArtifactStore`), testé avec les faux dans `tests/application/`.
-4. **Adaptateur** : `adapters/astap.py` (ou astrometry.net), avec un test de contrat faux/réel dans `tests/contracts/`, sous un marqueur s'il faut l'outil installé.
+2. **Port** : `PlateSolver` dans `application/ports.py`, et son fake dans `tests/fakes.py`.
+3. **Cas d'usage** : `application/astrometry.py` (cache, provenance, publication via `ArtifactStore`), testé avec les fakes dans `tests/application/`.
+4. **Adaptateur** : `adapters/astap.py` (ou astrometry.net), avec un test de contrat fake/réel dans `tests/contracts/`, sous un marqueur s'il faut l'outil installé.
 5. **Branchement** : l'étape dans `application/pipeline.py` (`STEPS`, `IMPLEMENTED`, `PipelineServices`) et l'adaptateur dans `cli/bootstrap.py`.
-6. **Bout en bout** : étendre `tests/e2e/minisky.py` (WCS synthétique, faux catalogue), puis mettre à jour les références avec `pytest --update-golden`, en expliquant le changement dans le commit.
+6. **Bout en bout** : étendre `tests/e2e/minisky.py` (WCS synthétique, catalogue CSV synthétique), puis mettre à jour les références avec `pytest --update-golden`, en expliquant le changement dans le commit.
 
 ## Tests
 
@@ -101,7 +130,7 @@ Exemple : l'astrométrie (faite au jalon M3 en suivant ces étapes : `domain/ast
 | `tests/domain/` | règles métier, cas limites, propriétés | `builders.py`, sans disque |
 | `tests/application/` | orchestration : appels des ports, cache, erreurs | `builders.py` + `fakes.py` |
 | `tests/adapters/` | conversion fidèle (FITS, Siril, Markdown, YAML) | `tmp_path`, `fitsgen.py` |
-| `tests/contracts/` | le faux se comporte comme le réel | les deux implémentations |
+| `tests/contracts/` | le fake se comporte comme le réel | les deux implémentations |
 | `tests/e2e/` | la ligne de commande complète sur la mini-session `minisky` (références dans `golden/`) ; données réelles sous `real_data` | Siril sous `siril` |
 | `tests/architecture/` | les règles de ce document | analyse `ast` |
 

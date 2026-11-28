@@ -357,7 +357,7 @@ class FakeStarCatalog:
         self.calls: list[tuple[float, float, float, float]] = []
 
     def describe(self) -> str:
-        return "faux catalogue"
+        return "catalogue fake"
 
     def cone(self, ra: float, dec: float, radius_deg: float, mag_limit: float) -> CatalogStars:
         from varstar.domain.astrometry import angular_sep_arcsec
@@ -384,7 +384,7 @@ class FakePlateSolver:
         self.calls: list[list[str]] = []
 
     def name(self) -> str:
-        return "faux solveur"
+        return "solveur fake"
 
     def solve(self, series: list[list[SolveJob]], catalog: CatalogStars, settings: SolveSettings,
               progress=None) -> dict[str, SolveResult]:

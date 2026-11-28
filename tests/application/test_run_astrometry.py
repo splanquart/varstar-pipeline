@@ -78,7 +78,7 @@ def test_solves_every_calibrated_image(ready):
     assert row["ok"] and row["segment"] == 1 and row["segment_id"] == "2021-09-06/1"
     assert row["header"]["CTYPE1"] == "RA---TAN" and row["calibrated"].endswith(".fits")
     assert "astrometry/astrometry.md" in ready.store.files
-    assert ready.prov.records["astrometry"]["solver"] == "faux solveur"
+    assert ready.prov.records["astrometry"]["solver"] == "solveur fake"
     assert ready.reporter.lines[-1] == "  astrométrie de 6 image(s) (2 groupe(s), 1 étoiles de référence) …"
     qa = ready.store.read_json("qa/qa.json")
     assert qa["astrometry"] == [] and [r["n_solved"] for r in qa["tables"]["astrometry"]] == [3, 3]
