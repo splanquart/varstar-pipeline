@@ -445,7 +445,7 @@ def solve_field(stars: Stars, catalog: CatalogStars, hint: SolveHint, s: SolveSe
     (count, parity, th, tx, ty), f = best
     if count < min_vote:
         return failed(f"aucune correspondance entre les étoiles et le catalogue (meilleur vote : {count} étoiles) — "
-                      "pointage ou échelle de l'en-tête faux ?", **base)
+                      "pointage incorrect ou mauvaise échelle de l'en-tête ?", **base)
 
     # 2. Refine: affine fit, nearest-neighbour matching with a shrinking radius (all stars).
     c, sn = math.cos(th), math.sin(th)
