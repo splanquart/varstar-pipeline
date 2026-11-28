@@ -37,7 +37,7 @@ Construire par jalons (SPEC §10), dans l'ordre. À la fin de chaque jalon : tes
 
 ## Architecture (hexagonale, vérifiée par `tests/architecture/test_layers.py`)
 - `domain/` (règles pures : stdlib, numpy, scipy ; aucune E/S) ← `application/` (cas d'usage + ports `Protocol` dans `ports.py`) ← `adapters/` (FITS, Siril, fichiers, Markdown, YAML) / `cli/` (commandes ; `cli/bootstrap.py` est la **seule** racine de composition).
-- Nouveau besoin externe (solveur astrométrique, Gaia, VSX…) : un port dans `application/ports.py`, un faux dans `tests/fakes.py`, un adaptateur, un test de contrat faux/réel dans `tests/contracts/`, le branchement dans `cli/bootstrap.py`. Détail : `docs/ARCHITECTURE.md`.
+- Nouveau besoin externe (solveur astrométrique, Gaia, VSX…) : un port dans `application/ports.py`, un fake dans `tests/fakes.py`, un adaptateur, un test de contrat fake/réel dans `tests/contracts/`, le branchement dans `cli/bootstrap.py`. Détail : `docs/ARCHITECTURE.md`.
 - Pas de `print` dans les couches (progression : `Reporter`/`Progress`), configuration typée (`domain/settings.py`, une dataclass figée par section ; `Settings.raw` pour `config.used.yaml` et les empreintes).
 - Tests par couche (`tests/domain`, `application`, `adapters`, `contracts`, `e2e`, `architecture`) ; couverture bloquante (domaine ≥ 90 %, application ≥ 85 %).
 
