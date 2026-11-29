@@ -51,3 +51,17 @@ def test_rotation_answers_are_parsed_and_checked():
         make_settings(astrometry={"whole_train_rotation_nights": {"hier": True}})
     with pytest.raises(SettingsError, match="AAAA-MM-JJ"):
         make_settings(astrometry={"whole_train_rotation_nights": [True]})
+
+
+def test_catalog_and_photometry_sections_are_typed():
+    from builders import make_settings
+    from varstar.domain.settings import SettingsError
+    cfg = make_settings()
+    assert cfg.catalog.source == "gaia_dr3" and cfg.catalog.mag_limit_g == 14.5          # Q6, DECISIONS D20
+    assert cfg.catalog.contamination_delta_mag == 2.5
+    p = cfg.photometry
+    assert (p.k_aperture, p.extra_apertures, p.annulus_in, p.annulus_out) == (1.5, (1.0, 2.0), 4.0, 7.0)
+    with pytest.raises(SettingsError, match="catalog.mag_limit_g"):
+        make_settings(catalog={"mag_limit_g": "quinze"})
+    with pytest.raises(SettingsError, match="annulus_out doit dépasser"):
+        make_settings(photometry={"annulus_in": 7.0, "annulus_out": 7.0})

@@ -133,6 +133,56 @@
       ]
     }
   },
+  "catalog.json": {
+    "cone": {
+      "dec": 36.11,
+      "mag_limit": 17.0,
+      "ra": 60.44,
+      "radius_deg": 0.09
+    },
+    "contamination_delta_mag": 2.5,
+    "epoch": 2021.6916,
+    "fwhm_max_arcsec": 12.463,
+    "fwhm_median_arcsec": 12.321,
+    "groups": [
+      "2021-09-06_H_300s",
+      "2021-09-06_S_300s",
+      "2021-09-09_H_300s",
+      "2021-09-20_S_300s"
+    ],
+    "mag_limit_g": 14.5,
+    "magnitudes": [
+      {
+        "g_max": 9.0,
+        "g_min": 8.0,
+        "n": 3,
+        "n_contaminated": 3
+      },
+      {
+        "g_max": 10.0,
+        "g_min": 9.0,
+        "n": 7,
+        "n_contaminated": 7
+      }
+    ],
+    "n_contaminated": 10,
+    "n_contaminated_annulus": 10,
+    "n_contaminated_aperture": 0,
+    "n_images": 11,
+    "n_in_every_image": 10,
+    "n_neighbor_pairs": 26,
+    "n_pool": 29,
+    "n_stars": 10,
+    "neighbor_reach_arcsec": 87.24,
+    "radii_arcsec": {
+      "annulus_in": 49.284,
+      "annulus_out": 86.247,
+      "aperture": 18.481
+    },
+    "source": "fichier catalog.csv",
+    "version": 1,
+    "with_proper_motion": true
+  },
   "exit_code": 0,
   "masters.md": [
     "# Masters et masques",
@@ -681,9 +731,9 @@
           "label": "s1 / H",
           "n": 3,
           "n_solved": 3,
-          "orientation_median_deg": 180.59717350077543,
-          "rms_median_arcsec": 0.020011690354165897,
-          "scale_median_arcsec": 3.4878049874817316,
+          "orientation_median_deg": 180.5970824788725,
+          "rms_median_arcsec": 0.1259048557129635,
+          "scale_median_arcsec": 3.4877579676262065,
           "segments": [
             1
           ]
@@ -693,9 +743,9 @@
           "label": "s1 / S",
           "n": 3,
           "n_solved": 3,
-          "orientation_median_deg": 180.59822554429823,
-          "rms_median_arcsec": 0.019273073680207805,
-          "scale_median_arcsec": 3.4876107559926237,
+          "orientation_median_deg": 180.5981327495983,
+          "rms_median_arcsec": 0.12316998927542795,
+          "scale_median_arcsec": 3.4875636772305416,
           "segments": [
             1
           ]
@@ -705,9 +755,9 @@
           "label": "s2 / H",
           "n": 3,
           "n_solved": 3,
-          "orientation_median_deg": 180.5942364631061,
-          "rms_median_arcsec": 0.020427773771376424,
-          "scale_median_arcsec": 3.487736028366177,
+          "orientation_median_deg": 180.59412890781852,
+          "rms_median_arcsec": 0.12226764762956675,
+          "scale_median_arcsec": 3.4876885249726843,
           "segments": [
             1
           ]
@@ -717,9 +767,9 @@
           "label": "s3 / S",
           "n": 3,
           "n_solved": 3,
-          "orientation_median_deg": 180.5621799371167,
-          "rms_median_arcsec": 0.1678868654845332,
-          "scale_median_arcsec": 3.4980333586666,
+          "orientation_median_deg": 180.55214428051602,
+          "rms_median_arcsec": 0.2142977941132868,
+          "scale_median_arcsec": 3.497828133060005,
           "segments": [
             1
           ]
@@ -907,7 +957,7 @@
         {
           "background_median_adu": 985.559814453125,
           "ellipticity_median": 0.0031037321420270825,
-          "fwhm_median_arcsec": 12.322734622896121,
+          "fwhm_median_arcsec": 12.322567288976801,
           "fwhm_median_px": 3.5330036024739018,
           "group": "2021-09-06_H_300s",
           "label": "s1 / H",
@@ -921,7 +971,7 @@
         {
           "background_median_adu": 985.8290405273438,
           "ellipticity_median": 0.00401281662671904,
-          "fwhm_median_arcsec": 12.31946189332076,
+          "fwhm_median_arcsec": 12.319295715995935,
           "fwhm_median_px": 3.532625140429878,
           "group": "2021-09-06_S_300s",
           "label": "s1 / S",
@@ -935,7 +985,7 @@
         {
           "background_median_adu": 985.4031982421875,
           "ellipticity_median": 0.004329067270109954,
-          "fwhm_median_arcsec": 12.319926033432436,
+          "fwhm_median_arcsec": 12.319759795999378,
           "fwhm_median_px": 3.532689820280567,
           "group": "2021-09-09_H_300s",
           "label": "s2 / H",
@@ -949,7 +999,7 @@
         {
           "background_median_adu": 875.3999938964844,
           "ellipticity_median": 0.004413639599493535,
-          "fwhm_median_arcsec": 12.461577268690673,
+          "fwhm_median_arcsec": 12.461406357913035,
           "fwhm_median_px": 3.5625547444024073,
           "group": "2021-09-20_S_300s",
           "label": "s3 / S",
@@ -1019,10 +1069,13 @@
     "  catalogue : fichier catalog.csv, cône de 0.1° autour de RA 60.443°, Dec +36.108° (G < 13) …",
     "  astrométrie de 12 image(s) (4 groupe(s), 36 étoiles de référence) …",
     "  qualité de 12 image(s) (4 groupe(s)) …",
+    "  catalogue : fichier catalog.csv, cône de 0.09° autour de RA 60.440°, Dec +36.110° (G < 17, voisines comprises) …",
+    "  10 étoiles G < 14.5 sur 11 image(s) (époque 2021.692), 10 contaminée(s) par une voisine",
     "Masters : 7 — rapport <TMP>/work_run/masters/masters.md",
     "Images calibrées : 12 (0 groupe(s) déjà à jour) → <TMP>/work_run/calibrated",
     "Astrométrie : 12/12 image(s) résolue(s) (catalogue fichier catalog.csv) — rapport <TMP>/work_run/astrometry/astrometry.md",
     "Qualité : 11/12 image(s) retenue(s), 1 écartée(s), 0 sans astrométrie — détail <TMP>/work_run/qa/qa.md",
+    "Catalogue : 10 étoile(s) G < 14.5 (fichier catalog.csv, époque 2021.69), 10 contaminée(s) par une voisine → <TMP>/work_run/catalog/stars.csv",
     "  Contrôle H1 : 1 fichier(s) rangé(s) dans un dossier qui contredit l'en-tête (l'en-tête fait foi)",
     "  Contrôle H2 : OFFSET absent de tous les en-têtes : impossible de vérifier que darks et lights ont le même offset (seul le contrôle P1 sur les pixels peut le voir)",
     "  Contrôle P9 : darks 300 s, nuit(s) du 09/09 (s2) : capteur à -5.0 °C contre -12.0 °C les autres nuits (ΔT = +7.0 °C) → niveau +12.5 ADU (518.5 contre 506.0 ADU), bruit 9.18 contre 5.97 ADU : courant d'obscurité plus fort (température), pas une fuite de lumière ni un saut d'offset. Ces darks ne sont appariés qu'à des lights à la même température",
@@ -1030,6 +1083,6 @@
     "Contrôles qualité : <TMP>/work_run/qa/qa.md",
     "  Avertissement : masque BPM, niveau local du flat : blocs de 16 px au lieu de 32 px (masks.flat_local_block_px) pour garder au moins 4 blocs par côté sur une image de 96×64 px",
     "  Avertissement : masque d'amp glow : blocs de 16 px au lieu de 64 px (masks.amp_glow_block_px) pour garder au moins 4 blocs par côté sur une image de 96×64 px",
-    "Étapes suivantes pas encore disponibles : catalog, photometry, differential, detect, report"
+    "Étapes suivantes pas encore disponibles : photometry, differential, detect, report"
   ]
 }

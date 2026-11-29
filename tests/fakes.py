@@ -101,6 +101,22 @@ class InMemoryArtifactStore:
     def write_yaml(self, rel: str, data: Any) -> None:
         self.write_text(rel, json.dumps(data, default=str))   # the format does not matter to the use cases
 
+    def write_csv(self, rel: str, columns, rows) -> None:
+        import csv
+        import io
+        buf = io.StringIO()
+        w = csv.writer(buf, lineterminator="\n")
+        w.writerow(columns)
+        for r in rows:
+            w.writerow(["" if r.get(c) is None else ("true" if r.get(c) is True else "false" if r.get(c) is False
+                                                      else r.get(c)) for c in columns])
+        self.write_text(rel, buf.getvalue())
+
+    def read_csv(self, rel: str) -> list[dict[str, str]] | None:
+        import csv
+        import io
+        return [dict(r) for r in csv.DictReader(io.StringIO(self.files[rel]))] if rel in self.files else None
+
     def write_image(self, rel: str, data: np.ndarray) -> None:
         self.images[rel] = np.asarray(data, dtype=np.float32).copy()
         self.writes.append(rel)
@@ -367,7 +383,7 @@ class FakeStarCatalog:
             raise PipelineError(self.error)
         s = self.stars
         keep = (angular_sep_arcsec(s.ra, s.dec, ra, dec) / 3600 <= radius_deg) & (s.mag < mag_limit)
-        return CatalogStars(s.ra[keep], s.dec[keep], s.mag[keep], self.describe()).sorted_by_mag()
+        return s.select(keep, self.describe()).sorted_by_mag()
 
 
 class FakePlateSolver:

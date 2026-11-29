@@ -36,7 +36,7 @@ class Run:
             calibration_tools=lambda: (FakeMasterBuilder(repo), FakeCalibrator(self.store)),
             reporter=RecordingReporter(), start_log=lambda step: None,
             astrometry_tools=lambda: (solver or FakePlateSolver(), FakeStarCatalog()),
-            astrometry_report=RecordingAstrometryReport(), image_measurer=FakeImageMeasurer())
+            astrometry_report=RecordingAstrometryReport(), image_measurer=FakeImageMeasurer(), star_catalog=lambda: FakeStarCatalog())
         self.summary = run_pipeline(ROOT, self.cfg, svc)
         for rel in [r for r in self.store.files if r.startswith(("quality/", "manifests/quality/"))]:
             del self.store.files[rel]

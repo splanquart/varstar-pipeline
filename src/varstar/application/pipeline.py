@@ -1,4 +1,4 @@
-"""Use case « run » : the steps in order, resumable with ``--from`` (steps after « quality » are not implemented).
+"""Use case « run » : the steps in order, resumable with ``--from`` (steps after « catalog » are not implemented).
 
 The adapters are given by the composition root (``varstar.cli.bootstrap``) as ``PipelineServices``.
 """
@@ -13,6 +13,7 @@ from ..domain.calibration import CalibrationSensor, PipelineError, group_key, se
 from ..domain.settings import Settings
 from .astrometry import run_astrometry
 from .calibrate import run_calibrate
+from .catalog import run_catalog
 from .check import run_checks
 from .inventory import load_inventory, run_inventory
 from .masters import load_plan, run_masters
@@ -23,7 +24,7 @@ from .quality import run_quality
 
 STEPS = ["inventory", "check", "masters", "calibrate", "astrometry", "quality", "catalog", "photometry",
          "differential", "detect", "report"]
-IMPLEMENTED = ["inventory", "check", "masters", "calibrate", "astrometry", "quality"]
+IMPLEMENTED = ["inventory", "check", "masters", "calibrate", "astrometry", "quality", "catalog"]
 
 
 @dataclass
@@ -46,6 +47,7 @@ class PipelineServices:
     astrometry_tools: Callable[[], tuple[PlateSolver, StarCatalog]] | None = None
     astrometry_report: AstrometryReport | None = None
     image_measurer: ImageMeasurer | None = None
+    star_catalog: Callable[[], StarCatalog] | None = None   # reference stars of the « catalog » step
 
 
 def check_step(step: str) -> int:
@@ -126,7 +128,17 @@ def run_pipeline(root: Path, cfg: Settings, svc: PipelineServices, from_step: st
                                          provenance=svc.provenance, qa_report=svc.qa_report,
                                          saturation_adu=saturation, progress=say, force=force)
         summary["steps"].append("quality")
+        failed_keys |= set(summary["quality"]["errors"])
 
-    summary["not_implemented"] = [s for s in STEPS[max(start, STEPS.index("quality") + 1):]
+    if start <= STEPS.index("catalog"):
+        if svc.star_catalog is None:
+            raise PipelineError("catalogue de référence non configuré")
+        keys = [k for k in summary["groups"] if k not in failed_keys]
+        svc.start_log("catalog")
+        summary["catalog"] = run_catalog(plan, keys, cfg, inv, catalog=svc.star_catalog(), store=svc.store,
+                                         provenance=svc.provenance, progress=say, force=force)
+        summary["steps"].append("catalog")
+
+    summary["not_implemented"] = [s for s in STEPS[max(start, STEPS.index("catalog") + 1):]
                                   if s not in IMPLEMENTED]
     return summary

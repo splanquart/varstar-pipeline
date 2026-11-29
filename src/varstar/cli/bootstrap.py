@@ -87,6 +87,11 @@ def pipeline_services(source: Path, cfg: Settings, workdir: Path) -> PipelineSer
                    else CsvStarCatalog(Path(a.catalog)))
         return InternalPlateSolver(cfg.runtime.processes), catalog
 
+    def star_catalog():
+        source = cfg.catalog.source
+        return (GaiaTapCatalog(library.root / "catalogs", cfg.astrometry.tap_urls) if source == "gaia_dr3"
+                else CsvStarCatalog(Path(source)))
+
     return PipelineServices(
         store=Workspace(workdir), provenance=ProvenanceStore(workdir), source=FilesystemFrameSource(),
         pixel_reader=FitsPixelReader(), pixel_stats=PixelStatsCache.from_config(workdir, cfg, reporter.progress),
@@ -94,7 +99,8 @@ def pipeline_services(source: Path, cfg: Settings, workdir: Path) -> PipelineSer
         masters_report=MastersReportAdapter(), repo=library,
         references=PixInsightMasters.from_config(cfg, source.resolve()), calibration_tools=calibration_tools,
         reporter=reporter, start_log=step_log(workdir, cfg).start, astrometry_tools=astrometry_tools,
-        astrometry_report=AstrometryReportAdapter(), image_measurer=InternalImageMeasurer(cfg.runtime.processes))
+        astrometry_report=AstrometryReportAdapter(), image_measurer=InternalImageMeasurer(cfg.runtime.processes),
+        star_catalog=star_catalog)
 
 
 def run_pipeline(source: Path, cfg: Settings, workdir: Path, from_step: str = "inventory",

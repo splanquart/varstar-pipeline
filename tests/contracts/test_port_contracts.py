@@ -104,6 +104,19 @@ def test_artifact_store_round_trips(store):
     assert isinstance(store.root, Path)
 
 
+def test_artifact_store_csv_round_trip(store):
+    assert store.read_csv("catalog/stars.csv") is None
+    rows = [{"source_id": "1", "g": 9.5, "bp_rp": None, "contaminated": True, "extra": "ignorée"},
+            {"source_id": "2", "g": 12.25, "bp_rp": 0.8, "contaminated": False}]
+    store.write_csv("catalog/stars.csv", ["source_id", "g", "bp_rp", "contaminated"], rows)
+    assert store.exists("catalog/stars.csv")
+    assert store.read_csv("catalog/stars.csv") == [
+        {"source_id": "1", "g": "9.5", "bp_rp": "", "contaminated": "true"},
+        {"source_id": "2", "g": "12.25", "bp_rp": "0.8", "contaminated": "false"}]
+    store.write_csv("catalog/empty.csv", ["a", "b"], [])
+    assert store.read_csv("catalog/empty.csv") == []
+
+
 def test_artifact_store_writes_images_and_tolerates_dates(store):
     store.write_image("qa/flats/ratio.fits", np.ones((4, 6), dtype=np.float64))
     store.write_json("qa/x.json", {"night": dt.date(2021, 9, 6)})
@@ -350,6 +363,43 @@ def test_star_catalog_contract(star_catalog):
     assert np.all(np.diff(st.mag) >= 0) and st.source
     assert star_catalog.describe()
     assert star_catalog.cone(60.44, 36.11, 0.3, 9.0).n == 1
+
+
+@pytest.fixture(params=["fake", "csv", "gaia-cache"])
+def moving_catalog(request, tmp_path):
+    """The same stars with proper motions and colours (BP−RP missing for star 1, motion for star 2)."""
+    from fakes import FakeStarCatalog
+    from varstar.adapters.star_catalog import CsvStarCatalog, GaiaTapCatalog
+    from varstar.domain.astrometry import CatalogStars
+    pm = {"1": (5.0, -2.0, None), "2": (None, None, 1.2), "3": (0.0, 0.0, 0.5), "4": (1.0, 1.0, 0.7),
+          "5": (0.0, 0.0, 0.1)}
+    if request.param == "fake":
+        def arr(k):
+            return np.array([np.nan if pm[r[0]][k] is None else pm[r[0]][k] for r in CATALOG_ROWS])
+        return FakeStarCatalog(CatalogStars(np.array([r[1] for r in CATALOG_ROWS]), np.array([r[2] for r in CATALOG_ROWS]),
+                                            np.array([r[3] for r in CATALOG_ROWS]), ids=tuple(r[0] for r in CATALOG_ROWS),
+                                            pmra=arr(0), pmdec=arr(1), bp_rp=arr(2)))
+    if request.param == "csv":
+        def cell(v):
+            return "" if v is None else str(v)
+        p = tmp_path / "cat.csv"
+        p.write_text("source_id,ra,dec,phot_g_mean_mag,pmra,pmdec,bp_rp\n" + "".join(
+            f"{i},{r},{d},{m},{','.join(cell(v) for v in pm[i])}\n" for i, r, d, m in CATALOG_ROWS))
+        return CsvStarCatalog(p)
+    def col(k):
+        return np.ma.masked_array([0.0 if pm[r[0]][k] is None else pm[r[0]][k] for r in CATALOG_ROWS],
+                                  mask=[pm[r[0]][k] is None for r in CATALOG_ROWS])
+    table = {"source_id": np.array([int(r[0]) for r in CATALOG_ROWS]), "ra": np.array([r[1] for r in CATALOG_ROWS]),
+             "dec": np.array([r[2] for r in CATALOG_ROWS]), "phot_g_mean_mag": np.array([r[3] for r in CATALOG_ROWS]),
+             "pmra": col(0), "pmdec": col(1), "bp_rp": col(2)}
+    return GaiaTapCatalog(tmp_path / "catalogs", ["https://tap.example/tap"], fetch=lambda url, q: (table, False))
+
+
+def test_star_catalog_keeps_proper_motions_and_colours(moving_catalog):
+    st = moving_catalog.cone(60.44, 36.11, 0.3, 13.0)
+    assert list(st.ids) == ["2", "1"]                     # brightest first: the columns follow
+    assert np.isnan(st.pmra[0]) and np.isnan(st.pmdec[0]) and st.bp_rp[0] == 1.2
+    assert (st.pmra[1], st.pmdec[1]) == (5.0, -2.0) and np.isnan(st.bp_rp[1])
 
 
 # --------------------------------------------------------------------------- PlateSolver
