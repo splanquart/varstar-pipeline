@@ -10,7 +10,7 @@ from hypothesis import strategies as st
 
 from builders import make_settings, make_solution
 from varstar.domain.astrometry import CatalogStars, angular_sep_arcsec
-from varstar.domain.catalog import (GAIA_EPOCH, Footprint, Radii, build_catalog, contaminated_in_image,
+from varstar.domain.catalog import (GAIA_EPOCH, Footprint, Radii, at_epoch, build_catalog, contaminated_in_image,
                                     contamination_zone, coverage,
                                     field_cone, is_contaminating, julian_year, magnitude_histogram, mean_epoch,
                                     neighbor_pairs, propagate)
@@ -61,6 +61,18 @@ def test_propagate_applies_the_proper_motion():
     # No proper-motion column at all: positions unchanged.
     plain = stars([10.0], [5.0], [9.0])
     assert propagate(plain, 2021.7) == (pytest.approx([10.0]), pytest.approx([5.0]))
+
+
+def test_at_epoch_moves_the_positions_and_keeps_the_rest():
+    s = stars([10.0, 20.0], [0.0, 5.0], [9, 10], pmra=[1000.0, np.nan], pmdec=[0.0, np.nan], bp_rp=[0.8, 1.2],
+              ids=("1", "2"))
+    moved = at_epoch(s, GAIA_EPOCH + 2)
+    assert (moved.ra[0] - 10.0) * 3600 == pytest.approx(2.0) and moved.ra[1] == 20.0
+    assert moved.ids == s.ids and moved.mag is s.mag and moved.pmra is s.pmra and moved.source == "test"
+    assert s.ra[0] == 10.0                                     # the input is not modified
+    assert at_epoch(s, GAIA_EPOCH) is s
+    empty = s.select(np.zeros(2, bool))
+    assert at_epoch(empty, 2021.7) is empty
 
 
 @given(st.floats(-80, 80), st.floats(-500, 500), st.floats(-500, 500), st.floats(-20, 20))

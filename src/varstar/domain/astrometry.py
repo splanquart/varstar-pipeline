@@ -23,7 +23,8 @@ from scipy.spatial import cKDTree
 from .settings import AstrometrySettings
 from .stars import Stars, detect_stars
 
-ASTROMETRY_VERSION = 2   # 2: vote reaches past the saturated stars (sept23 OIII)
+ASTROMETRY_VERSION = 3   # 2: vote reaches past the saturated stars (sept23 OIII)
+                         # 3: Gaia positions moved to the mean date of each group (#31)
 
 
 # =========================================================================== projection

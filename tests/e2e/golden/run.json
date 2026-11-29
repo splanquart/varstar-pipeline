@@ -173,11 +173,11 @@
     "n_neighbor_pairs": 26,
     "n_pool": 29,
     "n_stars": 10,
-    "neighbor_reach_arcsec": 87.24,
+    "neighbor_reach_arcsec": 87.242,
     "radii_arcsec": {
-      "annulus_in": 49.284,
-      "annulus_out": 86.247,
-      "aperture": 18.481
+      "annulus_in": 49.285,
+      "annulus_out": 86.248,
+      "aperture": 18.482
     },
     "source": "fichier catalog.csv",
     "version": 1,
@@ -731,9 +731,9 @@
           "label": "s1 / H",
           "n": 3,
           "n_solved": 3,
-          "orientation_median_deg": 180.5970824788725,
-          "rms_median_arcsec": 0.1259048557129635,
-          "scale_median_arcsec": 3.4877579676262065,
+          "orientation_median_deg": 180.597173230594,
+          "rms_median_arcsec": 0.020074088828276687,
+          "scale_median_arcsec": 3.48780484922526,
           "segments": [
             1
           ]
@@ -743,9 +743,9 @@
           "label": "s1 / S",
           "n": 3,
           "n_solved": 3,
-          "orientation_median_deg": 180.5981327495983,
-          "rms_median_arcsec": 0.12316998927542795,
-          "scale_median_arcsec": 3.4875636772305416,
+          "orientation_median_deg": 180.59822527071867,
+          "rms_median_arcsec": 0.01919307656888155,
+          "scale_median_arcsec": 3.4876106176500716,
           "segments": [
             1
           ]
@@ -755,9 +755,9 @@
           "label": "s2 / H",
           "n": 3,
           "n_solved": 3,
-          "orientation_median_deg": 180.59412890781852,
-          "rms_median_arcsec": 0.12226764762956675,
-          "scale_median_arcsec": 3.4876885249726843,
+          "orientation_median_deg": 180.59423634947635,
+          "rms_median_arcsec": 0.020433311641579847,
+          "scale_median_arcsec": 3.4877359725156913,
           "segments": [
             1
           ]
@@ -767,9 +767,9 @@
           "label": "s3 / S",
           "n": 3,
           "n_solved": 3,
-          "orientation_median_deg": 180.55214428051602,
-          "rms_median_arcsec": 0.2142977941132868,
-          "scale_median_arcsec": 3.497828133060005,
+          "orientation_median_deg": 180.5622448923478,
+          "rms_median_arcsec": 0.1678476051999802,
+          "scale_median_arcsec": 3.4980342527523054,
           "segments": [
             1
           ]
@@ -957,7 +957,7 @@
         {
           "background_median_adu": 985.559814453125,
           "ellipticity_median": 0.0031037321420270825,
-          "fwhm_median_arcsec": 12.322567288976801,
+          "fwhm_median_arcsec": 12.322734131966792,
           "fwhm_median_px": 3.5330036024739018,
           "group": "2021-09-06_H_300s",
           "label": "s1 / H",
@@ -971,7 +971,7 @@
         {
           "background_median_adu": 985.8290405273438,
           "ellipticity_median": 0.00401281662671904,
-          "fwhm_median_arcsec": 12.319295715995935,
+          "fwhm_median_arcsec": 12.31946140498053,
           "fwhm_median_px": 3.532625140429878,
           "group": "2021-09-06_S_300s",
           "label": "s1 / S",
@@ -985,7 +985,7 @@
         {
           "background_median_adu": 985.4031982421875,
           "ellipticity_median": 0.004329067270109954,
-          "fwhm_median_arcsec": 12.319759795999378,
+          "fwhm_median_arcsec": 12.319925836682197,
           "fwhm_median_px": 3.532689820280567,
           "group": "2021-09-09_H_300s",
           "label": "s2 / H",
@@ -999,7 +999,7 @@
         {
           "background_median_adu": 875.3999938964844,
           "ellipticity_median": 0.004413639599493535,
-          "fwhm_median_arcsec": 12.461406357913035,
+          "fwhm_median_arcsec": 12.461577970311854,
           "fwhm_median_px": 3.5625547444024073,
           "group": "2021-09-20_S_300s",
           "label": "s3 / S",
@@ -1067,7 +1067,7 @@
     "  calibration s2 / H (3 images) …",
     "  calibration s3 / S (3 images) …",
     "  catalogue : fichier catalog.csv, cône de 0.1° autour de RA 60.443°, Dec +36.108° (G < 13) …",
-    "  astrométrie de 12 image(s) (4 groupe(s), 36 étoiles de référence) …",
+    "  astrométrie de 12 image(s) (4 groupe(s), 36 étoiles de référence, époque 2021.68, 2021.69, 2021.72) …",
     "  qualité de 12 image(s) (4 groupe(s)) …",
     "  catalogue : fichier catalog.csv, cône de 0.09° autour de RA 60.440°, Dec +36.110° (G < 17, voisines comprises) …",
     "  10 étoiles G < 14.5 sur 11 image(s) (époque 2021.692), 10 contaminée(s) par une voisine",

@@ -79,6 +79,12 @@ Résultat sur sept06 :
 
 Sur l'ensemble de 2021 : **170/170 images résolues** en 27 s, une fois le cas de l'OIII de sept23 corrigé. Le fond de ciel y est fort et beaucoup d'étoiles brillantes saturent : le vote compte désormais aussi les étoiles du catalogue qui correspondent à ces étoiles saturées écartées.
 
+**Époque du catalogue (issue #31, 29/11/2026).** Le solveur ne compare plus les étoiles détectées aux positions Gaia de 2016,0. Pour chaque groupe (nuit, filtre, pose), les positions sont d'abord ramenées à la date moyenne de ses images, avec les mouvements propres et la même fonction que l'étape `catalog` (`domain.catalog.propagate`).
+- L'époque est calculée **par groupe**, et non sur toute la série. Elle ne dépend ainsi que des images du groupe, et un groupe en cache garde la même époque quand une autre nuit s'ajoute à l'exécution. Elle fait partie de l'empreinte du groupe. Un groupe sans date prend l'époque moyenne de l'exécution ; sans aucune date, les positions restent en 2016,0 (avertissement dans le journal).
+- L'époque est arrondie à 0,01 an, soit moins de 5 mas d'erreur pour une étoile qui se déplace de 1″/an. Les groupes d'une même nuit partagent donc un seul catalogue et un seul appel au solveur.
+- `ASTROMETRY_VERSION` passe à 3, ce qui invalide les solutions en cache. L'époque est écrite dans `astrometry/<groupe>.json` et dans `provenance.json`.
+- Résultat sur sept06 (époque 2021,68) : les résidus baissent sur les 29 images, de 0,322″ à 0,310″ en médiane pour H et de 0,311″ à 0,303″ pour S. Le nombre d'étoiles appariées (300) et les segments ne changent pas. Dans le catalogue de l'étape `catalog`, 3 étoiles en bord de champ perdent une image de couverture. Sur `minisky`, les résidus médians reviennent de 0,12″ à 0,02″.
+
 Les images calibrées **ne sont pas modifiées** : la WCS de chaque image (mots-clés FITS, SIP compris) est enregistrée dans `astrometry/<groupe>.json`. `astrometry.engine` n'accepte que `internal` ; brancher Siril ou ASTAP plus tard demandera un adaptateur `PlateSolver` (tests de contrat compris).
 
 **D18 — Rotation de tout le train optique entre le 02/09 et le 06/09 (réponse à Q7, 28/11/2026).**
