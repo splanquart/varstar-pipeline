@@ -34,7 +34,7 @@ Principes :
 | P3 | Niveau des flats hors 15–85 % de la dynamique ; flats saturés | flats sous- ou surexposés | ✅ |
 | P4 | **Forme du master flat comparée à la session voisine** (rapport des deux flats : anneaux de poussière, gradient, rotation) | poussière déplacée, caméra tournée ou démontée → flats non partageables | ✅ (rapports dans `qa/flats/ratio_*.fits` ; binning `qa.flat_compare_bin` réduit puis blocs de 16 px binés réduits pour garder 4 blocs par côté, avec un item `info` ([#4](https://github.com/splanquart/varstar-pipeline/issues/4)), contrôle sauté avec un item `info` si l'image binée fait moins de 12 px ; une erreur devient un item `error` sans arrêter le pipeline, [#2](https://github.com/splanquart/varstar-pipeline/issues/2)) |
 | P5 | Darks : nombre de pixels chauds et amplitude de l'amp glow comparés à la bibliothèque | dérive du capteur, mauvaise température | ⬜ |
-| P6 | Lights : fond de ciel anormal (Lune, aube, nuages), fraction saturée, traînées | images à écarter avant la photométrie | ⬜ (prévu M3/M4 « qualité ») |
+| P6 | Lights : fond de ciel anormal (Lune, aube, nuages), fraction saturée, traînées ; images écartées (FWHM, nombre d'étoiles) | images à écarter avant la photométrie | ✅ (étape `quality`, sur les images calibrées : FWHM > 1,8 × la médiane du groupe ou étoiles < 50 % de la meilleure image → écartée ; fond > 1,5 × la médiane, > 0,1 % de pixels saturés, ellipticité > 0,3 → signalés, écartés seulement si ajoutés à `quality.reject_on` ; traînées = étoiles allongées ; traînées de satellites : [#29](https://github.com/splanquart/varstar-pipeline/issues/29)) |
 | P8 | Médiane des lights − niveau des darks appariés (fond de ciel brut) | darks plus hauts que les lights → offset différent (inopérant si le fond de ciel est fort : ≈ 600–4000 ADU en 2021) | ✅ |
 | P9 | **Darks à une autre température** : écart de niveau entre séries de même pose, avec une température CCD moyenne différente de plus de `matching.temp_tolerance_c`, dans le même sens que l'écart de température (testé avant P1/P2) | courant d'obscurité plus fort (refroidissement pas tenu), qui ressemble à une fuite de lumière (excès non uniforme, bruit en plus) ; conseil : vérifier le refroidissement, refaire les darks à la bonne température | ✅ ([#3](https://github.com/splanquart/varstar-pipeline/issues/3)) |
 | P7 | Facteur ADU détecté (×4) identique sur toutes les séries | changement de mode de lecture / bits | ✅ (chaque calibration + 3 lights par groupe) |
@@ -60,9 +60,9 @@ Principes :
 
 ## Mise en œuvre
 
-- Règles dans `src/varstar/domain/qa/` (`headers`, `raw`, `calibrated`, `astrometry`) ; paramètres dans la section `qa:` de la configuration (`astrometry:` pour A2 et A5).
+- Règles dans `src/varstar/domain/qa/` (`headers`, `raw`, `calibrated`, `astrometry`, `quality`) ; paramètres dans la section `qa:` de la configuration (`astrometry:` pour A2 et A5, `quality:` pour P6).
 - `varstar check <dossier>` : en-têtes + pixels bruts (statistiques sous-échantillonnées mises en cache par fichier dans `qa/frame_stats.json`, ≈ 20 s pour 740 images la première fois). `--headers-only` ne lit aucun pixel. Code de sortie 3 s'il y a une erreur.
-- `varstar run` : étape `check` entre `inventory` et `masters` ; contrôles C1/C3 après `calibrate` ; A1–A5 après `astrometry` (aussi dans `astrometry/astrometry.md`).
+- `varstar run` : étape `check` entre `inventory` et `masters` ; contrôles C1/C3 après `calibrate` ; A1–A5 après `astrometry` (aussi dans `astrometry/astrometry.md`) ; P6 à l'étape `quality` (section 5 de `qa/qa.md`, tableau par groupe et liste des images écartées).
 - Rapports : `qa/qa.md` (détail + tableaux : niveau des darks par nuit, fond brut, flats successifs, images calibrées) ; sections « Contrôles qualité » en tête de `inventory.md` (en-têtes) et `masters.md` (en-têtes + bruts).
 - Les niveaux sont des moyennes écrêtées (5 σ) et non des médianes : les valeurs brutes sont des multiples de 4 ADU, ce qui quantifie les médianes.
 

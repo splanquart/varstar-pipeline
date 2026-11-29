@@ -2,7 +2,7 @@
 
 The YAML files are read by ``varstar.adapters.config_loader``. ``Settings.from_dict`` checks the
 merged configuration (unknown keys, wrong types) and explains every problem in French.
-Sections of milestones not built yet (quality, photometry…) stay as plain dicts in ``raw``.
+Sections of milestones not built yet (catalog, photometry…) stay as plain dicts in ``raw``.
 ``raw`` is also what is written to config.used.yaml and provenance.json, and what the cache
 fingerprints hash: it is never modified.
 """
@@ -129,6 +129,20 @@ class AstrometrySettings:
 
 
 @dataclass(frozen=True)
+class QualitySettings:
+    fwhm_max_factor: float
+    min_star_fraction: float
+    zp_drop_max_mag: float                  # used by the « differential » step (needs the photometry)
+    reject_on: tuple[str, ...]              # criteria that reject an image (the others are only flagged)
+    background_max_factor: float
+    saturated_frac_max: float
+    ellipticity_max: float
+    detect_sigma: float
+    max_stars: int
+    shape_stars: int
+
+
+@dataclass(frozen=True)
 class RuntimeSettings:
     processes: int
     log_level: str
@@ -136,7 +150,8 @@ class RuntimeSettings:
 
 TYPED_SECTIONS = {"paths": PathsSettings, "siril": SirilSettings, "inventory": InventorySettings,
                   "matching": MatchingSettings, "masters": MastersSettings, "masks": MasksSettings,
-                  "qa": QASettings, "astrometry": AstrometrySettings, "runtime": RuntimeSettings}
+                  "qa": QASettings, "astrometry": AstrometrySettings, "quality": QualitySettings,
+                  "runtime": RuntimeSettings}
 
 
 @dataclass(frozen=True, eq=False)
@@ -149,6 +164,7 @@ class Settings:
     masks: MasksSettings
     qa: QASettings
     astrometry: AstrometrySettings
+    quality: QualitySettings
     runtime: RuntimeSettings
     raw: Mapping[str, Any]                  # the merged configuration, as read (never modified)
 
@@ -190,6 +206,8 @@ def _section(name: str, cls: type, data: Mapping[str, Any]) -> Any:
             values[key] = _night_answers(f"{name}.{key}", data[key])
         elif name == "astrometry" and key == "engine":
             values[key] = _engine(data[key])
+        elif name == "quality" and key == "reject_on":
+            values[key] = _reject_on(data[key])
         elif name == "siril" and key == "python_init_guard":
             values[key] = _guard_mode(data[key])
         else:
@@ -236,6 +254,18 @@ def _engine(value: Any) -> str:
         raise SettingsError(f"Configuration invalide : astrometry.engine = {value!r} (moteurs disponibles : "
                             f"{', '.join(ENGINES)} ; Siril et ASTAP ne sont pas branchés, voir DECISIONS D17)")
     return str(value)
+
+
+REJECT_CRITERIA = ("fwhm", "stars", "background", "saturation", "elongation")
+
+
+def _reject_on(value: Any) -> tuple[str, ...]:
+    items = _convert("quality.reject_on", value, tuple[str, ...])
+    bad = [v for v in items if v not in REJECT_CRITERIA]
+    if bad:
+        raise SettingsError(f"Configuration invalide : quality.reject_on : critère(s) inconnu(s) {', '.join(bad)} "
+                            f"(critères : {', '.join(REJECT_CRITERIA)})")
+    return tuple(dict.fromkeys(items))
 
 
 def _night_answers(where: str, raw: Any) -> tuple[tuple[dt.date, bool], ...]:

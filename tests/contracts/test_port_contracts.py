@@ -386,3 +386,46 @@ def test_plate_solver_contract(plate_solver):
     no = out[jobs[1].path]
     assert not no.ok and no.reason == "RA/DEC absents" and no.solution is None
     assert solver.name()
+
+
+# --------------------------------------------------------------------------- ImageMeasurer
+
+
+@pytest.fixture(params=["fake", "real"])
+def image_measurer(request, tmp_path):
+    import math
+
+    from fakes import FakeImageMeasurer
+    from varstar.adapters.image_quality import InternalImageMeasurer
+    from varstar.domain.quality import ImageMeasure
+    shape, sigma = (120, 180), 1.5
+    rng = np.random.default_rng(5)
+    img = rng.normal(1000.0, 5.0, shape)
+    yy, xx = np.indices(shape, dtype=float)
+    for y in range(20, 101, 30):
+        for x in range(20, 161, 35):
+            img += 25000 / (2 * math.pi * sigma ** 2) * np.exp(-((xx - x) ** 2 + (yy - y) ** 2) / (2 * sigma ** 2))
+    p = tmp_path / "cal.fits"
+    fits.writeto(p, img.astype(np.float32))
+    missing = str(tmp_path / "absent.fits")
+    fwhm = 2.3548 * sigma
+    if request.param == "fake":
+        truth = ImageMeasure(n_stars=15, n_shape=15, fwhm_px=fwhm, ellipticity=0.01, background_adu=1000.0,
+                             noise_adu=5.0)
+        measurer = FakeImageMeasurer(truth, {"absent": ImageMeasure.failed("image calibrée introuvable")})
+    else:
+        measurer = InternalImageMeasurer(1)
+    return measurer, [str(p), missing], fwhm
+
+
+def test_image_measurer_contract(image_measurer):
+    from varstar.domain.quality import MeasureSettings
+    measurer, (path, missing), fwhm = image_measurer
+    out = measurer.measure([path, missing], MeasureSettings())
+    assert list(out) == [path, missing]
+    m = out[path]
+    assert m.ok and m.n_stars == 15 and abs(m.fwhm_px - fwhm) < 0.05 and m.ellipticity < 0.05
+    assert abs(m.background_adu - 1000.0) < 2
+    no = out[missing]
+    assert not no.ok and no.error == "image calibrée introuvable" and no.fwhm_px is None
+    assert measurer.name()

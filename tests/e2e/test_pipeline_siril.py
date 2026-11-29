@@ -105,10 +105,12 @@ def test_end_to_end_level_a(tmp_path):
     assert len(list((tmp_path / "lib").rglob("master.fits"))) == 3
     # --from calibrate reuses the plan.
     again = run_pipeline(root, cfg, wd, from_step="calibrate")
-    assert again["steps"] == ["calibrate", "astrometry"]
+    assert again["steps"] == ["calibrate", "astrometry", "quality"]
     # These frames have no RA/DEC: no blind solving, every image is reported as not solved (A1).
     assert again["astrometry"]["n_solved"] == 0
     assert [i["check"] for i in again["astrometry"]["qa"]] == ["A1"]
+    # Measured all the same, but not usable for the photometry (no WCS): not counted as rejected.
+    assert again["quality"]["n_unsolved"] == 3 and again["quality"]["n_rejected"] == 0
 
 
 def test_scaled_dark_level_b(tmp_path):

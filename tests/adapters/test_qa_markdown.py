@@ -12,6 +12,8 @@ REPORT = {
                    "fixer l'offset", {"delta_adu": 25.0}).to_dict()],
     "calibrated": [QAItem("C3", "error", "sept06 / H : fond calibré négatif sur 1/3 image(s)",
                           ["light/H/a.fits"]).to_dict()],
+    "quality": [QAItem("P6", "warning", "sept06 / H : 1/3 image(s) écartée(s) avant la photométrie — FWHM trop "
+                       "forte (1)", ["/raw/light/H/b.fits"], "étoiles étalées", "refaire l'autofocus").to_dict()],
     "tables": {
         "dark_levels": [{"set": "DARK-300s-20210902", "kind": "DARK", "exptime": 300.0, "night": "2021-09-02", "n": 5,
                          "level_adu": 516.0, "sigma_adu": 12.0, "mean_ccd_temp": -12.0, "folders": ["dark/a"]},
@@ -24,6 +26,14 @@ REPORT = {
         "calibrated": [{"group": "g1", "label": "sept06 / H", "n": 3, "background_min_adu": -4.0,
                         "background_median_adu": 12.0, "sigma_median_adu": 5.0, "ampglow_excess_median_adu": None,
                         "frac_nan_max": 0.0, "frac_zero_max": 0.0}],
+        "quality": [{"group": "g1", "label": "sept06 / H", "n": 3, "n_ok": 2, "n_rejected": 1, "n_unsolved": 0,
+                     "fwhm_median_px": 1.62, "fwhm_median_arcsec": 5.65, "ellipticity_median": 0.15,
+                     "background_median_adu": 1350.4, "n_stars_median": 8100.0, "n_stars_best": 8348},
+                    {"group": "g2", "label": "oct08 / S", "n": 1, "n_ok": 0, "n_rejected": 1, "n_unsolved": 0,
+                     "fwhm_median_px": None, "fwhm_median_arcsec": None, "ellipticity_median": None,
+                     "background_median_adu": None, "n_stars_median": None, "n_stars_best": 0}],
+        "quality_rejected": [{"group": "g1", "label": "sept06 / H", "raw": "/raw/light/H/b.fits", "time": "t",
+                              "reasons": ["FWHM 3.20 px > 1.8 × la médiane du groupe (1.62 px)"]}],
     },
 }
 

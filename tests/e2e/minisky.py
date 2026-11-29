@@ -7,7 +7,8 @@ Three nights on a 64×96 px sensor (≈12 kB per frame, ≈45 frames):
 - night ``s2`` (2021-09-09): lights H, flats the next morning, but darks taken with the
   cooler at −5 °C instead of −12 °C: they are rejected (ΔT > tolerance) and the darks of the
   nearest night (s1) are borrowed → level B;
-- night ``s3`` (2021-09-20): lights S and darks, no flat within 7 days → level C.
+- night ``s3`` (2021-09-20): lights S and darks, no flat within 7 days → level C; its last
+  light is blurred (seeing, focus: FWHM 1.6 × the others) and must be rejected by the quality step.
 
 Pixel model (ADU before ×4 quantisation): offset, dark current, read noise, a hot pixel,
 an amp glow corner, a dead pixel (low response), a vignetted flat field, a few Gaussian
@@ -49,6 +50,7 @@ STARS = [((32.0, 48.0), 40000.0), ((15.0, 20.0), 20000.0), ((50.0, 80.0), 30000.
          ((10.0, 45.0), 25000.0), ((12.0, 65.0), 15000.0), ((28.0, 10.0), 18000.0), ((45.0, 25.0), 22000.0),
          ((55.0, 45.0), 16000.0), ((35.0, 70.0), 28000.0), ((40.0, 88.0), 14000.0)]
 STAR_SIGMA = 1.5
+BLURRED_SIGMA = 2.4          # last light of s3: FWHM 1.6 × the others → rejected (quality.fwhm_max_factor 1.5)
 LIGHT_EXP = 300.0
 FLAT_EXP = {"H": 1.13, "S": 2.62}
 
@@ -66,6 +68,9 @@ CONFIG = {
     "runtime": {"processes": 1},
     "paths": {"pixinsight_masters": None},
     "astrometry": {"min_matches": 6, "pointing_tolerance_deg": 0.02, "sip_order": 0},
+    # A blur strong enough for the default 1.8 × the median FWHM would leave too few stars for the plate
+    # solver on these tiny frames (the 16-px background blocks swallow the wide stars).
+    "quality": {"fwhm_max_factor": 1.5},
 }
 
 
@@ -113,12 +118,11 @@ def response() -> np.ndarray:
     return r
 
 
-def stars() -> np.ndarray:
+def stars(sigma: float = STAR_SIGMA) -> np.ndarray:
     y, x = np.indices(SHAPE, dtype=float)
     img = np.zeros(SHAPE)
     for (yc, xc), flux in STARS:
-        img += flux / (2 * np.pi * STAR_SIGMA ** 2) * np.exp(
-            -((y - yc) ** 2 + (x - xc) ** 2) / (2 * STAR_SIGMA ** 2))
+        img += flux / (2 * np.pi * sigma ** 2) * np.exp(-((y - yc) ** 2 + (x - xc) ** 2) / (2 * sigma ** 2))
     return img
 
 
@@ -152,9 +156,11 @@ def flat_maker(exp: float, rng: np.random.Generator) -> Callable[[int], np.ndarr
     return lambda i: q4(_thermal(exp, DARK_CURRENT) + FLAT_LEVEL * response() + rng.normal(0, FLAT_NOISE, SHAPE))
 
 
-def light_maker(rng: np.random.Generator, cosmic: bool = False) -> Callable[[int], np.ndarray]:
+def light_maker(rng: np.random.Generator, cosmic: bool = False,
+                blurred: int | None = None) -> Callable[[int], np.ndarray]:
     def make(i: int) -> np.ndarray:
-        d = _thermal(LIGHT_EXP, DARK_CURRENT) + (SKY + stars()) * response() + thermal_noise(
+        psf = stars(BLURRED_SIGMA if i == blurred else STAR_SIGMA)
+        d = _thermal(LIGHT_EXP, DARK_CURRENT) + (SKY + psf) * response() + thermal_noise(
             LIGHT_EXP, DARK_CURRENT, rng)
         if cosmic and i == 0:
             d[COSMIC] += COSMIC_ADU
@@ -205,7 +211,7 @@ def make_minisky(root: Path) -> Path:
 
     # Night s3 — level C: no flat within 7 days.
     series(root, "light/S/SESSION_s3", "LIGHT", LIGHT_EXP, "2021-09-20T23:00:00", 3, step_s=400, filt="S",
-           make=light_maker(rng), **kw, **sky)
+           make=light_maker(rng, blurred=2), **kw, **sky)
     series(root, "dark/darklight/300s", "DARK", LIGHT_EXP, "2021-09-21T02:00:00", 5, step_s=310, prefix="",
            make=dark_maker(LIGHT_EXP, rng), **kw)
 

@@ -71,6 +71,7 @@ Repères pratiques :
 | `StarCatalog` | étoiles de référence (Gaia DR3 par TAP avec cache disque, ou CSV local) | `GaiaTapCatalog`, `CsvStarCatalog` | `FakeStarCatalog` |
 | `PlateSolver` | WCS des images calibrées (séries en parallèle) | `InternalPlateSolver` | `FakePlateSolver` |
 | `AstrometryReport` | `astrometry.md` | `AstrometryReportAdapter` | `RecordingAstrometryReport` |
+| `ImageMeasurer` | qualité des images calibrées : étoiles, FWHM, ellipticité, fond (en parallèle) | `InternalImageMeasurer` | `FakeImageMeasurer` |
 
 Les fakes sont dans `tests/fakes.py`. Chacun passe les mêmes **tests de contrat** que l'adaptateur
 réel (`tests/contracts/`), avec le vrai Siril sous le marqueur `siril`. Les tests de cas d'usage
@@ -97,6 +98,7 @@ Nos classes mélangent ces genres. Par exemple :
 - `InMemoryArtifactStore` est un fake au sens strict : le dossier de travail fonctionne, dans un dictionnaire.
 - `FakeStarCatalog` filtre comme le vrai catalogue (cône, magnitude, tri), sur une liste fixe : fake et spy (`calls`).
 - `FakePlateSolver` ne résout rien : il fabrique une WCS d'après l'en-tête. C'est un stub et un spy.
+- `FakeImageMeasurer` ne lit aucun pixel : il renvoie des mesures préparées (une par défaut, d'autres pour certains fichiers). C'est un stub et un spy.
 - Les `Recording*` sont des spies : ils notent ce qu'on leur demande d'écrire.
 
 **Pas de mock au sens strict, par choix.** Les tests vérifient le résultat (ce qui est écrit, ce qui

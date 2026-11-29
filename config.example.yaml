@@ -102,10 +102,18 @@ astrometry:                      # M3 : une WCS par image calibrée, sans rééc
   whole_train_rotation_nights: {}  # réponses nuit par nuit (prioritaires), ex. {2021-09-02: true}
   scale_check_pct: 1.0           # A2 : écart d'échelle réelle / en-tête signalé
 
-quality:
-  fwhm_max_factor: 1.8
-  min_star_fraction: 0.5         # rejet si < 50 % des étoiles de la meilleure image
-  zp_drop_max_mag: 0.7
+quality:                         # SPEC §4.5 : mesure de chaque image calibrée, rejet avant la photométrie
+  fwhm_max_factor: 1.8           # rejet si FWHM > 1,8 × la médiane du groupe (nuit, filtre)
+  min_star_fraction: 0.5         # rejet si < 50 % des étoiles de la meilleure image du groupe (nuages, buée)
+  zp_drop_max_mag: 0.7           # chute du point zéro : appliqué à l'étape « differential » (photométrie)
+  reject_on: [fwhm, stars]       # critères qui écartent une image ; les autres (P6) sont seulement signalés
+                                 # critères : fwhm, stars, background, saturation, elongation
+  background_max_factor: 1.5     # P6 : fond > 1,5 × la médiane du groupe (Lune, aube, nuages éclairés)
+  saturated_frac_max: 0.001      # P6 : fraction de pixels saturés (fond saturé, aube)
+  ellipticity_max: 0.3           # P6 : étoiles allongées (traînées : suivi, guidage, vent)
+  detect_sigma: 5.0              # seuil de détection des étoiles comptées
+  max_stars: 50000               # plafond des étoiles comptées (≈ 8000 par image en 2021)
+  shape_stars: 100               # étoiles isolées et non saturées ajustées pour la FWHM et l'ellipticité
 
 catalog:
   source: gaia_dr3
