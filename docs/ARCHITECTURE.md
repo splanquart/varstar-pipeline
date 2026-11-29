@@ -60,7 +60,7 @@ Repères pratiques :
 | `FrameSource` | fichiers FITS d'une source, en-têtes, empreinte d'un fichier | `FilesystemFrameSource` | `InMemoryFrameSource` |
 | `PixelReader` | facteur ADU d'une image brute | `FitsPixelReader` | `FakePixelReader` |
 | `PixelStats` | statistiques rapides, flats binnés, lecture d'images (avec cache) | `PixelStatsCache` | `FakePixelStats` |
-| `ArtifactStore` | dossier de travail : JSON, texte, YAML, images, masques | `Workspace` | `InMemoryArtifactStore` |
+| `ArtifactStore` | dossier de travail : JSON, texte, YAML, tables CSV, images, masques | `Workspace` | `InMemoryArtifactStore` |
 | `ProvenanceRecorder` | empreintes (cache), manifestes, `provenance.json` | `ProvenanceStore` | `FakeProvenance` |
 | `MasterRepository` | bibliothèque de masters partagée | `DiskMasterRepository` | `InMemoryMasterRepository` |
 | `MasterBuilder` | construction des masters | `SirilMasterBuilder` | `FakeMasterBuilder` |
@@ -68,7 +68,7 @@ Repères pratiques :
 | `ReferenceMasters` | masters PixInsight (validation croisée) | `PixInsightMasters` | `FakeReferenceMasters` |
 | `InventoryReport`, `QAReport`, `MastersReport` | `inventory.json/md`, `qa.md`, `masters.md` | `adapters/reporting/*` | `Recording*` |
 | `Reporter` | progression affichée à l'utilisateur | `ConsoleReporter` | `RecordingReporter` |
-| `StarCatalog` | étoiles de référence (Gaia DR3 par TAP avec cache disque, ou CSV local) | `GaiaTapCatalog`, `CsvStarCatalog` | `FakeStarCatalog` |
+| `StarCatalog` | étoiles de référence : Gaia DR3 par TAP avec cache disque, ou CSV local ; mouvements propres et BP−RP quand la source les a (astrométrie, étape `catalog`) | `GaiaTapCatalog`, `CsvStarCatalog` | `FakeStarCatalog` |
 | `PlateSolver` | WCS des images calibrées (séries en parallèle) | `InternalPlateSolver` | `FakePlateSolver` |
 | `AstrometryReport` | `astrometry.md` | `AstrometryReportAdapter` | `RecordingAstrometryReport` |
 | `ImageMeasurer` | qualité des images calibrées : étoiles, FWHM, ellipticité, fond (en parallèle) | `InternalImageMeasurer` | `FakeImageMeasurer` |

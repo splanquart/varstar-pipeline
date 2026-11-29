@@ -79,9 +79,12 @@ Pour chaque image calibrée (étape `quality`, après l'astrométrie) : nombre d
 - Les images écartées sont listées avec la raison (`qa/qa.md`) ; détail par image dans `quality/<groupe>.json`. Les mesures sont en cache par groupe ; les décisions sont reprises à chaque exécution (elles ne coûtent rien).
 
 ### 4.6 Catalogue de référence des étoiles
-- Requête **Gaia DR3** (astroquery/VizieR) sur le champ commun des images, jusqu'à une magnitude limite configurable (défaut : G < 15, à ajuster selon la profondeur réelle).
-- Chaque étoile garde son identifiant Gaia, RA/Dec (époque corrigée du mouvement propre à la date moyenne des observations), G, BP-RP.
-- Signalement des **voisines** : une étoile est marquée « contaminée » si une autre étoile Gaia plus brillante que (G + Δmag) se trouve dans l'anneau de ciel ou à moins de 2 rayons d'ouverture.
+Étape `catalog` (DECISIONS D20).
+- Requête **Gaia DR3** par TAP : le même port `StarCatalog` que l'astrométrie, avec le même cache `<library>/catalogs`, ou un CSV local (`catalog.source`). Elle porte sur l'**union** des images retenues par l'étape `quality` (images avec WCS et statut `ok`). Le cône contient tous les coins des images et descend jusqu'à G < `mag_limit_g` + `contamination_delta_mag`, pour avoir les voisines.
+- Étoiles mesurées : G < `catalog.mag_limit_g` (défaut **14,5**, soit un SNR d'environ 5 par image de 300 s en H/S, Q6), couvertes par au moins une image retenue.
+- Chaque étoile garde son identifiant Gaia, RA/Dec, G, BP−RP, ses mouvements propres et le nombre d'images qui la couvrent. RA/Dec sont ramenées de l'époque 2016,0 à la date moyenne des images retenues grâce au mouvement propre.
+- Signalement des **voisines** : une étoile est marquée « contaminée » si une autre étoile Gaia plus brillante que G + Δmag se trouve dans l'anneau de ciel ou à moins de 2 rayons d'ouverture. Les rayons viennent de la FWHM médiane mesurée par `quality` ; la zone (`aperture` ou `annulus`) est notée. Toutes les voisines sont listées pour que la photométrie puisse refaire ce calcul avec la FWHM de chaque image.
+- Sorties : `catalog/stars.csv`, `catalog/neighbors.csv`, `catalog/catalog.json`, provenance. L'étape est sautée si ses entrées n'ont pas changé.
 
 ### 4.7 Photométrie d'ouverture forcée
 - Positions : RA/Dec Gaia → pixels via la WCS de chaque image, puis recentrage fin optionnel (centroïde limité à ±1 px) pour absorber les petites erreurs de WCS.
@@ -126,6 +129,7 @@ Croisement **VSX** (VizieR `B/vsx/vsx`, rayon ~2 px ≈ 7″) : variable connue 
   calibrated/<session>/<filtre>/*.fits   (float32, non modifiés après calibration)
   astrometry/<groupe>.json               (WCS de chaque image, segments ; astrometry.md)
   quality/<groupe>.json                  (FWHM, ellipticité, fond, étoiles, statut et raisons par image)
+  catalog/stars.csv, neighbors.csv       (étoiles Gaia à mesurer à l'époque des images, voisines ; catalog.json)
   masks/              BPM, amp glow
   photometry/raw_measurements.parquet
   photometry/lightcurves.parquet         (toutes les étoiles, différentiel)

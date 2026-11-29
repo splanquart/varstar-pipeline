@@ -6,7 +6,7 @@ Plain ``typing.Protocol`` classes: any object with these methods fits (adapters,
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, Callable, Iterable, Protocol
+from typing import Any, Callable, Iterable, Mapping, Protocol, Sequence
 
 import numpy as np
 
@@ -76,6 +76,12 @@ class ArtifactStore(Protocol):
     def write_text(self, rel: str, text: str) -> None: ...
 
     def write_yaml(self, rel: str, data: Any) -> None: ...
+
+    def write_csv(self, rel: str, columns: Sequence[str], rows: Iterable[Mapping[str, Any]]) -> None:
+        """CSV table: one row per mapping, ``columns`` in that order; None → empty, booleans → true/false."""
+
+    def read_csv(self, rel: str) -> list[dict[str, str]] | None:
+        """Rows of a CSV table (values as text, empty for None), or None when the file is absent."""
 
     def write_image(self, rel: str, data: np.ndarray) -> None:
         """FITS image (float32), e.g. the flat ratios of the P4 check."""

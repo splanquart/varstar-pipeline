@@ -2,15 +2,39 @@
 
 from __future__ import annotations
 
+import csv
+import io
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterable, Mapping, Sequence
 
 import numpy as np
 import yaml
 from astropy.io import fits
 
 from . import images
+
+
+def _cell(value: Any) -> Any:
+    if value is None:
+        return ""
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    return value
+
+
+def csv_text(columns: Sequence[str], rows: Iterable[Mapping[str, Any]]) -> str:
+    """CSV of ``rows`` (``columns`` in order; None → empty, booleans → true/false, other keys ignored)."""
+    buf = io.StringIO()
+    w = csv.writer(buf, lineterminator="\n")
+    w.writerow(columns)
+    for r in rows:
+        w.writerow([_cell(r.get(c)) for c in columns])
+    return buf.getvalue()
+
+
+def parse_csv_text(text: str) -> list[dict[str, str]]:
+    return [dict(r) for r in csv.DictReader(io.StringIO(text))]
 
 
 class Workspace:
@@ -39,6 +63,13 @@ class Workspace:
 
     def write_yaml(self, rel: str, data: Any) -> None:
         self.write_text(rel, yaml.safe_dump(data, allow_unicode=True, sort_keys=False))
+
+    def write_csv(self, rel: str, columns: Sequence[str], rows: Iterable[Mapping[str, Any]]) -> None:
+        self.write_text(rel, csv_text(columns, rows))
+
+    def read_csv(self, rel: str) -> list[dict[str, str]] | None:
+        p = self.path(rel)
+        return parse_csv_text(p.read_text(encoding="utf-8")) if p.exists() else None
 
     def write_image(self, rel: str, data: np.ndarray) -> None:
         p = self.path(rel)

@@ -107,6 +107,48 @@ Résultat sur sept06 : 29/29 images retenues, FWHM médiane 1,54 px (5,4″, ét
 
 Réponse de l'utilisateur (29/11/2026) : les images allongées sont **écartées** pour 2021. `config.yaml` déclare `quality.reject_on: [fwhm, stars, elongation]` → 161/170 images retenues, 9 écartées : les 6 de sept12 (O et S n'ont plus aucune image ; P6 en erreur), une de sept23 / O et une d'oct07 / H (ellipticité 0,38 et 0,33), et celle de sept24 / S (étoiles). Le défaut du pipeline reste `[fwhm, stars]`.
 
+**D20 — Catalogue de référence : G < 14,5, union des images retenues, voisines listées (issue #19, réponse à Q6, 29/11/2026).**
+
+**Q6, mesure.** Mesure faite sur sept06, sur une image H et une image S de 300 s :
+- étoiles Gaia dans un rayon de 0,6° autour du centre, en pleine nébuleuse ;
+- ouverture de 1,5 × FWHM, anneau de 4 à 7 × FWHM, FWHM de 1,6 px.
+
+| G | SNR médian H | SNR médian S | σ par image |
+|---|---|---|---|
+| 12,0–12,5 | 25 | 31 | 0,04 mag |
+| 13,0–13,5 | 11 | 14 | 0,08–0,10 mag |
+| 14,0–14,5 | 5,0 | 6,3 | 0,17–0,22 mag |
+| 14,5–15,0 | 3,4 | 4,0 | 0,27–0,32 mag |
+| 15,0–15,5 | 2,2 | 2,5 | 0,43–0,50 mag |
+
+Choix de l'utilisateur : **G < 14,5** (`catalog.mag_limit_g`). C'est un SNR d'environ 5 par image, suffisant pour des variations de quelques dixièmes de magnitude. À G = 15, une étoile n'a plus qu'un SNR d'environ 3. Les étoiles de comparaison (`photometry.min_snr` = 20) s'arrêtent vers G ≈ 12,8.
+
+Autres choix de l'étape `catalog` (SPEC §4.6) :
+- **Champ = union** des images retenues par l'étape `quality` (statut `ok`, avec WCS), et non leur intersection, sur choix de l'utilisateur. Une étoile est gardée si au moins une de ces images la couvre ; `n_images` dit combien. Les écarts de pointage entre nuits ne font donc pas perdre les bords du champ. Les groupes mesurés lors d'exécutions précédentes comptent aussi : une exécution sur une seule session ne rétrécit pas le champ.
+- **Une seule requête Gaia** sur un cône qui contient tous les coins des images, jusqu'à G = 14,5 + `contamination_delta_mag` (17,0), pour avoir les voisines. Elle passe par le port `StarCatalog` de M3 et son cache `<library>/catalogs`, et non par astroquery/VizieR. Le cache passe en version 2 : il ajoute `pmra`, `pmdec` et `bp_rp`, et les entrées de version 1 sont ignorées. Les cônes sont téléchargés 0,1° plus larges que demandé, pour qu'un champ un peu décalé retrouve le cache.
+- **Époque** : positions déplacées depuis 2016,0 jusqu'à la date moyenne des images retenues, avec les mouvements propres (mouvement linéaire). Une étoile sans mouvement propre (solution Gaia à 2 paramètres) n'est pas déplacée.
+- **Contamination** : la FWHM vient de l'étape `quality`, comme l'a demandé l'utilisateur. Le marqueur `contaminated` utilise la FWHM médiane des images retenues. Une voisine compte si elle est plus brillante que G + 2,5 et se trouve à moins de 2 rayons d'ouverture ou dans l'anneau. `contamination_zone` vaut `aperture` si une voisine est dans l'ouverture, sinon `annulus`. Toutes les voisines jusqu'à la portée de la plus grande FWHM sont listées dans `catalog/neighbors.csv`. La photométrie (#20) pourra ainsi décider image par image (`domain.catalog.contaminated_in_image`).
+- **Sorties** :
+  - `catalog/stars.csv` (CSV plutôt que Parquet : `pyarrow` n'est pas installé) ;
+  - `catalog/neighbors.csv` ;
+  - `catalog/catalog.json`, avec résumé, cône, époque, rayons et histogramme par magnitude ;
+  - une entrée dans `provenance.json` ;
+  - un manifeste : l'étape est sautée si les WCS, les images retenues, les FWHM, les réglages et la source du catalogue sont inchangés.
+- Sans image retenue ni FWHM, rien n'est écrit. Le résumé en donne la raison, et le pipeline continue.
+
+Résultat sur sept06 (29 images) :
+- 6 225 étoiles G < 14,5, dont 6 014 présentes dans toutes les images ;
+- époque 2021,68, FWHM médiane 5,4″ : ouverture 8,1″, anneau de 21 à 38″ ;
+- 54 048 étoiles Gaia jusqu'à G = 17 dans le cône de 2,45°, téléchargées en 40 s, puis le catalogue est construit en moins d'une seconde.
+
+Sur l'année 2021 (161 images retenues), 6 491 étoiles, dont 5 760 dans toutes les images, et époque 2021,71.
+
+**Contamination fréquente.** Sur sept06, **2 409 étoiles sur 6 225 (39 %)** sont contaminées :
+- 840 par une voisine à moins de 2 rayons d'ouverture ;
+- 1 569 seulement par une voisine dans l'anneau.
+
+La proportion monte avec G : 0 % sous G = 9, 8 % entre 9 et 11, 15 % entre 11 et 12, 28 % entre 12 et 13, 41 % entre 13 et 14, 55 % entre 14 et 14,5. Une voisine dans l'anneau est en partie écartée par la médiane écrêtée du fond. Le sort à réserver au marqueur (exclusion, ou simple signal selon la zone) est à trancher à l'étape `photometry` (#20).
+
 ## Questions ouvertes (à confirmer par l'utilisateur ; défauts entre crochets)
 
 **Q3 — Flats de aout31 pris le 29/08.** Montage inchangé jusqu'au 01/09 ?
@@ -114,6 +156,3 @@ Réponse de l'utilisateur (29/11/2026) : les images allongées sont **écartées
 
 **Q4 — Lights du dossier `removed/`.**
 [Défaut : ignorés. Option `include_removed` pour les réintégrer : un rejet esthétique, par exemple pour un satellite, n'est pas forcément un rejet photométrique.]
-
-**Q6 — Magnitude limite du catalogue Gaia.**
-[Défaut : G < 15, à ajuster au jalon M4 selon la profondeur réelle en 300 s avec un filtre étroit.]

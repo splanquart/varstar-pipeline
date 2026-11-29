@@ -37,7 +37,7 @@ class Run:
             reporter=RecordingReporter(), start_log=lambda step: None,
             astrometry_tools=(lambda: (FakePlateSolver(), FakeStarCatalog())) if tools else None,
             astrometry_report=RecordingAstrometryReport(),
-            image_measurer=FakeImageMeasurer())
+            image_measurer=FakeImageMeasurer(), star_catalog=lambda: FakeStarCatalog())
         self.summary = run_pipeline(ROOT, self.cfg, svc)
         # Start each test from the calibrated images only.
         for rel in [r for r in self.store.files if r.startswith(("astrometry/", "manifests/astrometry/"))]:

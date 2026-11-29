@@ -2,7 +2,7 @@
 
 The YAML files are read by ``varstar.adapters.config_loader``. ``Settings.from_dict`` checks the
 merged configuration (unknown keys, wrong types) and explains every problem in French.
-Sections of milestones not built yet (catalog, photometry…) stay as plain dicts in ``raw``.
+Sections of milestones not built yet (differential, detection…) stay as plain dicts in ``raw``.
 ``raw`` is also what is written to config.used.yaml and provenance.json, and what the cache
 fingerprints hash: it is never modified.
 """
@@ -143,6 +143,25 @@ class QualitySettings:
 
 
 @dataclass(frozen=True)
+class CatalogSettings:
+    source: str                             # gaia_dr3 (TAP, cached in <library>/catalogs) or a CSV path
+    mag_limit_g: float                      # stars measured: G < mag_limit_g (Q6, DECISIONS D20)
+    contamination_delta_mag: float          # neighbour brighter than G + Δ → contaminated
+
+
+@dataclass(frozen=True)
+class PhotometrySettings:
+    k_aperture: float                       # aperture radius, × FWHM
+    extra_apertures: tuple[float, ...]
+    annulus_in: float                       # sky annulus, × FWHM
+    annulus_out: float
+    saturation_frac: float
+    read_noise_e: float
+    recenter_max_px: float
+    min_snr: float
+
+
+@dataclass(frozen=True)
 class RuntimeSettings:
     processes: int
     log_level: str
@@ -151,7 +170,7 @@ class RuntimeSettings:
 TYPED_SECTIONS = {"paths": PathsSettings, "siril": SirilSettings, "inventory": InventorySettings,
                   "matching": MatchingSettings, "masters": MastersSettings, "masks": MasksSettings,
                   "qa": QASettings, "astrometry": AstrometrySettings, "quality": QualitySettings,
-                  "runtime": RuntimeSettings}
+                  "catalog": CatalogSettings, "photometry": PhotometrySettings, "runtime": RuntimeSettings}
 
 
 @dataclass(frozen=True, eq=False)
@@ -165,6 +184,8 @@ class Settings:
     qa: QASettings
     astrometry: AstrometrySettings
     quality: QualitySettings
+    catalog: CatalogSettings
+    photometry: PhotometrySettings
     runtime: RuntimeSettings
     raw: Mapping[str, Any]                  # the merged configuration, as read (never modified)
 
@@ -208,6 +229,11 @@ def _section(name: str, cls: type, data: Mapping[str, Any]) -> Any:
             values[key] = _engine(data[key])
         elif name == "quality" and key == "reject_on":
             values[key] = _reject_on(data[key])
+        elif name == "photometry" and key in ("annulus_in", "annulus_out"):
+            values[key] = _convert(f"{name}.{key}", data[key], hints[key])
+            if key == "annulus_out" and values[key] <= values.get("annulus_in", 0):
+                raise SettingsError("Configuration invalide : photometry.annulus_out doit dépasser "
+                                    "photometry.annulus_in")
         elif name == "siril" and key == "python_init_guard":
             values[key] = _guard_mode(data[key])
         else:

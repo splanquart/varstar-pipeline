@@ -63,7 +63,7 @@ def run(source: Path = SourceArg, config: Optional[Path] = ConfigOpt, workdir: O
         sessions: Optional[str] = typer.Option(None, "--sessions", help="ex. sept06,2021-09-12"),
         filters: Optional[str] = typer.Option(None, "--filters", help="ex. H,S"),
         force: bool = typer.Option(False, "--force", help="Ignorer les caches de l'espace de travail")) -> None:
-    """Pipeline complet (étapes disponibles : inventory, check, masters, calibrate, astrometry, quality)."""
+    """Pipeline complet (étapes disponibles : inventory, check, masters, calibrate, astrometry, quality, catalog)."""
     cfg = settings(config)
     wd = bootstrap.resolve_workdir(source, cfg, workdir)
     split = lambda s: [x.strip() for x in s.split(",") if x.strip()] if s else None  # noqa: E731
@@ -93,6 +93,15 @@ def run(source: Path = SourceArg, config: Optional[Path] = ConfigOpt, workdir: O
         typer.echo(f"Qualité : {qual['n_ok']}/{qual['n_images']} image(s) retenue(s), {qual['n_rejected']} "
                    f"écartée(s), {qual['n_unsolved']} sans astrométrie — détail {wd / 'qa' / 'qa.md'}")
         for key, err in qual["errors"].items():
+            typer.echo(f"  ÉCHEC {key} : {err}", err=True)
+    cat = summary.get("catalog")
+    if cat and cat.get("error"):
+        typer.echo(f"Catalogue : non construit — {cat['error']}", err=True)
+    elif cat:
+        typer.echo(f"Catalogue : {cat['n_stars']} étoile(s) G < {cat['mag_limit_g']:g} ({cat['source']}, époque "
+                   f"{cat['epoch']:.2f}), {cat['n_contaminated']} contaminée(s) par une voisine → "
+                   f"{wd / 'catalog' / 'stars.csv'}")
+        for key, err in cat["errors"].items():
             typer.echo(f"  ÉCHEC {key} : {err}", err=True)
     for d in summary.get("qa", {}).get("header", []) + summary.get("qa", {}).get("raw", []) + (
             cal.get("qa", []) if cal else []) + (ast.get("qa", []) if ast else []) + (

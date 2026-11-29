@@ -61,11 +61,14 @@ def test_gaia_downloads_once_then_uses_the_cache(tmp_path):
     cat = GaiaTapCatalog(tmp_path / "catalogs", ["https://tap.example/tap"], fetch=fetch)
     st = cat.cone(60.44, 36.11, 0.3, 13.0)
     assert list(st.ids) == ["2", "1"] and "tap.example" in st.source
-    assert "CIRCLE('ICRS', 60.440000, 36.110000, 0.3000)" in calls[0][1] and "< 13.00" in calls[0][1]
+    # Downloaded 0.1° wider than asked (pad_deg), filtered to the asked cone.
+    assert "CIRCLE('ICRS', 60.440000, 36.110000, 0.4000)" in calls[0][1] and "< 13.00" in calls[0][1]
     # A smaller cone inside the cached one, not deeper: answered from the cache.
     again = GaiaTapCatalog(tmp_path / "catalogs", ["https://tap.example/tap"], fetch=fetch)
     st2 = again.cone(60.45, 36.11, 0.2, 12.0)
     assert len(calls) == 1 and "cache" in st2.source and list(st2.ids) == ["2", "1"]
+    # The same cone a little off centre (another selection of sessions): still the cache, thanks to the pad.
+    assert "cache" in again.cone(60.47, 36.12, 0.3, 13.0).source and len(calls) == 1
     # Deeper or larger: a new download.
     again.cone(60.44, 36.11, 0.3, 15.0)
     again.cone(60.44, 36.11, 0.9, 13.0)
@@ -145,8 +148,8 @@ def ok_fetch(calls=None):
     return fetch
 
 
-@pytest.mark.parametrize("meta", ["[]", '{"version": 1}', '{"version": 1, "ra": "x", "dec": 36.11, '
-                                  '"radius_deg": 1, "mag_limit": 13}', '{"version": 1, "ra": NaN, "dec": 36.11, '
+@pytest.mark.parametrize("meta", ["[]", '{"version": 2}', '{"version": 2, "ra": "x", "dec": 36.11, '
+                                  '"radius_deg": 1, "mag_limit": 13}', '{"version": 2, "ra": NaN, "dec": 36.11, '
                                   '"radius_deg": 1, "mag_limit": 13}', "\xff\xfe"])
 def test_malformed_cache_metadata_is_skipped(tmp_path, meta, caplog):
     (tmp_path / "gaia_dr3_bad.json").write_bytes(meta.encode("latin-1"))
@@ -243,3 +246,65 @@ def test_pyvo_wraps_connection_errors_and_timeouts(tmp_path, monkeypatch):
         assert exc.value.cause is error
         with pytest.raises(PipelineError, match=f"example.org : {expected}"):
             cat.cone(60.44, 36.11, 0.3, 13.0)
+
+
+# --------------------------------------------------------------------------- proper motions, colour (catalog step)
+
+
+def test_proper_motions_and_colour_round_trip_through_the_cache_csv():
+    t = gaia_table()
+    t["pmra"] = np.ma.masked_array([10.0, -5.5, 0.0, 1.0, 2.0], mask=[0, 0, 1, 0, 0])   # 2-parameter solution
+    t["pmdec"] = np.array([-3.0, 4.25, np.nan, 1.0, 2.0])
+    t["bp_rp"] = np.array([0.8, 1.6, 0.5, np.nan, 1.0])
+    text = table_to_csv(t)
+    assert text.splitlines()[0] == "source_id,ra,dec,phot_g_mean_mag,pmra,pmdec,bp_rp"
+    st = parse_csv(text)
+    assert list(st.pmra[:2]) == [10.0, -5.5] and np.isnan(st.pmra[2]) and np.isnan(st.pmdec[2])
+    assert st.bp_rp[1] == 1.6 and np.isnan(st.bp_rp[3])
+    sub = st.sorted_by_mag()                      # the optional columns follow the stars
+    assert sub.ids[0] == "5" and sub.pmra[0] == 2.0 and sub.bp_rp[0] == 1.0
+
+
+def test_optional_columns_absent_or_unreadable():
+    st = parse_csv(GAIA_CSV)
+    assert st.pmra is None and st.pmdec is None and st.bp_rp is None
+    st = parse_csv("ra,dec,mag,bp_rp\n1,2,3,0.5\n")      # only some of them
+    assert st.bp_rp[0] == 0.5 and st.pmra is None
+    with pytest.raises(ValueError, match="ligne 2, colonne pmra"):
+        parse_csv("ra,dec,mag,pmra\n1,2,3,vite\n")
+    with pytest.raises(ValueError, match="longueurs"):
+        table_to_csv({**gaia_table(), "pmra": np.array([1.0])})
+
+
+def test_cache_entries_of_the_previous_version_are_downloaded_again(tmp_path, caplog):
+    import json
+    caplog.set_level("INFO", logger="varstar")
+    (tmp_path / "gaia_dr3_old.json").write_text(json.dumps(
+        {"version": 1, "ra": 60.44, "dec": 36.11, "radius_deg": 3.0, "mag_limit": 18.0, "service": "x"}))
+    (tmp_path / "gaia_dr3_old.csv").write_text(GAIA_CSV)
+    calls = []
+    t = {**gaia_table(), "pmra": np.zeros(5), "pmdec": np.zeros(5), "bp_rp": np.ones(5)}
+    st = GaiaTapCatalog(tmp_path, ["https://ok/tap"], fetch=lambda u, q: (calls.append(q), (t, False))[1]).cone(
+        60.44, 36.11, 0.3, 13.0)
+    assert len(calls) == 1 and "pmra, pmdec, bp_rp" in calls[0]
+    assert st.pmra is not None and st.bp_rp is not None
+    assert "version précédente" in caplog.text and "illisible" not in caplog.text
+
+
+@pytest.mark.network
+def test_gaia_real_service_gives_proper_motions(tmp_path):
+    cat = GaiaTapCatalog(tmp_path, ["https://gaia.ari.uni-heidelberg.de/tap", "https://gea.esac.esa.int/tap-server/tap"])
+    st = cat.cone(60.44, 36.11, 0.3, 11.0)
+    assert st.n > 5 and st.pmra is not None and np.isfinite(st.pmra).sum() > 0 and np.isfinite(st.bp_rp).sum() > 0
+
+
+def test_table_to_csv_reads_an_astropy_table():
+    """What pyvo really returns: an astropy Table with masked columns (``in`` on a Table looks at the rows)."""
+    from astropy.table import MaskedColumn, Table
+    t = Table({"source_id": [1, 2], "ra": [60.4, 60.5], "dec": [36.1, 36.2], "phot_g_mean_mag": [9.0, 12.5],
+               "pmra": MaskedColumn([3.0, 0.0], mask=[False, True]), "pmdec": [-1.0, 2.0],
+               "bp_rp": MaskedColumn([0.7, 0.0], mask=[True, False])})
+    st = parse_csv(table_to_csv(t))
+    assert st.ids == ("1", "2") and st.pmra[0] == 3.0 and np.isnan(st.pmra[1]) and np.isnan(st.bp_rp[0])
+    old = Table({"source_id": [1], "ra": [60.4], "dec": [36.1], "phot_g_mean_mag": [9.0]})   # version-1 query
+    assert np.isnan(parse_csv(table_to_csv(old)).pmra[0])            # columns written, cells empty

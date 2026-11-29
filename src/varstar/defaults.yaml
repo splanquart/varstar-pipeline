@@ -115,10 +115,10 @@ quality:                         # SPEC §4.5 : mesure de chaque image calibrée
   max_stars: 50000               # plafond des étoiles comptées (≈ 8000 par image en 2021)
   shape_stars: 100               # étoiles isolées et non saturées ajustées pour la FWHM et l'ellipticité
 
-catalog:
-  source: gaia_dr3
-  mag_limit_g: 15.0
-  contamination_delta_mag: 2.5
+catalog:                         # SPEC §4.6 : étoiles Gaia à mesurer (union des images retenues, DECISIONS D20)
+  source: gaia_dr3               # gaia_dr3 (services astrometry.tap_urls, cache <library>/catalogs) ou chemin d'un CSV
+  mag_limit_g: 14.5              # Q6 : G < 14,5 → SNR ≈ 5 par image de 300 s en H/S (mesuré sur sept06)
+  contamination_delta_mag: 2.5   # voisine plus brillante que G + 2,5 à < 2 rayons d'ouverture ou dans l'anneau → contaminée
 
 photometry:
   k_aperture: 1.5                # × FWHM

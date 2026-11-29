@@ -324,6 +324,39 @@ def test_run_quality(siril_run):
 
 
 @pytest.mark.siril
+def test_run_catalog(siril_run):
+    """SPEC §4.6: the planted stars at the epoch of the lights; field = the 11 kept lights; neighbours."""
+    import csv
+    from varstar.domain.astrometry import angular_sep_arcsec
+    res, wd, _, _ = siril_run
+    summary = load(wd / "catalog" / "catalog.json")
+    assert summary["n_images"] == 11 and summary["n_stars"] == len(M.STARS) == summary["n_in_every_image"]
+    assert summary["epoch"] == pytest.approx(M.EPOCH, abs=1e-3) and summary["with_proper_motion"]
+    assert summary["source"] == f"fichier {M.CATALOG_NAME}" and summary["cone"]["mag_limit"] == 17.0
+    assert f"Catalogue : {len(M.STARS)} étoile(s) G < 14.5" in res.output
+    with open(wd / "catalog" / "stars.csv", encoding="utf-8") as fh:
+        stars = {r["source_id"]: r for r in csv.DictReader(fh)}
+    assert set(stars) == {str(1000 + i) for i in range(len(M.STARS))}       # no distractor (all outside)
+    wcs = M.true_wcs()
+    for i, ((yc, xc), _) in enumerate(M.STARS):
+        ra, dec = wcs.pixel_to_world(xc, yc)
+        row = stars[str(1000 + i)]
+        # Moved to the epoch of the lights, the moving star falls back on its planted position.
+        assert float(angular_sep_arcsec(float(row["ra"]), float(row["dec"]), ra, dec)) < 0.01, row
+        assert row["n_images"] == "11"
+    assert stars["1000"]["pmra"] == "60.0" and stars["1001"]["bp_rp"] == ""
+    # Planted stars are ≥ 14 px (49″) apart: some fall in the sky annulus of their neighbours.
+    assert summary["fwhm_median_arcsec"] == pytest.approx(2.3548 * M.STAR_SIGMA * M.TRUE_SCALE_ARCSEC, abs=0.6)
+    with open(wd / "catalog" / "neighbors.csv", encoding="utf-8") as fh:
+        pairs = list(csv.DictReader(fh))
+    assert pairs and all(float(p["sep_arcsec"]) <= summary["neighbor_reach_arcsec"] for p in pairs)
+    flagged = {s for s, r in stars.items() if r["contaminated"] == "true"}
+    assert len(flagged) == summary["n_contaminated"]
+    prov = load(wd / "provenance.json")["steps"]["catalog"]
+    assert prov["n_stars"] == len(M.STARS) and prov["n_images"] == 11
+
+
+@pytest.mark.siril
 def test_golden_run(siril_run, minisky, golden):
     res, wd, plan, groups = siril_run
     repl = minisky.replacements()
@@ -337,7 +370,9 @@ def test_golden_run(siril_run, minisky, golden):
                          "plan.json": plan, "qa.json": load(wd / "qa" / "qa.json"),
                          "masters.md": golden.text((wd / "masters" / "masters.md").read_text(encoding="utf-8"),
                                                    repl),
-                         "calibrated": images}, repl, aliases)
+                         "calibrated": images, "catalog.json": {k: v for k, v in load(wd / "catalog" / "catalog.json").items()
+                                          if k != "fingerprint"}},       # a hash of floats: not portable
+                  repl, aliases)
 
 
 @pytest.mark.siril

@@ -78,22 +78,39 @@ def expected_scale_arcsec(focallen_mm: float | None, xpixsz_um: float | None) ->
 
 @dataclass(frozen=True)
 class CatalogStars:
-    """Reference stars (ICRS, degrees), brightest first after ``sorted_by_mag``."""
+    """Reference stars (ICRS, degrees), brightest first after ``sorted_by_mag``.
+
+    Gaia positions are at the Gaia epoch (2016.0). The proper motions (mas/yr, ``pmra`` includes
+    cos δ) and the BP−RP colour are optional: ``None`` when the source has none, NaN for a star
+    without them (two-parameter Gaia solutions, no colour).
+    """
 
     ra: np.ndarray
     dec: np.ndarray
     mag: np.ndarray
     source: str = ""           # e.g. "Gaia DR3 (G < 13)", or a file name
     ids: tuple[str, ...] = ()
+    pmra: np.ndarray | None = None
+    pmdec: np.ndarray | None = None
+    bp_rp: np.ndarray | None = None
 
     @property
     def n(self) -> int:
         return int(self.ra.size)
 
+    def select(self, index: np.ndarray, source: str | None = None) -> "CatalogStars":
+        """Stars at ``index`` (boolean mask or integer indices), in that order."""
+        idx = np.arange(self.n)[index]
+        ids = tuple(self.ids[i] for i in idx) if self.ids else ()
+
+        def pick(a: np.ndarray | None) -> np.ndarray | None:
+            return None if a is None else a[idx]
+
+        return CatalogStars(self.ra[idx], self.dec[idx], self.mag[idx], self.source if source is None else source,
+                            ids, pick(self.pmra), pick(self.pmdec), pick(self.bp_rp))
+
     def sorted_by_mag(self) -> "CatalogStars":
-        o = np.argsort(self.mag, kind="stable")
-        ids = tuple(self.ids[i] for i in o) if self.ids else ()
-        return CatalogStars(self.ra[o], self.dec[o], self.mag[o], self.source, ids)
+        return self.select(np.argsort(self.mag, kind="stable"))
 
 
 @dataclass(frozen=True)

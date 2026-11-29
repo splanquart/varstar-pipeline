@@ -61,6 +61,10 @@ TRUE_ORIENTATION_DEG = 180.6
 TRUE_SCALE_ARCSEC = 3.4877
 HEADER_RADEC = (TRUE_CENTER[0] + 10 / 3600 / 0.8077, TRUE_CENTER[1] - 6 / 3600)
 CATALOG_NAME = "catalog.csv"
+# The first planted star moves (mas/yr): ≈ 0.4″ between 2016.0 and the observations. The plate solver still
+# uses the 2016 positions (residuals 0.02″ → 0.12″): https://github.com/splanquart/varstar-pipeline/issues/31
+MOVING_PM = (60.0, -40.0)
+EPOCH = 2021.6916            # mean date of the 11 lights kept by the quality step
 
 # Block sizes and the P4 binning are not set here: they adapt to the 64×96 px images by themselves
 # (https://github.com/splanquart/varstar-pipeline/issues/4).
@@ -89,19 +93,29 @@ def true_wcs():
 
 
 def write_catalog(path: Path) -> Path:
-    """Reference stars: the planted ones (exact positions), plus distractors outside the field and too faint."""
+    """Reference stars: the planted ones, plus distractors outside the field and too faint.
+
+    Gaia-like columns: positions at epoch 2016.0. The first planted star moves (``MOVING_PM``): its
+    2016 position is set back so that, moved to ``EPOCH``, it falls on the planted one (catalog step).
+    """
+    import math
     wcs = true_wcs()
-    rows = ["source_id,ra,dec,phot_g_mean_mag"]
+    rows = ["source_id,ra,dec,phot_g_mean_mag,pmra,pmdec,bp_rp"]
     for i, ((yc, xc), flux) in enumerate(STARS):
-        ra, dec = wcs.pixel_to_world(xc, yc)
-        rows.append(f"{1000 + i},{float(ra):.8f},{float(dec):.8f},{20 - 2.5 * np.log10(flux):.3f}")
+        ra, dec = (float(v) for v in wcs.pixel_to_world(xc, yc))
+        pmra, pmdec = MOVING_PM if i == 0 else (0.0, 0.0)
+        years = EPOCH - 2016.0
+        ra -= pmra * years / 3.6e6 / math.cos(math.radians(dec))
+        dec -= pmdec * years / 3.6e6
+        bp_rp = "" if i == 1 else f"{0.5 + 0.1 * i:.2f}"          # one star without colour
+        rows.append(f"{1000 + i},{ra:.9f},{dec:.9f},{20 - 2.5 * np.log10(flux):.3f},{pmra:g},{pmdec:g},{bp_rp}")
     rng = np.random.default_rng(7)
     for i in range(30):             # around the field, up to 3′ outside
         x, y = rng.uniform(-60, 156), rng.uniform(-60, 124)
         if -2 < x < 98 and -2 < y < 66:
             continue
         ra, dec = wcs.pixel_to_world(x, y)
-        rows.append(f"{2000 + i},{float(ra):.8f},{float(dec):.8f},{rng.uniform(8.5, 10.5):.3f}")
+        rows.append(f"{2000 + i},{float(ra):.8f},{float(dec):.8f},{rng.uniform(8.5, 10.5):.3f},,,")
     path.write_text("\n".join(rows) + "\n", encoding="utf-8")
     return path
 
@@ -223,6 +237,7 @@ def write_config(path: Path, library: Path, catalog: Path | None = None) -> Path
     cfg = {**CONFIG, "paths": {**CONFIG["paths"], "library": str(library)}}
     if catalog is not None:
         cfg["astrometry"] = {**CONFIG["astrometry"], "catalog": str(catalog)}
+        cfg["catalog"] = {**CONFIG.get("catalog", {}), "source": str(catalog)}
     path.write_text(yaml.safe_dump(cfg, sort_keys=False), encoding="utf-8")
     return path
 
