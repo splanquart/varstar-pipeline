@@ -399,6 +399,7 @@ class FakePlateSolver:
         self.orientation = orientation or (lambda path: 0.0)
         self.rms_arcsec = rms_arcsec
         self.calls: list[list[str]] = []
+        self.catalogs: list[CatalogStars] = []     # catalogue of each solve() call
 
     def name(self) -> str:
         return "solveur fake"
@@ -406,6 +407,7 @@ class FakePlateSolver:
     def solve(self, series: list[list[SolveJob]], catalog: CatalogStars, settings: SolveSettings,
               progress=None) -> dict[str, SolveResult]:
         from builders import make_solution
+        self.catalogs.append(catalog)
         out = {}
         for jobs in series:
             self.calls.append([j.path for j in jobs])

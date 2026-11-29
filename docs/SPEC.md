@@ -65,6 +65,7 @@ L'utilisateur continue à traiter ses « belles images » dans PixInsight. Ce pi
 - Une WCS par image calibrée, **sans rééchantillonner l'image** (la WCS est seulement ajoutée à l'en-tête ou stockée à côté).
 - Moteur : solveur interne (étoiles détectées ↔ Gaia DR3, ajustement TAN + SIP), voir DECISIONS D17 ; Siril ou ASTAP pourront être branchés plus tard comme adaptateurs. Indices fournis : `RA`, `DEC`, `FOCALLEN`, `XPIXSZ` (N.I.N.A. écrit déjà `XPIXSZ` multiplié par le binning : ne pas le remultiplier).
 - Échelle attendue pour le matériel de référence : ≈ 3,49″/px, champ ≈ 4,0° × 2,7°.
+- Avant l'ajustement, les positions Gaia (époque 2016,0) sont ramenées à la date moyenne des images de chaque groupe grâce aux mouvements propres (époque arrondie à 0,01 an ; DECISIONS D17).
 - Image non résolue → exclue, et listée dans le rapport (contrôle A1, avec la raison).
 - Déduire de l'angle de rotation de la WCS un **segment** (orientation 0° / 180° = avant / après retournement au méridien). Un changement d'orientation coupe la session en segments indépendants pour la photométrie. Les segments sont calculés par nuit, tous filtres confondus (`astrometry.segment_angle_deg`).
 - Contrôles A1–A5 (QA_CHECKS §4) : images non résolues, focale réelle, cadrage, retournements, rotation de la caméra entre nuits (flats partagés).

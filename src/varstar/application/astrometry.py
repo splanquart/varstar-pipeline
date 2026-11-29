@@ -3,6 +3,11 @@
 The calibrated images are never modified: each solution is stored beside them, in
 astrometry/<group>.json (FITS WCS keywords included). A group whose calibration, settings,
 catalogue and solver version are unchanged is skipped (manifest per group).
+
+The Gaia positions (epoch 2016.0) are moved to the mean date of each group with the proper
+motions before solving (issue https://github.com/splanquart/varstar-pipeline/issues/31). The
+epoch is rounded to 0.01 yr (< 5 mas for a star moving 1″/yr), so that the groups of one night
+share one catalogue and one call to the solver.
 """
 
 from __future__ import annotations
@@ -19,6 +24,7 @@ import numpy as np
 from ..domain.astrometry import (ASTROMETRY_VERSION, SolveHint, SolveJob, SolveResult, SolveSettings,
                                  assign_segments, catalog_cone, circular_median_deg, expected_scale_arcsec)
 from ..domain.calibration import group_key
+from ..domain.catalog import GAIA_EPOCH, at_epoch, mean_epoch
 from ..domain.model import Frame, Inventory
 from ..domain.plan import MastersPlan
 from ..domain.qa.astrometry import astrometry_checks, field_center
@@ -58,10 +64,45 @@ def build_job(path: str, frame: Frame | None, cfg: Settings) -> SolveJob:
     return SolveJob(path, SolveHint(frame.ra, frame.dec, scale, frame.naxis1, frame.naxis2), when)
 
 
-def astrometry_fingerprint(calibration_fp: str, cfg: Settings, catalog_desc: str, solver: str) -> str:
+def _times(jobs: Iterable[SolveJob]) -> list[dt.datetime]:
+    out = []
+    for j in jobs:
+        try:
+            out.append(dt.datetime.fromisoformat(j.time))
+        except (TypeError, ValueError):
+            continue
+    return out
+
+
+def group_epochs(jobs_by_group: dict[str, list[SolveJob]]) -> dict[str, float]:
+    """Catalogue epoch of each group: mean date of its images, rounded to 0.01 yr.
+
+    A group without any readable date takes the mean date of the run, and without any date at
+    all the Gaia epoch (positions not moved, with a warning).
+    """
+    every = [t for jobs in jobs_by_group.values() for t in _times(jobs)]
+    fallback = round(mean_epoch(every), 2) if every else GAIA_EPOCH
+    out = {}
+    for key, jobs in jobs_by_group.items():
+        times = _times(jobs)
+        if times:
+            out[key] = round(mean_epoch(times), 2)
+        else:
+            out[key] = fallback
+            if fallback == GAIA_EPOCH:
+                log.warning("Astrométrie %s : aucune date d'observation, positions Gaia laissées à l'époque %.1f",
+                            key, GAIA_EPOCH)
+            else:
+                log.warning("Astrométrie %s : aucune date d'observation, catalogue pris à l'époque moyenne "
+                            "de l'exécution (%.2f)", key, fallback)
+    return out
+
+
+def astrometry_fingerprint(calibration_fp: str, cfg: Settings, catalog_desc: str, solver: str,
+                           epoch: float | None = None) -> str:
     h = hashlib.sha256()
     h.update(json.dumps({"v": ASTROMETRY_VERSION, "calibration": calibration_fp, "solver": solver,
-                         "catalog": catalog_desc, "settings": cfg.section("astrometry")},
+                         "catalog": catalog_desc, "epoch": epoch, "settings": cfg.section("astrometry")},
                         sort_keys=True, default=str).encode())
     return h.hexdigest()
 
@@ -116,9 +157,10 @@ def run_astrometry(plan: MastersPlan, keys: list[str], cfg: Settings, inv: Inven
     if hints:
         ra, dec, radius = catalog_cone(hints, a.pointing_tolerance_deg)
         desc = catalog.describe()
+        epochs = group_epochs({key: t["jobs"] for key, t in todo.items()})
         pending = []
         for key, t in todo.items():
-            fp = astrometry_fingerprint(t["calibration"], cfg, desc, solver.name())
+            fp = astrometry_fingerprint(t["calibration"], cfg, desc, solver.name(), epochs[key])
             prev = None if force else store.read_json(manifest_rel(key))
             stored = store.read_json(solutions_rel(key))
             if prev and prev.get("fingerprint") == fp and stored:
@@ -132,14 +174,21 @@ def run_astrometry(plan: MastersPlan, keys: list[str], cfg: Settings, inv: Inven
             stars = catalog.cone(ra, dec, radius, a.catalog_mag_limit)
             log.info("Catalogue %s : %d étoiles", stars.source, stars.n)
             n_img = sum(len(todo[k]["jobs"]) for k, _ in pending)
-            progress(f"  astrométrie de {n_img} image(s) ({len(pending)} groupe(s), {stars.n} étoiles de référence) …")
-            solved = solver.solve([todo[k]["jobs"] for k, _ in pending], stars, settings, progress)
+            by_epoch: dict[float, list[str]] = defaultdict(list)
+            for key, _ in pending:
+                by_epoch[epochs[key]].append(key)
+            progress(f"  astrométrie de {n_img} image(s) ({len(pending)} groupe(s), {stars.n} étoiles de référence, "
+                     f"époque {', '.join(f'{e:.2f}' for e in sorted(by_epoch))}) …")
+            solved: dict[str, SolveResult] = {}
+            for epoch in sorted(by_epoch):
+                solved.update(solver.solve([todo[k]["jobs"] for k in by_epoch[epoch]], at_epoch(stars, epoch),
+                                           settings, progress))
             for key, fp in pending:
                 t = todo[key]
                 images = {t["raw_of"][j.path]: _image_row(t["raw_of"][j.path], j.path, j, solved[j.path])
                           for j in t["jobs"]}
                 results[key] = {"group": key, "fingerprint": fp, "catalog": stars.source, "n_catalog": stars.n,
-                                "solver": solver.name(), "images": images, "skipped": False}
+                                "epoch": epochs[key], "solver": solver.name(), "images": images, "skipped": False}
     for key, t in todo.items():
         if key not in results:   # no usable hint at all in the group
             images = {t["raw_of"][j.path]: _image_row(t["raw_of"][j.path], j.path, j,
@@ -205,6 +254,7 @@ def run_astrometry(plan: MastersPlan, keys: list[str], cfg: Settings, inv: Inven
         "images": {row["calibrated"]: {"ok": row["ok"], "rms_arcsec": row.get("rms_arcsec"),
                                        "segment": row.get("segment_id"), "reason": row.get("reason")}
                    for r in results.values() for row in r["images"].values()},
+        "epochs": {key: r.get("epoch") for key, r in results.items()},
         "errors": errors})
     return {**summary, "qa": [i.to_dict() for i in items]}
 

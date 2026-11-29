@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import datetime as dt
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Iterable, Mapping, Sequence
 
 import numpy as np
@@ -68,6 +68,14 @@ def propagate(stars: CatalogStars, epoch: float, from_epoch: float = GAIA_EPOCH)
     dec = stars.dec + pmdec * dt_yr / MAS_PER_DEG
     ra = (stars.ra + pmra * dt_yr / MAS_PER_DEG / np.cos(np.radians(stars.dec))) % 360.0
     return ra, dec
+
+
+def at_epoch(stars: CatalogStars, epoch: float, from_epoch: float = GAIA_EPOCH) -> CatalogStars:
+    """Same stars, positions moved to ``epoch`` (the proper motions are kept, for a later move)."""
+    if stars.n == 0 or epoch == from_epoch:
+        return stars
+    ra, dec = propagate(stars, epoch, from_epoch)
+    return replace(stars, ra=ra, dec=dec)
 
 
 # =========================================================================== field
