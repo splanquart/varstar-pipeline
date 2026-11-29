@@ -12,6 +12,14 @@ Pipeline automatique : **images brutes N.I.N.A. → calibration (Siril) → astr
 
 Construire par jalons (SPEC §10), dans l'ordre. À la fin de chaque jalon : tests verts + exécution sur la session `sept06` du jeu de référence, et un court compte rendu.
 
+## Une session = une issue = une PR
+Le reste à faire est découpé en issues GitHub, rangées par jalon (milestones M4…M7) ; chaque issue a ses sections « Objectif », « À faire », « Dépend de », « Fin de session ».
+1. **Début** : partir de `main` à jour (`git switch main && git pull`), lire l'issue (`gh issue view N --comments`) et les issues dont elle dépend ; si une dépendance n'est pas fermée, le dire avant de coder. Choix à trancher : poser la question à l'utilisateur plutôt que deviner.
+2. **Branche** nommée d'après l'issue : `feat/N-sujet`, `fix/N-sujet` ou `docs/N-sujet`.
+3. **Pendant** : rester dans le périmètre de l'issue. Ce qui sort du périmètre devient une nouvelle issue (voir Conventions), pas du code en plus.
+4. **Fin** : appliquer la section « Fin de session » de l'issue (tests verts, couverture, exécution sur `sept06`, docs à jour), puis commit et PR en français avec `Closes #N` et le compte rendu ; l'utilisateur relit et fusionne. Après fusion, supprimer la branche (locale et distante).
+5. **État du projet** : `gh issue list --milestone "…"` et `gh pr list` font foi, pas la mémoire d'une session précédente.
+
 ## Environnement
 - macOS, Python ≥ 3.11, environnement virtuel dédié.
 - Siril installé (version récente). Avant d'écrire le moindre script Siril : `siril-cli --version` et vérifier la syntaxe des commandes dans la documentation **de la version installée** (la syntaxe de `calibrate`/`stack` a évolué entre versions). Chemin macOS habituel : `/Applications/Siril.app/Contents/MacOS/siril-cli`.
