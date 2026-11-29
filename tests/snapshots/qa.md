@@ -1,7 +1,7 @@
 # Contrôles qualité
 
 - Généré le 2026-11-22T10:00:00
-- Bilan : 1 erreur(s), 1 avertissement(s), 1 info(s)
+- Bilan : 1 erreur(s), 2 avertissement(s), 1 info(s)
 
 ## 1. En-têtes
 
@@ -20,6 +20,13 @@
 
 - **C3 — erreur** : sept06 / H : fond calibré négatif sur 1/3 image(s)
   - Fichiers : `a.fits`
+
+## 5. Qualité des images
+
+- **P6 — avertissement** : sept06 / H : 1/3 image(s) écartée(s) avant la photométrie — FWHM trop forte (1)
+  - Impact : étoiles étalées
+  - Conseil pour la prochaine séance : refaire l'autofocus
+  - Fichiers : `b.fits`
 
 ## Niveau des darks par nuit (contrôle P1)
 
@@ -49,4 +56,19 @@ Rapport de deux flats normalisés. *Structure locale* : anneaux de poussière d�
 | Groupe | N | Fond min ADU | Fond médian ADU | σ ADU | Amp glow résiduel ADU (zone la plus forte) | NaN max | Zéros max |
 |---|---|---|---|---|---|---|---|
 | sept06 / H | 3 | -4.0 | 12.0 | 5.00 | — | 0.000 % | 0.000 % |
+
+## Qualité des images (contrôle P6)
+
+Médianes des images retenues. FWHM et ellipticité : profils gaussiens ajustés sur les étoiles isolées et non saturées, sans rééchantillonner l'image. Détail par image : `quality/<groupe>.json`.
+
+| Groupe | Images | Retenues | Écartées | Sans WCS | FWHM px | FWHM ″ | Ellipticité | Fond ADU | Étoiles (meilleure) |
+|---|---|---|---|---|---|---|---|---|---|
+| sept06 / H | 3 | 2 | 1 | 0 | 1.62 | 5.7 | 0.15 | 1350 | 8100 (8348) |
+| oct08 / S | 1 | 0 | 1 | 0 | — | — | — | — | — |
+
+## Images écartées avant la photométrie
+
+| Groupe | Image | Raison(s) |
+|---|---|---|
+| sept06 / H | `b.fits` | FWHM 3.20 px > 1.8 × la médiane du groupe (1.62 px) |
 

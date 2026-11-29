@@ -237,6 +237,8 @@ def test_run_calibrated_images(siril_run):
                 assert excess > 0.75 * M.COSMIC_ADU
             else:
                 assert abs(excess) < 30
+            if (label, i) == ("s3", 2):
+                continue        # the blurred light: its stars overflow the apertures (see test_run_quality)
             ratios = star_flux_ratios(data, curved=label not in FLAT_FIELDED)
             if label in FLAT_FIELDED:
                 # Vignetting corrected: flat background, same star flux everywhere in the field.
@@ -274,7 +276,9 @@ def test_run_astrometry(siril_run):
         assert len(sol["images"]) == 3
         for raw, row in sol["images"].items():
             assert row["ok"], row["reason"]
-            assert row["n_matched"] == len(M.STARS) and row["rms_arcsec"] < 0.5
+            # The blurred light of s3 loses its faintest stars (still solved, rejected by the quality step).
+            blurred = g["label"] == "s3" and row["time"] == max(r["time"] for r in sol["images"].values())
+            assert row["n_matched"] >= (6 if blurred else len(M.STARS)) and row["rms_arcsec"] < 0.5
             wcs = WcsSolution.from_dict(row["wcs"])
             x, y = wcs.world_to_pixel(ra, dec)
             assert np.hypot(x - corners[:, 0], y - corners[:, 1]).max() < 0.3     # pixels
@@ -286,6 +290,37 @@ def test_run_astrometry(siril_run):
     assert (wd / "astrometry" / "astrometry.md").exists()
     qa = load(wd / "qa" / "qa.json")
     assert qa["astrometry"] == [] and len(qa["tables"]["astrometry"]) == 4
+
+
+@pytest.mark.siril
+def test_run_quality(siril_run):
+    """SPEC §4.5: FWHM of the planted stars; the blurred light of s3 is rejected (P6), the others kept."""
+    res, wd, _, groups = siril_run
+    assert "Qualité : 11/12 image(s) retenue(s), 1 écartée(s), 0 sans astrométrie" in res.output
+    sharp, blurred = 2.3548 * M.STAR_SIGMA, 2.3548 * M.BLURRED_SIGMA
+    for (label, _), g in groups.items():
+        q = load(wd / "quality" / f"{g['key']}.json")
+        rows = sorted(q["images"].values(), key=lambda r: r["time"])
+        assert len(rows) == 3
+        for i, r in enumerate(rows):
+            if (label, i) == ("s3", 2):
+                assert r["status"] == "rejected" and r["rejected_by"] == ["fwhm"]
+                assert abs(r["fwhm_px"] - blurred) < 0.3, r
+                continue
+            assert r["status"] == "ok", r["reasons"]
+            assert abs(r["fwhm_px"] - sharp) < 0.15 and r["ellipticity"] < 0.1, r
+            assert abs(r["fwhm_arcsec"] - sharp * M.TRUE_SCALE_ARCSEC) < 0.6
+            assert r["n_stars"] == len(M.STARS) and r["segment_id"].endswith("/1")
+            assert abs(r["background_adu"] - M.SKY) < 0.25 * M.SKY        # level C keeps the vignetting
+    qa = load(wd / "qa" / "qa.json")
+    (p6,) = qa["quality"]
+    assert p6["check"] == "P6" and p6["severity"] == "warning" and "1/3 image(s) écartée(s)" in p6["message"]
+    (rej,) = qa["tables"]["quality_rejected"]
+    assert rej["label"] == "s3 / S" and "FWHM" in rej["reasons"][0]
+    qa_md = (wd / "qa" / "qa.md").read_text(encoding="utf-8")
+    assert "## Images écartées avant la photométrie" in qa_md and "## 5. Qualité des images" in qa_md
+    prov = load(wd / "provenance.json")["steps"]["quality"]
+    assert sum(1 for i in prov["images"].values() if i["status"] == "rejected") == 1
 
 
 @pytest.mark.siril

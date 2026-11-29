@@ -18,6 +18,7 @@ from varstar.domain.astrometry import CatalogStars, SolveJob, SolveResult, Solve
 from varstar.domain.calibration import CalibrationSensor, FileStat, MasterRecord, PipelineError, Rejection
 from varstar.domain.model import Frame, Inventory, SourceScan
 from varstar.domain.plan import GroupPlan
+from varstar.domain.quality import ImageMeasure, MeasureSettings
 
 
 class InMemoryFrameSource:
@@ -411,3 +412,24 @@ class RecordingAstrometryReport:
     def markdown(self, summary: dict[str, Any], qa_items: list[Any]) -> str:
         self.calls.append((copy.deepcopy(summary), list(qa_items)))
         return f"# Astrométrie\n{summary['n_solved']}/{summary['n_images']}\n"
+
+
+GOOD_MEASURE = ImageMeasure(n_stars=300, n_saturated=2, n_shape=50, fwhm_px=2.5, fwhm_spread_px=0.1, ellipticity=0.1,
+                            angle_deg=30.0, background_adu=1000.0, noise_adu=10.0, saturated_frac=1e-5)
+
+
+class FakeImageMeasurer:
+    """``ImageMeasurer`` answering preset measures: ``default`` for every image, ``overrides`` (a part of the
+    path → ``ImageMeasure``) for some. A stub and a spy (``calls``)."""
+
+    def __init__(self, default: ImageMeasure = GOOD_MEASURE, overrides: dict[str, ImageMeasure] | None = None):
+        self.default = default
+        self.overrides = overrides or {}
+        self.calls: list[list[str]] = []
+
+    def name(self) -> str:
+        return "mesure fake"
+
+    def measure(self, paths: list[str], settings: MeasureSettings, progress=None) -> dict[str, ImageMeasure]:
+        self.calls.append(list(paths))
+        return {p: next((m for part, m in self.overrides.items() if part in p), self.default) for p in paths}

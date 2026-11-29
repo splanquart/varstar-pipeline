@@ -41,7 +41,7 @@ def qa_markdown(report: dict[str, Any]) -> str:
     items = [QAItem(**d) for stage in STAGES for d in report.get(stage, [])]
     L = ["# Contrôles qualité", "", f"- Généré le {report.get('updated')}", f"- Bilan : {summary_line(items)}", ""]
     stages = {"header": "1. En-têtes", "raw": "2. Pixels des images brutes", "calibrated": "3. Après calibration",
-              "astrometry": "4. Astrométrie"}
+              "astrometry": "4. Astrométrie", "quality": "5. Qualité des images"}
     for stage, title in stages.items():
         if stage not in report:
             continue
@@ -99,7 +99,29 @@ def qa_markdown(report: dict[str, Any]) -> str:
             L.append(f"| {r['label']} | {r['n']} | {r['n_solved']} | {rms} | {scale} | {orient} | "
                      f"{', '.join(str(x) for x in r['segments']) or '—'} |")
         L.append("")
+    if t.get("quality"):
+        L += ["## Qualité des images (contrôle P6)", "", "Médianes des images retenues. FWHM et ellipticité : "
+              "profils gaussiens ajustés sur les étoiles isolées et non saturées, sans rééchantillonner l'image. "
+              "Détail par image : `quality/<groupe>.json`.", "",
+              "| Groupe | Images | Retenues | Écartées | Sans WCS | FWHM px | FWHM ″ | Ellipticité | Fond ADU | "
+              "Étoiles (meilleure) |", "|---|---|---|---|---|---|---|---|---|---|"]
+        for r in t["quality"]:
+            best = r["n_stars_best"]
+            stars = "—" if r["n_stars_median"] is None else f"{r['n_stars_median']:.0f} ({best})"
+            L.append(f"| {r['label']} | {r['n']} | {r['n_ok']} | {r['n_rejected']} | {r['n_unsolved']} | "
+                     f"{_f(r['fwhm_median_px'], '.2f')} | {_f(r['fwhm_median_arcsec'], '.1f')} | "
+                     f"{_f(r['ellipticity_median'], '.2f')} | {_f(r['background_median_adu'], '.0f')} | {stars} |")
+        L.append("")
+    if t.get("quality_rejected"):
+        L += ["## Images écartées avant la photométrie", "", "| Groupe | Image | Raison(s) |", "|---|---|---|"]
+        for r in t["quality_rejected"]:
+            L.append(f"| {r['label']} | `{Path(r['raw']).name}` | {' ; '.join(r['reasons'])} |")
+        L.append("")
     return "\n".join(L) + "\n"
+
+
+def _f(x: Any, fmt: str) -> str:
+    return "—" if x is None else format(x, fmt)
 
 
 class QAReportAdapter:

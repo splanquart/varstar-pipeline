@@ -10,7 +10,7 @@ from ..model import Inventory, LightGroup
 from ..settings import Settings
 
 SEVERITIES = ("error", "warning", "info")
-STAGES = ("header", "raw", "calibrated", "astrometry")
+STAGES = ("header", "raw", "calibrated", "astrometry", "quality")
 
 TITLES = {
     "H1": "Dossiers incohérents avec les en-têtes",
@@ -26,6 +26,7 @@ TITLES = {
     "P2": "Fuite de lumière dans les darks",
     "P3": "Exposition des flats",
     "P4": "Comparaison des flats successifs",
+    "P6": "Qualité des lights (images à écarter)",
     "P7": "Facteur ADU",
     "P8": "Niveau des lights comparé aux darks",
     "P9": "Darks à une autre température",

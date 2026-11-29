@@ -92,6 +92,21 @@ Ce n'est pas vrai pour tous les montages : sur un rotateur, ou après un démont
 
 Pour 2021 : `whole_train_rotation_nights: {2021-09-02: true}` dans `config.yaml`. La forme réelle du flat reste contrôlée par P4.
 
+**D19 — Qualité des images : référence par groupe, deux critères de rejet, les autres signalés (issue #18, 29/11/2026).**
+Choix faits à l'étape `quality` (SPEC §4.5) :
+- **Mesures** sur l'image calibrée, sans la modifier : étoiles détectées comme pour l'astrométrie (`domain/stars.py`), puis profil gaussien elliptique plus un fond constant, ajusté sur les 100 étoiles isolées et non saturées les plus brillantes (`quality.shape_stars`). FWHM = moyenne géométrique des deux axes ; ellipticité = 1 − petit axe / grand axe. Les étoiles ne sont pas réenregistrées : on les redétecte (≈ 0,8 s par image, en parallèle).
+- **Référence = le groupe** (nuit, filtre) plutôt que la nuit tous filtres confondus : la mise au point et le nombre d'étoiles changent d'un filtre à l'autre. Elle est prise sur toutes les images mesurées, y compris celles sans WCS : la pire image ne doit pas abaisser la barre des autres.
+- **Rejet** seulement sur la FWHM et le nombre d'étoiles (`quality.reject_on: [fwhm, stars]`), les deux critères de la configuration d'origine. Fond anormal, fraction saturée et étoiles allongées (P6) sont **signalés**, avec la marche à suivre pour les rendre bloquants. Raison : pas de rejet silencieux sur des critères dont les seuils ne sont pas encore éprouvés ; un fond élevé ou des étoiles un peu allongées n'empêchent pas une photométrie différentielle correcte.
+- Une image sans WCS reste « sans astrométrie » (A1) et n'est pas comptée parmi les rejets ; une image illisible ou sans étoile mesurable est toujours écartée.
+- **Cache** : les mesures sont gardées par groupe (empreinte : calibration, réglages de mesure, version) ; les décisions sont reprises à chaque exécution. Changer un seuil ne relit donc aucun pixel.
+
+Résultat sur sept06 : 29/29 images retenues, FWHM médiane 1,54 px (5,4″, étoiles sous-échantillonnées à 3,49″/px), ellipticité 0,08–0,24, ≈ 9 000 étoiles par image. Sur toute l'année 2021 (170 images, 39 s) :
+- 1 image écartée : sept24 / S à 23 h 25 TU, 3 058 étoiles contre 6 544 pour la meilleure, avec un fond tombé à 330 ADU contre 1 600 à 1 900 pour ses voisines (passage nuageux ou buée ?) ;
+- étoiles allongées sur **toutes** les images de sept12 (O et S, ellipticité 0,47–0,72, grand axe selon x) : dérive du suivi, vérifiée à l'œil ; signalées, gardées ;
+- fond 1,7 × la médiane sur la première H d'oct07, prise une heure avant les autres (cible plus basse ?) ; une image d'oct07 / H et une de sept23 / O un peu allongées (ellipticité 0,33 et 0,38).
+
+Réponse de l'utilisateur (29/11/2026) : les images allongées sont **écartées** pour 2021. `config.yaml` déclare `quality.reject_on: [fwhm, stars, elongation]` → 161/170 images retenues, 9 écartées : les 6 de sept12 (O et S n'ont plus aucune image ; P6 en erreur), une de sept23 / O et une d'oct07 / H (ellipticité 0,38 et 0,33), et celle de sept24 / S (étoiles). Le défaut du pipeline reste `[fwhm, stars]`.
+
 ## Questions ouvertes (à confirmer par l'utilisateur ; défauts entre crochets)
 
 **Q3 — Flats de aout31 pris le 29/08.** Montage inchangé jusqu'au 01/09 ?

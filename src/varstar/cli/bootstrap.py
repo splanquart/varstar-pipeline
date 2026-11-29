@@ -12,6 +12,7 @@ from ..adapters.config_loader import load_settings, resolve_workdir  # noqa: F40
 from ..adapters.console import ConsoleReporter, StepLog
 from ..adapters.discovery import FilesystemFrameSource
 from ..adapters.fits_io import FitsPixelReader
+from ..adapters.image_quality import InternalImageMeasurer
 from ..adapters.library import DiskMasterRepository
 from ..adapters.pixel_stats import PixelStatsCache
 from ..adapters.pixinsight import PixInsightMasters
@@ -93,7 +94,7 @@ def pipeline_services(source: Path, cfg: Settings, workdir: Path) -> PipelineSer
         masters_report=MastersReportAdapter(), repo=library,
         references=PixInsightMasters.from_config(cfg, source.resolve()), calibration_tools=calibration_tools,
         reporter=reporter, start_log=step_log(workdir, cfg).start, astrometry_tools=astrometry_tools,
-        astrometry_report=AstrometryReportAdapter())
+        astrometry_report=AstrometryReportAdapter(), image_measurer=InternalImageMeasurer(cfg.runtime.processes))
 
 
 def run_pipeline(source: Path, cfg: Settings, workdir: Path, from_step: str = "inventory",

@@ -70,7 +70,13 @@ L'utilisateur continue à traiter ses « belles images » dans PixInsight. Ce pi
 - Contrôles A1–A5 (QA_CHECKS §4) : images non résolues, focale réelle, cadrage, retournements, rotation de la caméra entre nuits (flats partagés).
 
 ### 4.5 Qualité des images
-Pour chaque image : FWHM médiane, ellipticité, fond de ciel, nombre d'étoiles détectées, point zéro instrumental (étape 4.7). Rejet automatique (configurable) si FWHM > `fwhm_max_factor` × médiane de la session, si le nombre d'étoiles chute fortement (nuages) ou si le point zéro chute de plus de `zp_drop_max` mag. Les images rejetées sont listées avec la raison.
+Pour chaque image calibrée (étape `quality`, après l'astrométrie) : nombre d'étoiles détectées, FWHM médiane et ellipticité (profil gaussien elliptique ajusté sur les étoiles isolées et non saturées les plus brillantes, sans rééchantillonner l'image), fond de ciel, bruit, fraction de pixels saturés. La FWHM est donnée en pixels et en secondes d'arc (échelle de la WCS) ; c'est elle qui fixe les ouvertures (§4.7).
+- Référence : le **groupe** (nuit, filtre) — FWHM médiane, nombre d'étoiles de la meilleure image, fond médian.
+- Rejet automatique (configurable, `quality.reject_on`, défaut `[fwhm, stars]`) si FWHM > `fwhm_max_factor` × médiane du groupe, ou si le nombre d'étoiles tombe sous `min_star_fraction` × celui de la meilleure image (nuages, buée). Une image sans étoile mesurable ou illisible est toujours écartée.
+- Contrôle P6 (QA_CHECKS) : fond anormal (`background_max_factor` × la médiane : Lune, aube), fraction saturée (`saturated_frac_max`), étoiles allongées (`ellipticity_max` : suivi, guidage, vent). Ces critères sont **signalés** ; ils n'écartent l'image que s'ils sont ajoutés à `quality.reject_on`.
+- Une image sans WCS (A1) est mesurée mais reste « sans astrométrie » : elle n'est pas comptée parmi les rejets.
+- Le rejet sur chute du point zéro (`zp_drop_max_mag`) a besoin de la photométrie : il se fait à l'étape `differential`.
+- Les images écartées sont listées avec la raison (`qa/qa.md`) ; détail par image dans `quality/<groupe>.json`. Les mesures sont en cache par groupe ; les décisions sont reprises à chaque exécution (elles ne coûtent rien).
 
 ### 4.6 Catalogue de référence des étoiles
 - Requête **Gaia DR3** (astroquery/VizieR) sur le champ commun des images, jusqu'à une magnitude limite configurable (défaut : G < 15, à ajuster selon la profondeur réelle).
@@ -119,6 +125,7 @@ Croisement **VSX** (VizieR `B/vsx/vsx`, rayon ~2 px ≈ 7″) : variable connue 
   library/            masters (cache partagé, peut être hors workdir)
   calibrated/<session>/<filtre>/*.fits   (float32, non modifiés après calibration)
   astrometry/<groupe>.json               (WCS de chaque image, segments ; astrometry.md)
+  quality/<groupe>.json                  (FWHM, ellipticité, fond, étoiles, statut et raisons par image)
   masks/              BPM, amp glow
   photometry/raw_measurements.parquet
   photometry/lightcurves.parquet         (toutes les étoiles, différentiel)

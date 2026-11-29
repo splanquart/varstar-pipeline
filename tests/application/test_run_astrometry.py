@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from builders import make_frame_stats, make_settings, sept06_frames
-from fakes import (FakeCalibrator, FakeMasterBuilder, FakePixelReader, FakePixelStats, FakePlateSolver,
+from fakes import (FakeCalibrator, FakeImageMeasurer, FakeMasterBuilder, FakePixelReader, FakePixelStats, FakePlateSolver,
                    FakeProvenance, FakeStarCatalog, InMemoryArtifactStore, InMemoryFrameSource,
                    InMemoryMasterRepository, RecordingAstrometryReport, RecordingInventoryReport,
                    RecordingMastersReport, RecordingQAReport, RecordingReporter)
@@ -36,7 +36,8 @@ class Run:
             calibration_tools=lambda: (FakeMasterBuilder(repo), FakeCalibrator(self.store)),
             reporter=RecordingReporter(), start_log=lambda step: None,
             astrometry_tools=(lambda: (FakePlateSolver(), FakeStarCatalog())) if tools else None,
-            astrometry_report=RecordingAstrometryReport())
+            astrometry_report=RecordingAstrometryReport(),
+            image_measurer=FakeImageMeasurer())
         self.summary = run_pipeline(ROOT, self.cfg, svc)
         # Start each test from the calibrated images only.
         for rel in [r for r in self.store.files if r.startswith(("astrometry/", "manifests/astrometry/"))]:

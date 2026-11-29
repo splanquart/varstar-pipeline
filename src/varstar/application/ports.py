@@ -14,6 +14,7 @@ from ..domain.astrometry import CatalogStars, SolveJob, SolveResult, SolveSettin
 from ..domain.calibration import CalibrationSensor, FileStat, MasterRecord, Rejection
 from ..domain.model import Frame, Inventory, SourceScan
 from ..domain.plan import GroupPlan
+from ..domain.quality import ImageMeasure, MeasureSettings
 from ..domain.settings import Settings
 
 
@@ -198,3 +199,13 @@ class AstrometryReport(Protocol):
     """astrometry/astrometry.md text."""
 
     def markdown(self, summary: dict[str, Any], qa_items: list[Any]) -> str: ...
+
+
+class ImageMeasurer(Protocol):
+    """Quality measures of calibrated images: stars, FWHM, ellipticity, background (never modifies them)."""
+
+    def name(self) -> str: ...
+
+    def measure(self, paths: list[str], settings: MeasureSettings,
+                progress: Progress | None = None) -> dict[str, ImageMeasure]:
+        """One ``ImageMeasure`` per path; an unreadable image gives ``ImageMeasure.failed`` (never raises)."""
