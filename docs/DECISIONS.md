@@ -105,6 +105,8 @@ Résultat sur sept06 : 29/29 images retenues, FWHM médiane 1,54 px (5,4″, ét
 - étoiles allongées sur **toutes** les images de sept12 (O et S, ellipticité 0,47–0,72, grand axe selon x) : dérive du suivi, vérifiée à l'œil ; signalées, gardées ;
 - fond 1,7 × la médiane sur la première H d'oct07, prise une heure avant les autres (cible plus basse ?) ; une image d'oct07 / H et une de sept23 / O un peu allongées (ellipticité 0,33 et 0,38).
 
+Réponse de l'utilisateur (29/11/2026) : les images allongées sont **écartées** pour 2021. `config.yaml` déclare `quality.reject_on: [fwhm, stars, elongation]` → 161/170 images retenues, 9 écartées : les 6 de sept12 (O et S n'ont plus aucune image ; P6 en erreur), une de sept23 / O et une d'oct07 / H (ellipticité 0,38 et 0,33), et celle de sept24 / S (étoiles). Le défaut du pipeline reste `[fwhm, stars]`.
+
 ## Questions ouvertes (à confirmer par l'utilisateur ; défauts entre crochets)
 
 **Q3 — Flats de aout31 pris le 29/08.** Montage inchangé jusqu'au 01/09 ?

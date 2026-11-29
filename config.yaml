@@ -5,3 +5,5 @@ matching:
 astrometry:
   whole_train_rotation_nights:
     2021-09-02: true             # D18 : flats du 06/09 ; la rotation de 4,4° est celle de tout le train optique
+quality:
+  reject_on: [fwhm, stars, elongation]   # D19 : étoiles allongées de sept12 (dérive du suivi) écartées
