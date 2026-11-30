@@ -6,7 +6,8 @@ import numpy as np
 import pytest
 
 from builders import make_frame_stats, make_settings, sept06_frames
-from fakes import (FakeCalibrator, FakeImageMeasurer, FakeMasterBuilder, FakePixelReader, FakePixelStats, FakePlateSolver,
+from fakes import (FakeCalibrator, FakeImageMeasurer, FakeMasterBuilder, FakePhotometer, FakePixelReader,
+                   FakePixelStats, FakePlateSolver,
                    FakeProvenance, FakeStarCatalog, InMemoryArtifactStore, InMemoryFrameSource,
                    InMemoryMasterRepository, RecordingAstrometryReport, RecordingInventoryReport,
                    RecordingMastersReport, RecordingQAReport, RecordingReporter)
@@ -35,29 +36,33 @@ def svc():
         masters_report=RecordingMastersReport(), repo=repo, references=None, calibration_tools=calibration_tools,
         reporter=RecordingReporter(), start_log=logs.append,
         astrometry_tools=lambda: (FakePlateSolver(), FakeStarCatalog()), astrometry_report=RecordingAstrometryReport(),
-            image_measurer=FakeImageMeasurer(), star_catalog=lambda: FakeStarCatalog())
+        image_measurer=FakeImageMeasurer(), star_catalog=lambda: FakeStarCatalog(), photometer=FakePhotometer())
     s.logs, s.tools = logs, tools
     return s
 
 
 def test_full_run(svc):
     summary = run_pipeline(ROOT, make_settings(), svc)
-    assert summary["steps"] == ["inventory", "check", "masters", "calibrate", "astrometry", "quality", "catalog"]
+    assert summary["steps"] == ["inventory", "check", "masters", "calibrate", "astrometry", "quality", "catalog",
+                                "photometry"]
     assert summary["groups"] == ["2021-09-06_H_300s", "2021-09-06_S_300s"]
-    assert svc.logs == ["inventory", "masters", "calibrate", "astrometry", "quality", "catalog"]
+    assert svc.logs == ["inventory", "masters", "calibrate", "astrometry", "quality", "catalog", "photometry"]
     assert summary["not_implemented"] == [s for s in STEPS if s not in IMPLEMENTED]
     assert set(summary["calibrate"]["results"]) == set(summary["groups"])
     assert summary["plan"] == svc.store.read_json("masters/plan.json")
     assert {"inventory.json", "qa/qa.json", "masters/plan.json"} <= set(svc.store.files)
     assert svc.reporter.lines[0] == "  masters pour sept06 / H …"
     assert "  calibration sept06 / S (3 images) …" in svc.reporter.lines
-    assert svc.reporter.lines[-4].startswith("  astrométrie de 6 image(s)")
-    assert svc.reporter.lines[-3] == "  qualité de 6 image(s) (2 groupe(s)) …"
-    assert svc.reporter.lines[-2].startswith("  catalogue : catalogue fake, cône de")
-    assert svc.reporter.lines[-1].startswith("  1 étoiles G < 14.5 sur 6 image(s)")
+    assert svc.reporter.lines[-6].startswith("  astrométrie de 6 image(s)")
+    assert svc.reporter.lines[-5] == "  qualité de 6 image(s) (2 groupe(s)) …"
+    assert svc.reporter.lines[-4].startswith("  catalogue : catalogue fake, cône de")
+    assert svc.reporter.lines[-3].startswith("  1 étoiles G < 14.5 sur 6 image(s)")
+    assert svc.reporter.lines[-2] == "  photométrie de 6 image(s) (2 groupe(s), 1 étoiles au catalogue) …"
+    assert svc.reporter.lines[-1].startswith("  6 mesure(s) sur 6 image(s), 0 exclue(s)")
     assert summary["astrometry"]["n_solved"] == 6
     assert summary["quality"]["n_ok"] == 6
     assert summary["catalog"]["n_stars"] == 1 and svc.store.exists("catalog/stars.csv")
+    assert summary["photometry"]["n_measures"] == 6 and svc.store.exists("photometry/raw_measurements.parquet")
     assert svc.source.scans == 1          # the inventory built by the first step is reused
 
 
@@ -65,9 +70,10 @@ def test_resume_from_calibrate_uses_the_saved_plan(svc, cfg):
     run_pipeline(ROOT, cfg, svc)
     svc.logs.clear()
     again = run_pipeline(ROOT, cfg, svc, "calibrate")
-    assert again["steps"] == ["calibrate", "astrometry", "quality", "catalog"]
-    assert svc.logs == ["calibrate", "astrometry", "quality", "catalog"]
+    assert again["steps"] == ["calibrate", "astrometry", "quality", "catalog", "photometry"]
+    assert svc.logs == ["calibrate", "astrometry", "quality", "catalog", "photometry"]
     assert again["catalog"]["skipped"]                     # same images, same WCS, same settings
+    assert all(g["skipped"] for g in again["photometry"]["groups"].values())
     assert all(r["skipped"] for r in again["calibrate"]["results"].values())
 
 
@@ -94,7 +100,7 @@ def test_unknown_step(svc, cfg):
 def test_resume_from_quality(svc, cfg):
     run_pipeline(ROOT, cfg, svc)
     again = run_pipeline(ROOT, cfg, svc, "quality")
-    assert again["steps"] == ["quality", "catalog"] and again["quality"]["n_ok"] == 6
+    assert again["steps"] == ["quality", "catalog", "photometry"] and again["quality"]["n_ok"] == 6
     assert all(g["skipped"] for g in again["quality"]["groups"].values())   # measures taken from the cache
     svc.image_measurer = None
     with pytest.raises(PipelineError, match="qualité des images non configurée"):
@@ -104,16 +110,25 @@ def test_resume_from_quality(svc, cfg):
 def test_resume_from_catalog(svc, cfg):
     run_pipeline(ROOT, cfg, svc)
     again = run_pipeline(ROOT, cfg, svc, "catalog", force=True)
-    assert again["steps"] == ["catalog"] and not again["catalog"]["skipped"] and again["catalog"]["n_stars"] == 1
+    assert again["steps"] == ["catalog", "photometry"] and not again["catalog"]["skipped"] and again["catalog"]["n_stars"] == 1
     svc.star_catalog = None
     with pytest.raises(PipelineError, match="catalogue de référence non configuré"):
         run_pipeline(ROOT, cfg, svc, "catalog")
 
 
+def test_resume_from_photometry(svc, cfg):
+    run_pipeline(ROOT, cfg, svc)
+    again = run_pipeline(ROOT, cfg, svc, "photometry")
+    assert again["steps"] == ["photometry"] and again["photometry"]["n_measures"] == 6
+    svc.photometer = None
+    with pytest.raises(PipelineError, match="photométrie non configurée"):
+        run_pipeline(ROOT, cfg, svc, "photometry")
+
+
 def test_later_steps_are_listed_as_not_implemented(svc, cfg):
     run_pipeline(ROOT, cfg, svc)
-    summary = run_pipeline(ROOT, cfg, svc, "photometry")
-    assert summary["steps"] == [] and summary["not_implemented"][0] == "photometry"
+    summary = run_pipeline(ROOT, cfg, svc, "differential")
+    assert summary["steps"] == [] and summary["not_implemented"][0] == "differential"
 
 
 def test_no_light_no_group(svc, cfg):

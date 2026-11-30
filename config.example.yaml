@@ -128,7 +128,8 @@ photometry:
   saturation_frac: 0.85
   read_noise_e: 1.5              # à affiner (gain 120, ASI294MM)
   recenter_max_px: 1.0
-  min_snr: 20
+  min_snr: 20                    # étoiles de comparaison ; seuil de recentrage
+  low_snr: 5                     # marqueur low_snr sous ce SNR (≈ G 14,5 en 300 s, Q6)
 
 differential:
   ensemble_iterations: 5

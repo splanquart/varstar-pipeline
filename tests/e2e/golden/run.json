@@ -264,6 +264,145 @@
     "- masque BPM, niveau local du flat : blocs de 16 px au lieu de 32 px (masks.flat_local_block_px) pour garder au moins 4 blocs par côté sur une image de 96×64 px",
     "- masque d'amp glow : blocs de 16 px au lieu de 64 px (masks.amp_glow_block_px) pour garder au moins 4 blocs par côté sur une image de 96×64 px"
   ],
+  "photometry.json": {
+    "apertures_fwhm": [
+      1.5,
+      1.0,
+      2.0
+    ],
+    "flags": {
+      "amp_glow": 0,
+      "bad_pixel": 0,
+      "contaminated": 110,
+      "edge": 0,
+      "flagged": 110,
+      "low_snr": 0,
+      "saturated": 0
+    },
+    "groups": {
+      "2021-09-06_H_300s": {
+        "excluded": [],
+        "flags": {
+          "amp_glow": 0,
+          "bad_pixel": 0,
+          "contaminated": 30,
+          "edge": 0,
+          "flagged": 30,
+          "low_snr": 0,
+          "saturated": 0
+        },
+        "gain_e_per_adu": 0.25056067109108,
+        "group": "2021-09-06_H_300s",
+        "label": "s1 / H",
+        "level": "A",
+        "n_excluded": 0,
+        "n_images": 3,
+        "n_measured": 3,
+        "n_measures": 30,
+        "n_stars": 10,
+        "notes": []
+      },
+      "2021-09-06_S_300s": {
+        "excluded": [],
+        "flags": {
+          "amp_glow": 0,
+          "bad_pixel": 0,
+          "contaminated": 30,
+          "edge": 0,
+          "flagged": 30,
+          "low_snr": 0,
+          "saturated": 0
+        },
+        "gain_e_per_adu": 0.25056067109108,
+        "group": "2021-09-06_S_300s",
+        "label": "s1 / S",
+        "level": "A",
+        "n_excluded": 0,
+        "n_images": 3,
+        "n_measured": 3,
+        "n_measures": 30,
+        "n_stars": 10,
+        "notes": []
+      },
+      "2021-09-09_H_300s": {
+        "excluded": [],
+        "flags": {
+          "amp_glow": 0,
+          "bad_pixel": 0,
+          "contaminated": 30,
+          "edge": 0,
+          "flagged": 30,
+          "low_snr": 0,
+          "saturated": 0
+        },
+        "gain_e_per_adu": 0.25056067109108,
+        "group": "2021-09-09_H_300s",
+        "label": "s2 / H",
+        "level": "B",
+        "n_excluded": 0,
+        "n_images": 3,
+        "n_measured": 3,
+        "n_measures": 30,
+        "n_stars": 10,
+        "notes": []
+      },
+      "2021-09-20_S_300s": {
+        "excluded": [
+          {
+            "calibrated": "<TMP>/work_run/calibrated/2021-09-20_s3/S/2021-09-20_23-13-20_NGC_1499_S_300.00s_120_0002.fits",
+            "raw": "<RAW>/light/S/SESSION_s3/2021-09-20_23-13-20_NGC 1499_S_300.00s_120_0002.fits",
+            "reason": "écartée par l'étape « quality » : FWHM 5.87 px > 1.5 × la médiane du groupe (3.56 px)",
+            "status": "rejected"
+          }
+        ],
+        "flags": {
+          "amp_glow": 0,
+          "bad_pixel": 0,
+          "contaminated": 20,
+          "edge": 0,
+          "flagged": 20,
+          "low_snr": 0,
+          "saturated": 0
+        },
+        "gain_e_per_adu": 0.25056067109108,
+        "group": "2021-09-20_S_300s",
+        "label": "s3 / S",
+        "level": "C",
+        "n_excluded": 1,
+        "n_images": 3,
+        "n_measured": 2,
+        "n_measures": 20,
+        "n_stars": 10,
+        "notes": []
+      }
+    },
+    "measurer": "interne v1",
+    "n_catalog_stars": 10,
+    "n_excluded": 1,
+    "n_frames": 11,
+    "n_measures": 110,
+    "settings": {
+      "annulus_in": 4.0,
+      "annulus_out": 7.0,
+      "bad_pixel_bits": 62,
+      "batch": 1000,
+      "extra_apertures": [
+        1.0,
+        2.0
+      ],
+      "k_aperture": 1.5,
+      "low_snr": 5.0,
+      "min_sky_pixels": 20,
+      "read_noise_e": 1.5,
+      "recenter_max_px": 1.0,
+      "recenter_min_snr": 20.0,
+      "saturation_adu": 55702.2,
+      "sky_clip_sigma": 3.0,
+      "sky_iterations": 5
+    },
+    "table": "photometry/raw_measurements.parquet",
+    "version": 1
+  },
   "plan.json": {
     "groups": {
       "2021-09-06_H_300s": {
@@ -1071,11 +1210,14 @@
     "  qualité de 12 image(s) (4 groupe(s)) …",
     "  catalogue : fichier catalog.csv, cône de 0.09° autour de RA 60.440°, Dec +36.110° (G < 17, voisines comprises) …",
     "  10 étoiles G < 14.5 sur 11 image(s) (époque 2021.692), 10 contaminée(s) par une voisine",
+    "  photométrie de 11 image(s) (4 groupe(s), 10 étoiles au catalogue) …",
+    "  110 mesure(s) sur 11 image(s), 1 exclue(s) → photometry/raw_measurements.parquet",
     "Masters : 7 — rapport <TMP>/work_run/masters/masters.md",
     "Images calibrées : 12 (0 groupe(s) déjà à jour) → <TMP>/work_run/calibrated",
     "Astrométrie : 12/12 image(s) résolue(s) (catalogue fichier catalog.csv) — rapport <TMP>/work_run/astrometry/astrometry.md",
     "Qualité : 11/12 image(s) retenue(s), 1 écartée(s), 0 sans astrométrie — détail <TMP>/work_run/qa/qa.md",
     "Catalogue : 10 étoile(s) G < 14.5 (fichier catalog.csv, époque 2021.69), 10 contaminée(s) par une voisine → <TMP>/work_run/catalog/stars.csv",
+    "Photométrie : 110 mesure(s) sur 11 image(s), 1 image(s) exclue(s) ; marquées : 110 (saturées 0, bord 0, pixel défectueux 0, amp glow 0, contaminées 110, SNR faible 0) → <TMP>/work_run/photometry/raw_measurements.parquet",
     "  Contrôle H1 : 1 fichier(s) rangé(s) dans un dossier qui contredit l'en-tête (l'en-tête fait foi)",
     "  Contrôle H2 : OFFSET absent de tous les en-têtes : impossible de vérifier que darks et lights ont le même offset (seul le contrôle P1 sur les pixels peut le voir)",
     "  Contrôle P9 : darks 300 s, nuit(s) du 09/09 (s2) : capteur à -5.0 °C contre -12.0 °C les autres nuits (ΔT = +7.0 °C) → niveau +12.5 ADU (518.5 contre 506.0 ADU), bruit 9.18 contre 5.97 ADU : courant d'obscurité plus fort (température), pas une fuite de lumière ni un saut d'offset. Ces darks ne sont appariés qu'à des lights à la même température",
@@ -1083,6 +1225,6 @@
     "Contrôles qualité : <TMP>/work_run/qa/qa.md",
     "  Avertissement : masque BPM, niveau local du flat : blocs de 16 px au lieu de 32 px (masks.flat_local_block_px) pour garder au moins 4 blocs par côté sur une image de 96×64 px",
     "  Avertissement : masque d'amp glow : blocs de 16 px au lieu de 64 px (masks.amp_glow_block_px) pour garder au moins 4 blocs par côté sur une image de 96×64 px",
-    "Étapes suivantes pas encore disponibles : photometry, differential, detect, report"
+    "Étapes suivantes pas encore disponibles : differential, detect, report"
   ]
 }

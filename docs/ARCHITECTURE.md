@@ -60,7 +60,7 @@ Repères pratiques :
 | `FrameSource` | fichiers FITS d'une source, en-têtes, empreinte d'un fichier | `FilesystemFrameSource` | `InMemoryFrameSource` |
 | `PixelReader` | facteur ADU d'une image brute | `FitsPixelReader` | `FakePixelReader` |
 | `PixelStats` | statistiques rapides, flats binnés, lecture d'images (avec cache) | `PixelStatsCache` | `FakePixelStats` |
-| `ArtifactStore` | dossier de travail : JSON, texte, YAML, tables CSV, images, masques | `Workspace` | `InMemoryArtifactStore` |
+| `ArtifactStore` | dossier de travail : JSON, texte, YAML, tables CSV et Parquet (en colonnes), images, masques | `Workspace` | `InMemoryArtifactStore` |
 | `ProvenanceRecorder` | empreintes (cache), manifestes, `provenance.json` | `ProvenanceStore` | `FakeProvenance` |
 | `MasterRepository` | bibliothèque de masters partagée | `DiskMasterRepository` | `InMemoryMasterRepository` |
 | `MasterBuilder` | construction des masters | `SirilMasterBuilder` | `FakeMasterBuilder` |
@@ -72,6 +72,7 @@ Repères pratiques :
 | `PlateSolver` | WCS des images calibrées (séries en parallèle) | `InternalPlateSolver` | `FakePlateSolver` |
 | `AstrometryReport` | `astrometry.md` | `AstrometryReportAdapter` | `RecordingAstrometryReport` |
 | `ImageMeasurer` | qualité des images calibrées : étoiles, FWHM, ellipticité, fond (en parallèle) | `InternalImageMeasurer` | `FakeImageMeasurer` |
+| `Photometer` | photométrie d'ouverture forcée des images calibrées (lit aussi la brute et les masques ; en parallèle) | `InternalPhotometer` | `FakePhotometer` |
 
 Les fakes sont dans `tests/fakes.py`. Chacun passe les mêmes **tests de contrat** que l'adaptateur
 réel (`tests/contracts/`), avec le vrai Siril sous le marqueur `siril`. Les tests de cas d'usage
@@ -99,6 +100,7 @@ Nos classes mélangent ces genres. Par exemple :
 - `FakeStarCatalog` filtre comme le vrai catalogue (cône, magnitude, tri), sur une liste fixe : fake et spy (`calls`).
 - `FakePlateSolver` ne résout rien : il fabrique une WCS d'après l'en-tête. C'est un stub et un spy.
 - `FakeImageMeasurer` ne lit aucun pixel : il renvoie des mesures préparées (une par défaut, d'autres pour certains fichiers). C'est un stub et un spy.
+- `FakePhotometer` ne lit aucun pixel non plus : chaque étoile reçoit le même flux, à sa position WCS, avec des marqueurs ou des échecs préparés pour certaines images. C'est un stub et un spy (`calls`, `jobs`).
 - Les `Recording*` sont des spies : ils notent ce qu'on leur demande d'écrire.
 
 **Pas de mock au sens strict, par choix.** Les tests vérifient le résultat (ce qui est écrit, ce qui

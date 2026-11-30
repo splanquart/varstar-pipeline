@@ -9,6 +9,8 @@ from pathlib import Path
 from typing import Any, Iterable, Mapping, Sequence
 
 import numpy as np
+import pyarrow as pa
+import pyarrow.parquet as pq
 import yaml
 from astropy.io import fits
 
@@ -31,6 +33,20 @@ def csv_text(columns: Sequence[str], rows: Iterable[Mapping[str, Any]]) -> str:
     for r in rows:
         w.writerow([_cell(r.get(c)) for c in columns])
     return buf.getvalue()
+
+
+def arrow_table(columns: Mapping[str, Sequence[Any] | np.ndarray]) -> pa.Table:
+    """Arrow table of numpy columns: float NaN → null, text (object) columns as strings."""
+    arrays = {}
+    for name, values in columns.items():
+        a = np.asarray(values)
+        if a.dtype.kind == "f":
+            arrays[name] = pa.array(a, mask=np.isnan(a))
+        elif a.dtype.kind in "OU":
+            arrays[name] = pa.array([None if v is None else str(v) for v in a.tolist()], type=pa.string())
+        else:
+            arrays[name] = pa.array(a)
+    return pa.table(arrays)
 
 
 def parse_csv_text(text: str) -> list[dict[str, str]]:
@@ -70,6 +86,30 @@ class Workspace:
     def read_csv(self, rel: str) -> list[dict[str, str]] | None:
         p = self.path(rel)
         return parse_csv_text(p.read_text(encoding="utf-8")) if p.exists() else None
+
+    def write_table(self, rel: str, columns: Mapping[str, Sequence[Any] | np.ndarray]) -> None:
+        p = self.path(rel)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        tmp = p.with_suffix(p.suffix + ".tmp")
+        pq.write_table(arrow_table(columns), tmp)
+        tmp.replace(p)
+
+    def read_table(self, rel: str) -> dict[str, np.ndarray] | None:
+        p = self.path(rel)
+        if not p.exists():
+            return None
+        table = pq.read_table(p)
+        return {name: table.column(name).to_numpy(zero_copy_only=False) for name in table.column_names}
+
+    def concat_tables(self, sources: Sequence[str], rel: str) -> int:
+        p = self.path(rel)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        tables = [pq.read_table(self.path(s)) for s in sources]
+        table = pa.concat_tables(tables, promote_options="permissive") if tables else pa.table({})
+        tmp = p.with_suffix(p.suffix + ".tmp")
+        pq.write_table(table, tmp)
+        tmp.replace(p)
+        return table.num_rows
 
     def write_image(self, rel: str, data: np.ndarray) -> None:
         p = self.path(rel)

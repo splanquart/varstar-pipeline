@@ -1,4 +1,4 @@
-"""Use case « run » : the steps in order, resumable with ``--from`` (steps after « catalog » are not implemented).
+"""Use case « run » : the steps in order, resumable with ``--from`` (steps after « photometry » are not implemented).
 
 The adapters are given by the composition root (``varstar.cli.bootstrap``) as ``PipelineServices``.
 """
@@ -17,14 +17,16 @@ from .catalog import run_catalog
 from .check import run_checks
 from .inventory import load_inventory, run_inventory
 from .masters import load_plan, run_masters
+from .photometry import run_photometry
 from .ports import (ArtifactStore, AstrometryReport, Calibrator, FrameSource, ImageMeasurer, InventoryReport,
-                    MasterBuilder, MasterRepository, MastersReport, PixelReader, PixelStats, PlateSolver,
+                    MasterBuilder, MasterRepository, MastersReport, Photometer, PixelReader, PixelStats,
+                    PlateSolver,
                     ProvenanceRecorder, QAReport, ReferenceMasters, Reporter, StarCatalog)
 from .quality import run_quality
 
 STEPS = ["inventory", "check", "masters", "calibrate", "astrometry", "quality", "catalog", "photometry",
          "differential", "detect", "report"]
-IMPLEMENTED = ["inventory", "check", "masters", "calibrate", "astrometry", "quality", "catalog"]
+IMPLEMENTED = ["inventory", "check", "masters", "calibrate", "astrometry", "quality", "catalog", "photometry"]
 
 
 @dataclass
@@ -48,6 +50,7 @@ class PipelineServices:
     astrometry_report: AstrometryReport | None = None
     image_measurer: ImageMeasurer | None = None
     star_catalog: Callable[[], StarCatalog] | None = None   # reference stars of the « catalog » step
+    photometer: Photometer | None = None
 
 
 def check_step(step: str) -> int:
@@ -138,7 +141,17 @@ def run_pipeline(root: Path, cfg: Settings, svc: PipelineServices, from_step: st
         summary["catalog"] = run_catalog(plan, keys, cfg, inv, catalog=svc.star_catalog(), store=svc.store,
                                          provenance=svc.provenance, progress=say, force=force)
         summary["steps"].append("catalog")
+        failed_keys |= set(summary["catalog"]["errors"])
 
-    summary["not_implemented"] = [s for s in STEPS[max(start, STEPS.index("catalog") + 1):]
+    if start <= STEPS.index("photometry"):
+        if svc.photometer is None:
+            raise PipelineError("photométrie non configurée")
+        keys = [k for k in summary["groups"] if k not in failed_keys]
+        svc.start_log("photometry")
+        summary["photometry"] = run_photometry(plan, keys, cfg, inv, measurer=svc.photometer, store=svc.store,
+                                               provenance=svc.provenance, progress=say, force=force)
+        summary["steps"].append("photometry")
+
+    summary["not_implemented"] = [s for s in STEPS[max(start, STEPS.index("photometry") + 1):]
                                   if s not in IMPLEMENTED]
     return summary

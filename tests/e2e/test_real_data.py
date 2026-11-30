@@ -48,3 +48,28 @@ def test_reference_astrometry_sept06():
         assert row["rms_median_arcsec"] < 0.6
         assert abs(row["scale_median_arcsec"] - 3.486) < 0.005        # SPEC §4.4: ≈ 3.49″/px
         assert row["segments"] == [1]                                  # no meridian flip that night
+
+
+@pytest.mark.skipif(not (WORKDIR / "catalog" / "stars.csv").exists(), reason="catalogue sept06 pas encore construit")
+def test_reference_photometry_sept06():
+    """M4 acceptance (#20): every star of the catalogue measured on the 29 sept06 frames; error ≈ scatter."""
+    import numpy as np
+    import pandas as pd
+    from varstar.cli.bootstrap import run_pipeline
+    cfg = load_settings(CONFIG)
+    summary = run_pipeline(DATA, cfg, WORKDIR, from_step="photometry", sessions=["sept06"])
+    pho = summary["photometry"]
+    assert pho["n_frames"] == 29 and pho["n_excluded"] == 0 and pho["errors"] == {}
+    t = pd.read_parquet(WORKDIR / "photometry" / "raw_measurements.parquet")
+    t = t[t["session"] == "2021-09-06"]
+    assert len(t) > 0.95 * 6225 * 29
+    assert np.allclose(t["gain_e_per_adu"], 1.0022 / 4, rtol=1e-3)       # detected, not hard-coded
+    # Repeatability: robust zero point per frame, then scatter of each clean star against its error.
+    clean = t[~t["flagged"]].copy()
+    clean["d"] = clean["mag"] - clean.groupby(["filter", "source_id"])["mag"].transform("mean")
+    clean["m"] = clean["mag"] - clean.groupby("calibrated")["d"].transform("median")
+    s = clean.groupby(["filter", "source_id"]).agg(g=("g", "first"), sd=("m", "std"), err=("mag_err", "median"),
+                                                   n=("m", "size"))
+    mid = s[(s["n"] >= 8) & (s["g"] > 11) & (s["g"] < 13)]
+    assert 0.8 < (mid["sd"] / mid["err"]).median() < 1.3
+    assert s[(s["n"] >= 8) & (s["g"] < 10)]["sd"].median() < 0.015      # bright stars: ≈ 1 % or better

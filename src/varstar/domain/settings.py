@@ -157,8 +157,9 @@ class PhotometrySettings:
     annulus_out: float
     saturation_frac: float
     read_noise_e: float
-    recenter_max_px: float
-    min_snr: float
+    recenter_max_px: float                  # recentring of the bright stars (0: none)
+    min_snr: float                          # comparison stars; also the SNR above which a star is recentred
+    low_snr: float                          # flag ``low_snr`` below this SNR
 
 
 @dataclass(frozen=True)

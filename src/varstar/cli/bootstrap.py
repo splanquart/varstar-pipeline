@@ -14,6 +14,7 @@ from ..adapters.discovery import FilesystemFrameSource
 from ..adapters.fits_io import FitsPixelReader
 from ..adapters.image_quality import InternalImageMeasurer
 from ..adapters.library import DiskMasterRepository
+from ..adapters.photometer import InternalPhotometer
 from ..adapters.pixel_stats import PixelStatsCache
 from ..adapters.pixinsight import PixInsightMasters
 from ..adapters.provenance import ProvenanceStore
@@ -100,7 +101,7 @@ def pipeline_services(source: Path, cfg: Settings, workdir: Path) -> PipelineSer
         references=PixInsightMasters.from_config(cfg, source.resolve()), calibration_tools=calibration_tools,
         reporter=reporter, start_log=step_log(workdir, cfg).start, astrometry_tools=astrometry_tools,
         astrometry_report=AstrometryReportAdapter(), image_measurer=InternalImageMeasurer(cfg.runtime.processes),
-        star_catalog=star_catalog)
+        star_catalog=star_catalog, photometer=InternalPhotometer(cfg.runtime.processes))
 
 
 def run_pipeline(source: Path, cfg: Settings, workdir: Path, from_step: str = "inventory",

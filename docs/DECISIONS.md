@@ -153,7 +153,38 @@ Sur l'année 2021 (161 images retenues), 6 491 étoiles, dont 5 760 dans toutes 
 - 840 par une voisine à moins de 2 rayons d'ouverture ;
 - 1 569 seulement par une voisine dans l'anneau.
 
-La proportion monte avec G : 0 % sous G = 9, 8 % entre 9 et 11, 15 % entre 11 et 12, 28 % entre 12 et 13, 41 % entre 13 et 14, 55 % entre 14 et 14,5. Une voisine dans l'anneau est en partie écartée par la médiane écrêtée du fond. Le sort à réserver au marqueur (exclusion, ou simple signal selon la zone) est à trancher à l'étape `photometry` (#20).
+La proportion monte avec G : 0 % sous G = 9, 8 % entre 9 et 11, 15 % entre 11 et 12, 28 % entre 12 et 13, 41 % entre 13 et 14, 55 % entre 14 et 14,5. Une voisine dans l'anneau est en partie écartée par la médiane écrêtée du fond. Le sort à réserver au marqueur a été tranché à l'étape `photometry` (D21) : la photométrie marque seulement, l'étape `differential` décidera des exclusions.
+
+**D21 — Photométrie forcée : marquer sans exclure, erreur prudente, recentrage des seules étoiles brillantes (issue #20, 30/11/2026).**
+Choix validés par l'utilisateur avant de coder (commentaire sur l'issue #20) :
+- **Parquet** : `pyarrow` est ajouté aux dépendances. Pour l'année 2021, la table compte environ un million de lignes : en CSV, elle ferait environ 200 Mo, contre 26 Mo en Parquet pour les 29 images de sept06.
+- **`contaminated`** : recalculé pour chaque image avec sa propre FWHM (`domain.photometry.contamination_in_frame`, même règle que D20). La zone est notée (`aperture` l'emporte sur `annulus`). La photométrie ne fait que marquer, elle n'exclut jamais. L'étape `differential` décidera : étoiles de comparaison sans contamination, cibles gardées.
+- **`low_snr`** : nouvelle clé `photometry.low_snr` = 5, le SNR d'environ G 14,5 mesuré pour Q6. `min_snr` (20) reste le seuil des étoiles de comparaison et sert aussi de seuil de recentrage.
+- **Erreur** : équation CCD avec le gain détecté. Le terme par pixel est le plus grand entre le modèle (fond × gain + bruit de lecture²) et la dispersion mesurée dans l'anneau. Sur sept06, la dispersion mesurée dépasse le modèle sur 97 % des mesures, d'environ 11 % (fond Hα structuré).
+- **Recentrage** : seulement les étoiles à SNR ≥ 20, avec un déplacement ≤ `recenter_max_px`. Sinon, l'étoile reste à la position de la WCS. Sur sept06, 28 % des mesures sont recentrées, de 0,12 px en moyenne quadratique, sans biais (médiane < 0,01 px) : la WCS est déjà juste.
+- **`saturated`** : pic de l'image **brute** (lue en lecture seule) dans l'ouverture, au moins `saturation_frac` × la saturation du capteur (65 532). Sans image brute lisible, le pic calibré la remplace, avec une note.
+
+Autres choix :
+- **Poids exacts** : chaque pixel compte pour l'aire de son intersection avec le cercle, calculée de façon analytique. Avec des ouvertures de 2,3 px (FWHM 1,54 px), une simple découpe « pixel dedans / dehors » ferait varier l'aire de plusieurs pour cent d'une image à l'autre.
+- **Calcul dans le domaine** (numpy seul, sans photutils, interdit dans `domain`). Les étoiles sont traitées par lots de 1 000, les images sont réparties sur `runtime.processes` processus dans l'adaptateur `InternalPhotometer`.
+- **Cache par groupe** (`photometry/groups/<groupe>.parquet`, avec un manifeste). L'empreinte couvre la calibration, les WCS, les FWHM, le statut des images, le catalogue, les réglages, le gain et la version. `raw_measurements.parquet` réunit tous les groupes déjà mesurés : une exécution sur une seule nuit ne fait pas perdre les autres.
+- Les images écartées par `quality`, non résolues (A1) ou illisibles ne sont pas mesurées. Leur raison est notée dans `photometry/photometry.json` et dans `provenance.json`.
+- Le temps en BJD_TDB reste à faire dans #21. La table garde `date_obs` et `exptime`.
+
+Résultat sur sept06 (29 images, 6 225 étoiles, environ 10 s pour l'étape) :
+- 177 598 mesures, aucune image exclue, gain détecté 0,2506 e⁻/ADU ;
+- mesures marquées : 90 083 (51 %). Le détail : contaminées 70 159 (39 % : 14 % par une voisine dans l'ouverture, 26 % dans l'anneau seulement), SNR faible 14 975, amp glow 11 584 (6,5 %), pixel défectueux 9 641 (5,4 %), saturées 1 736 (G < 10 surtout, plus quelques étoiles faibles collées à une étoile brillante), bord 760 ;
+- répétabilité, après un point zéro médian par image sur les étoiles non marquées :
+
+| G | σ observée H | σ prévue H | σ observée S | σ prévue S |
+|---|---|---|---|---|
+| 9–10 | 0,010 | 0,007 | 0,009 | 0,007 |
+| 11–12 | 0,025 | 0,024 | 0,023 | 0,021 |
+| 12–13 | 0,051 | 0,051 | 0,043 | 0,042 |
+| 13–14 | 0,11 | 0,11 | 0,092 | 0,094 |
+| 14–14,5 | 0,21 | 0,21 | 0,17 | 0,17 |
+
+  L'erreur prévue suit la dispersion observée, sauf pour les étoiles brillantes : il reste un plancher de quelques millimagnitudes. Le point zéro d'ensemble de l'étape `differential` devrait le réduire.
 
 ## Questions ouvertes (à confirmer par l'utilisateur ; défauts entre crochets)
 

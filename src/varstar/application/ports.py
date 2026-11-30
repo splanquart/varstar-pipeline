@@ -13,6 +13,7 @@ import numpy as np
 from ..domain.astrometry import CatalogStars, SolveJob, SolveResult, SolveSettings
 from ..domain.calibration import CalibrationSensor, FileStat, MasterRecord, Rejection
 from ..domain.model import Frame, Inventory, SourceScan
+from ..domain.photometry import ApertureSettings, FrameJob, FramePhotometry
 from ..domain.plan import GroupPlan
 from ..domain.quality import ImageMeasure, MeasureSettings
 from ..domain.settings import Settings
@@ -82,6 +83,15 @@ class ArtifactStore(Protocol):
 
     def read_csv(self, rel: str) -> list[dict[str, str]] | None:
         """Rows of a CSV table (values as text, empty for None), or None when the file is absent."""
+
+    def write_table(self, rel: str, columns: Mapping[str, Sequence[Any] | np.ndarray]) -> None:
+        """Columnar table (Parquet): name → values, every column of the same length; None/NaN kept as null."""
+
+    def read_table(self, rel: str) -> dict[str, np.ndarray] | None:
+        """Columns of a table written by ``write_table`` (text as object arrays), or None when absent."""
+
+    def concat_tables(self, sources: Sequence[str], rel: str) -> int:
+        """Write the tables ``sources`` one after the other into ``rel`` (same columns); returns the row count."""
 
     def write_image(self, rel: str, data: np.ndarray) -> None:
         """FITS image (float32), e.g. the flat ratios of the P4 check."""
@@ -215,3 +225,14 @@ class ImageMeasurer(Protocol):
     def measure(self, paths: list[str], settings: MeasureSettings,
                 progress: Progress | None = None) -> dict[str, ImageMeasure]:
         """One ``ImageMeasure`` per path; an unreadable image gives ``ImageMeasure.failed`` (never raises)."""
+
+
+class Photometer(Protocol):
+    """Forced aperture photometry of calibrated frames (never modifies them, nor the raw lights)."""
+
+    def name(self) -> str: ...
+
+    def measure(self, jobs: list[FrameJob], settings: ApertureSettings,
+                progress: Progress | None = None) -> dict[str, FramePhotometry]:
+        """One ``FramePhotometry`` per ``FrameJob.calibrated``; an unreadable frame gives
+        ``FramePhotometry.failed`` (never raises)."""
