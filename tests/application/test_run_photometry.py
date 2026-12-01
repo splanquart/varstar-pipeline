@@ -301,3 +301,32 @@ def test_unknown_time_gives_empty_columns_and_a_note(ready):
     assert len(ready.clock.calls[0]) == 5
     notes = [n for k in (H, S) for n in ready.store.read_json(group_summary_rel(k))["notes"]]
     assert any("temps inconnu" in n for n in notes)
+
+
+def test_trails_of_the_quality_step_flag_the_measures_they_touch(ready):
+    """Issue #29: a trail through star 3 on one frame: ``aperture`` for it, ``annulus`` within the sky annulus
+    (+ half-width + margin), nothing elsewhere; the frame is measured again (its trails are in the fingerprint)."""
+    from varstar.domain.trails import Trail, TrailSearch
+    ready.photometry()
+    t = load_measurements(ready.store)
+    raw = sorted(set(t["raw"]))[0]
+    on = (t["raw"] == raw)
+    x3, y3 = (float(t[c][on & (t["source_id"] == "3")][0]) for c in ("x", "y"))
+    fwhm = float(t["fwhm_px"][on][0])
+    q = ready.store.read_json(f"quality/{H}.json")
+    trail = Trail(x3 - 500.0, y3 + 0.5, x3 + 500.0, y3 + 0.5, half_width_px=2.0)
+    q["images"][raw]["trail_search"] = TrailSearch((trail,), 2, 10.0).to_dict()
+    ready.store.write_json(f"quality/{H}.json", q)
+    out = ready.photometry()
+    assert not out["groups"][H]["skipped"] and out["groups"][S]["skipped"]
+    t = load_measurements(ready.store)
+    on = (t["raw"] == raw)
+    zone = dict(zip(t["source_id"][on], t["trail_zone"][on]))
+    assert zone["3"] == "aperture"
+    reach = (7.0 + 1.0) * fwhm + 2.0                          # annulus_out + margin (× FWHM) + half-width
+    for sid in ("1", "2", "5"):
+        dy = abs(float(t["y"][on & (t["source_id"] == sid)][0]) - (y3 + 0.5))
+        assert zone[sid] == ("annulus" if dy <= reach else None), (sid, dy, reach)
+    assert (t["trail"] == (t["trail_zone"] != None)).all()          # noqa: E711
+    assert not t["trail"][~on].any() and t["flagged"][on & t["trail"]].all()
+    assert out["flags"]["trail"] == int(t["trail"].sum()) >= 1

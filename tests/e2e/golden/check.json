@@ -266,8 +266,8 @@
           "dark_level": "A",
           "dark_level_adu": 506.4,
           "group": "s1 / S",
-          "light_median_adu": 1440.0,
-          "raw_sky_adu": 933.6
+          "light_median_adu": 1440.1,
+          "raw_sky_adu": 933.7
         },
         {
           "dark_level": "B",
@@ -350,7 +350,7 @@
     "| Groupe | Lights ADU | Darks ADU | Fond estimé ADU | Niveau dark |",
     "|---|---|---|---|---|",
     "| s1 / H | 1439.4 | 506.4 | +933.1 | A |",
-    "| s1 / S | 1440.0 | 506.4 | +933.6 | A |",
+    "| s1 / S | 1440.1 | 506.4 | +933.7 | A |",
     "| s2 / H | 1439.3 | 506.4 | +932.9 | B |",
     "| s3 / S | 1440.4 | 505.6 | +934.7 | A |",
     "",

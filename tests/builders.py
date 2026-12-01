@@ -277,8 +277,8 @@ def measurement_table(filters: dict[str, dict[str, Any]] | None = None) -> dict[
                     jd_utc=np.full(n, 2459464.5), bjd_tdb=np.full(n, 2459464.5015), airmass=np.full(n, 1.2),
                     fwhm_px=np.full(n, 1.6), bp_rp=np.full(n, 0.9), saturated=np.zeros(n, bool),
                     edge=np.zeros(n, bool), bad_pixel=np.zeros(n, bool), amp_glow=np.zeros(n, bool),
-                    contaminated=flagged, low_snr=np.zeros(n, bool),
+                    contaminated=flagged, low_snr=np.zeros(n, bool), trail=np.zeros(n, bool),
                     contamination_zone=np.array(["annulus" if f else None for f in flagged], dtype=object),
-                    flagged=flagged)
+                    trail_zone=np.full(n, None, dtype=object), flagged=flagged)
         parts.append(cols)
     return {k: np.concatenate([p[k] for p in parts]) for k in parts[0]}

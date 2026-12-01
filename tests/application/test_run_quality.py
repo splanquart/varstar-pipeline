@@ -7,6 +7,7 @@ import pytest
 
 from builders import make_frame_stats, make_settings, sept06_frames
 from fakes import (FakeClock, FakePhotometer, GOOD_MEASURE, FakeCalibrator, FakeImageMeasurer, FakeMasterBuilder, FakePixelReader,
+                   FakeTrailDetector,
                    FakePixelStats, FakePlateSolver, FakeProvenance, FakeStarCatalog, InMemoryArtifactStore,
                    InMemoryFrameSource, InMemoryMasterRepository, RecordingAstrometryReport,
                    RecordingInventoryReport, RecordingMastersReport, RecordingQAReport, RecordingReporter)
@@ -14,6 +15,7 @@ from varstar.application.masters import load_plan
 from varstar.application.pipeline import PipelineServices, run_pipeline
 from varstar.application.quality import load_quality, run_quality
 from varstar.domain.quality import ImageMeasure
+from varstar.domain.trails import Trail
 
 ROOT = Path("/raw")
 H, S = "2021-09-06_H_300s", "2021-09-06_S_300s"
@@ -132,3 +134,73 @@ def test_unreadable_images_are_rejected():
     (p6,) = out["qa"]
     assert p6["severity"] == "error" and out["n_rejected"] == 3
     assert out["rejected"][0]["reasons"] == ["mesure impossible : image calibrée introuvable"]
+
+
+# --------------------------------------------------------------------------- trails (issue #29)
+
+TRAIL = Trail(0.0, 100.0, 4000.0, 900.0, 2.5, 3.0)
+
+
+def row_of(store, key, part):
+    return next(v for k, v in load_quality(store, key)["images"].items() if part in k)
+
+
+def test_trails_are_searched_on_the_kept_frames_and_reported(ready):
+    det = FakeTrailDetector({"23-14-00_H": [TRAIL]})
+    out = ready.quality(trails=det)
+    assert out["n_trail_images"] == 1 and out["n_ok"] == 6          # never a rejection
+    assert len(det.jobs) == 6 and all(len(j.neighbours) == 2 for j in det.jobs)
+    job = next(j for j in det.jobs if "23-14-00_H" in j.calibrated)
+    assert all("_H_" in n for n, _ in job.neighbours) and job.wcs.crval
+    assert "  traînées de satellites et d'avions sur 6 image(s) …" in ready.reporter.lines
+    row = row_of(ready.store, H, "23-14-00_H")
+    assert row["status"] == "ok" and Trail.from_dict(row["trail_search"]["trails"][0]) == TRAIL
+    assert row_of(ready.store, H, "23-04-00_H")["trail_search"]["trails"] == []
+    q = load_quality(ready.store, H)
+    assert q["n_trail_images"] == 1 and q["n_trails"] == 1 and q["trails"]["detector"] == "traînées fake"
+    (p6,) = out["qa"]
+    assert p6["severity"] == "warning" and p6["data"]["criterion"] == "trail"
+    assert "1/3 image(s)" in p6["message"] and "jusqu'à 4079 px" in p6["message"]
+    qa = ready.store.read_json("qa/qa.json")
+    assert [r["n_trail_images"] for r in qa["tables"]["quality"]] == [1, 0]
+    assert ready.prov.records["quality"]["trails"]["detector"] == "traînées fake"
+
+
+def test_rejected_frames_are_neither_searched_nor_neighbours(ready):
+    det = FakeTrailDetector()
+    ready.quality(FakeImageMeasurer(overrides={"23-14-00_H": BLURRED}), trails=det)
+    assert len(det.jobs) == 5
+    assert not any("23-14-00_H" in j.calibrated or any("23-14-00_H" in n for n, _ in j.neighbours)
+                   for j in det.jobs)
+    assert row_of(ready.store, H, "23-14-00_H")["trail_search"] is None
+
+
+def test_a_frame_alone_in_its_segment_is_not_searched(ready):
+    det = FakeTrailDetector()
+    clouds = ImageMeasure(**{**GOOD_MEASURE.to_dict(), "n_stars": 10})        # rejected: too few stars
+    out = ready.quality(FakeImageMeasurer(overrides={"23-14-00_H": clouds, "23-24-00_H": clouds}), trails=det)
+    search = row_of(ready.store, H, "23-04-00_H")["trail_search"]
+    assert search["notes"] == ["seule image de son segment : traînées non cherchées"]
+    info = next(i for i in out["qa"] if i["severity"] == "info")
+    assert info["data"]["criterion"] == "trail_unsearched" and "1/3 image(s)" in info["message"]
+    assert "seule image de son segment" in info["message"]
+
+
+def test_trail_cache_and_failures(ready):
+    det = FakeTrailDetector({"23-14-00_H": [TRAIL]})
+    ready.quality(trails=det)
+    again = FakeTrailDetector()
+    assert ready.quality(trails=again)["n_trail_images"] == 1 and again.jobs == []      # taken from the cache
+    ready.quality(trails=again, cfg=make_settings(quality={"trail_sigma": 4.0}))
+    assert len(again.jobs) == 6
+    failing = FakeTrailDetector(failing={"_S_": "image calibrée illisible (x)"})
+    out = ready.quality(trails=failing, force=True)
+    info = next(i for i in out["qa"] if i["severity"] == "info")
+    assert "3/3 image(s)" in info["message"] and "image calibrée illisible (x) (3)" in info["message"]
+
+
+def test_trails_can_be_switched_off(ready):
+    det = FakeTrailDetector({"23-14-00_H": [TRAIL]})
+    out = ready.quality(trails=det, cfg=make_settings(quality={"trails": False}))
+    assert det.jobs == [] and out["n_trail_images"] == 0 and out["qa"] == []
+    assert row_of(ready.store, H, "23-14-00_H")["trail_search"] is None

@@ -1,7 +1,7 @@
 # Contrôles qualité
 
 - Généré le 2026-11-22T10:00:00
-- Bilan : 1 erreur(s), 3 avertissement(s), 1 info(s)
+- Bilan : 1 erreur(s), 4 avertissement(s), 1 info(s)
 
 ## 1. En-têtes
 
@@ -27,6 +27,10 @@
   - Impact : étoiles étalées
   - Conseil pour la prochaine séance : refaire l'autofocus
   - Fichiers : `b.fits`
+- **P6 — avertissement** : sept06 / H : traînée(s) de satellite ou d'avion sur 1/3 image(s) (1 traînée(s), jusqu'à 2900 px) — gardée(s) : mesures touchées marquées « trail »
+  - Impact : flux en trop sur les étoiles traversées
+  - Conseil pour la prochaine séance : rien à refaire
+  - Fichiers : `a.fits`
 
 ## 6. Photométrie différentielle
 
@@ -66,12 +70,12 @@ Rapport de deux flats normalisés. *Structure locale* : anneaux de poussière d�
 
 ## Qualité des images (contrôle P6)
 
-Médianes des images retenues. FWHM et ellipticité : profils gaussiens ajustés sur les étoiles isolées et non saturées, sans rééchantillonner l'image. Détail par image : `quality/<groupe>.json`.
+Médianes des images retenues. FWHM et ellipticité : profils gaussiens ajustés sur les étoiles isolées et non saturées, sans rééchantillonner l'image. Traînées : images traversées par un satellite ou un avion (gardées, mesures touchées marquées « trail »). Détail par image : `quality/<groupe>.json`.
 
-| Groupe | Images | Retenues | Écartées | Sans WCS | FWHM px | FWHM ″ | Ellipticité | Fond ADU | Étoiles (meilleure) |
-|---|---|---|---|---|---|---|---|---|---|
-| sept06 / H | 3 | 2 | 1 | 0 | 1.62 | 5.7 | 0.15 | 1350 | 8100 (8348) |
-| oct08 / S | 1 | 0 | 1 | 0 | — | — | — | — | — |
+| Groupe | Images | Retenues | Écartées | Sans WCS | FWHM px | FWHM ″ | Ellipticité | Fond ADU | Étoiles (meilleure) | Traînées |
+|---|---|---|---|---|---|---|---|---|---|---|
+| sept06 / H | 3 | 2 | 1 | 0 | 1.62 | 5.7 | 0.15 | 1350 | 8100 (8348) | 1 |
+| oct08 / S | 1 | 0 | 1 | 0 | — | — | — | — | — | 0 |
 
 ## Images écartées avant la photométrie
 

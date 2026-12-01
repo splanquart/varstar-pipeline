@@ -263,6 +263,34 @@ Résultat sur sept06 (29 images, 177 598 mesures, environ 1 s pour l'étape) :
   Toutes les mesures des comparaisons comptent dans ce tableau, y compris les mesures marquées. Sur les seules mesures retenues dans l'ajustement, le point zéro médian par image de D21 donnait, pour G 9–10, une dispersion robuste de 0,0092 en H et 0,0079 en S. L'ensemble donne 0,0075 en H et 0,0077 en S. Le gain est net en H, nul en S : il reste un plancher de quelques mmag au-dessus de l'erreur prévue. Un terme de champ quadratique forcé (`field_term: quadratic`) baisse le tableau de 0,0085 à 0,0082 en H et de 0,0080 à 0,0076 en S : à réévaluer sur l'année complète (#26) avant d'en faire le défaut des niveaux A et B.
 - Sur minisky (e2e), les 10 étoiles plantées sont toutes contaminées : aucune comparaison, les 11 images sont rejetées par D1. C'est le chemin « l'étape dit pourquoi » ; l'algorithme est vérifié sur séries simulées (`tests/domain/test_differential.py`).
 
+**D24 — Traînées de satellites et d'avions : cherchées contre les voisines, mesures marquées, images gardées (issue #29, 01/12/2026).**
+Choix validés par l'utilisateur avant de coder (commentaire sur l'issue #29) :
+- **Où** : à l'étape `quality`, après les mesures et les décisions, sur les **images retenues** (statut `ok`) seulement. Leurs voisines sont aussi des images retenues : une image floue, nuageuse ou aux étoiles allongées fait une mauvaise référence. Sur minisky, l'image floue de s3 donnait deux fausses traînées. Les traînées sont rangées image par image dans `quality/<groupe>.json` (`trail_search`), avec un cache propre. Son empreinte couvre la calibration, les WCS, les images retenues et les réglages.
+- **Méthode** (`domain/trails.py`, port `TrailDetector`, adaptateur `InternalTrailDetector`) :
+  - **Référence** : médiane des `trail_neighbours` (4) images les plus proches dans le temps, du même groupe et du même segment. Chaque voisine est décalée d'un nombre entier de pixels par la WCS et mise au niveau de l'image. Ce recalage sert **seulement au masque** : l'image mesurée n'est ni rééchantillonnée ni modifiée. Une voisine qu'un décalage entier laisse à plus de 3 px dans les coins est écartée, avec une note.
+  - **Résidu** : image − référence, moins un fond lisse par blocs de 64 px (le gradient du ciel change au cours de la nuit), lissé par une gaussienne de 1 px. Les pixels au-dessus de `trail_sigma` (3) σ sont candidats.
+  - **Transformée de Hough** des candidats, puis droite ajustée sur les pixels de chaque pic. Vérification le long de la droite, par cases de 10 px : bande centrale (±2 px) moins deux bandes latérales (8–10 px), excédent plafonné à 3 par case (un résidu d'étoile ne compte pas plus qu'une case de traînée).
+  - **Segment retenu** : la plage d'excédent total maximal, moins 0,8 par case. Elle doit faire au moins `trail_min_length_px` (100), avec au moins 40 % de cases positives. Son contraste (excédent médian sur l'axe / bruit) doit atteindre 1,2 au-delà de 300 px, et 1,2 × √(300 / longueur) en dessous : sur les 170 images de 2021, un bout de bruit d'environ 100 px atteint souvent 1,3, alors qu'une vraie traînée faible est longue (1,2 à 1,8 sur 800 à 3 000 px).
+  - **Demi-largeur** : là où le profil médian à travers la traînée retombe sous le bruit (au moins 1,5 px).
+  - Une traînée retenue retire ses pixels et la recherche continue (au plus 10 traînées, 40 pics examinés).
+- **Masque** : des segments (extrémités et demi-largeur) en JSON, pas de FITS de masque.
+- **Marqueur** `trail`, ajouté à `FLAGS`, avec une colonne `trail_zone` (`aperture` ou `annulus`, comme pour la contamination). Une mesure est marquée si l'ouverture (`k_aperture` × FWHM) ou l'anneau de ciel (`annulus_out` × FWHM) passe à moins de la demi-largeur + `trail_margin_fwhm` (1) × FWHM de l'axe de la traînée. Le marqueur entre dans `flagged` : l'étape `differential` n'utilise pas ces mesures comme comparaisons, et les cibles les gardent. `PHOTOMETRY_VERSION` passe à 3. Une table plus ancienne, sans ces colonnes, est refusée par `differential` (« relancer l'étape photometry »).
+- **Jamais de rejet d'image** pour une traînée. P6 donne un avertissement par groupe (images touchées, nombre et longueur des traînées) et une information pour les images non examinées (seule image retenue de son segment, résidu trop bruité, image illisible). `qa.md` a une colonne « Traînées ».
+- Réglages fins (seuils de la vérification, marges) : constantes de `TrailSettings`, hors configuration. Seuls `trails`, `trail_sigma`, `trail_min_length_px`, `trail_neighbours` et `trail_margin_fwhm` sont dans `quality:`.
+
+Réglage sur les 170 images de 2021 (recherche seule, toutes les images résolues) :
+- **8 images traversées**, chacune vérifiée à l'œil :
+  - oct06 H à 23 h 56 : un avion, 3 traits parallèles de contraste 33 à 78 ;
+  - oct06 H à 00 h 17 : une longue traînée de contraste 2,9 et deux morceaux brillants ;
+  - oct08 H à 23 h 27 : deux traits brillants dans un coin ;
+  - août27 O à 04 h 34 : contraste 3,4 ;
+  - sept12 S à 03 h 29 : contraste 2,3 ; cette image est écartée de toute façon (étoiles allongées) ;
+  - trois satellites faibles en S : sept02 à 04 h 10 (2 900 px, contraste 1,2), sept06 à 02 h 36 (800 px, 1,5) et sept06 à 03 h 51 (3 000 px, 1,7). Ces trois traînées s'arrêtent dans le champ ou y deviennent presque invisibles.
+- **Aucun faux positif** après réglage. Les premiers essais en donnaient deux sortes : des zones larges sur les bords de sept23 et sept12, causées par un gradient du ciel changeant (corrigé par le fond lisse du résidu), et des bouts de 100 px au centre des images H, de contraste ≤ 1,3 (corrigés par le contraste qui dépend de la longueur).
+- Environ 2 s par image (5 images lues), réparties sur `runtime.processes` processus.
+
+Résultat sur sept06 (29 images retenues, 25 s pour les étapes `quality` à `differential`) : traînées sur **2 images S sur 19** (02 h 36 et 03 h 51, jusqu'à 3 140 px), aucune en H. **79 mesures** marquées `trail` : 37 dans l'ouverture et 42 dans l'anneau seulement. Après un point zéro par image, les mesures touchées dans l'ouverture sont **plus brillantes de 0,041 mag** en médiane, contre 0,018 mag pour celles touchées dans l'anneau seulement. 8 % des mesures touchées dans l'ouverture dépassent 3 σ, contre 1,9 % des mesures non marquées. Les comparaisons passent de 1 007 à 1 005 en S et restent 886 en H : les mesures touchées ne servent plus au point zéro de leur image.
+
 ## Questions ouvertes (à confirmer par l'utilisateur ; défauts entre crochets)
 
 **Q3 — Flats de aout31 pris le 29/08.** Montage inchangé jusqu'au 01/09 ?

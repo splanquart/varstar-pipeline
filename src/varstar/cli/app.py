@@ -92,7 +92,8 @@ def run(source: Path = SourceArg, config: Optional[Path] = ConfigOpt, workdir: O
     qual = summary.get("quality")
     if qual:
         typer.echo(f"Qualité : {qual['n_ok']}/{qual['n_images']} image(s) retenue(s), {qual['n_rejected']} "
-                   f"écartée(s), {qual['n_unsolved']} sans astrométrie — détail {wd / 'qa' / 'qa.md'}")
+                   f"écartée(s), {qual['n_unsolved']} sans astrométrie, traînées sur {qual.get('n_trail_images', 0)} "
+                   f"image(s) — détail {wd / 'qa' / 'qa.md'}")
         for key, err in qual["errors"].items():
             typer.echo(f"  ÉCHEC {key} : {err}", err=True)
     cat = summary.get("catalog")
@@ -113,7 +114,7 @@ def run(source: Path = SourceArg, config: Optional[Path] = ConfigOpt, workdir: O
                    f"{pho['n_excluded']} image(s) exclue(s) ; marquées : {flags['flagged']} "
                    f"(saturées {flags['saturated']}, bord {flags['edge']}, pixel défectueux {flags['bad_pixel']}, "
                    f"amp glow {flags['amp_glow']}, contaminées {flags['contaminated']}, SNR faible "
-                   f"{flags['low_snr']}) → {wd / 'photometry' / 'raw_measurements.parquet'}")
+                   f"{flags['low_snr']}, traînées {flags.get('trail', 0)}) → {wd / 'photometry' / 'raw_measurements.parquet'}")
         for key, err in pho["errors"].items():
             typer.echo(f"  ÉCHEC {key} : {err}", err=True)
     dif = summary.get("differential")

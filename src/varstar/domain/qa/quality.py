@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections import Counter
 from typing import Any, Mapping, Sequence
 
+from ..trails import TrailSearch
 from .model import QAItem, sort_items
 
 IMPACT = {
@@ -71,7 +72,44 @@ def quality_checks(groups: Sequence[Mapping[str, Any]]) -> list[QAItem]:
                 f"{_label(g)} : {WHAT[c]} sur {n}/{len(measured)} image(s) ({worst}) — gardée(s) : ajouter « {c} » "
                 "à quality.reject_on pour les écarter", files, IMPACT[c], ADVICE[c],
                 {"group": g["key"], "criterion": c, "n": n}))
+        items.extend(trail_checks(g, measured))
     return sort_items(items)
+
+
+TRAIL_IMPACT = ("flux en trop sur les étoiles traversées, sur une seule image : points aberrants dans les courbes "
+                "de lumière")
+TRAIL_ADVICE = ("rien à refaire : les images sont gardées et les mesures dont l'ouverture ou l'anneau touche une "
+                "traînée sont marquées « trail » (exclues des étoiles de comparaison)")
+
+
+def trail_checks(g: Mapping[str, Any], measured: Mapping[str, Mapping[str, Any]]) -> list[QAItem]:
+    """P6, trails (issue #29): frames crossed by a satellite or an aircraft (kept, never rejected), and
+    frames that could not be searched."""
+    searched = {raw: TrailSearch.from_dict(r["trail_search"]) for raw, r in measured.items() if r.get("trail_search")}
+    if not searched:
+        return []
+    out: list[QAItem] = []
+    hit = {raw: s for raw, s in searched.items() if s.trails}
+    if hit:
+        n_trails = sum(len(s.trails) for s in hit.values())
+        longest = max(t.length_px for s in hit.values() for t in s.trails)
+        out.append(QAItem(
+            "P6", "warning",
+            f"{_label(g)} : traînée(s) de satellite ou d'avion sur {len(hit)}/{len(measured)} image(s) "
+            f"({n_trails} traînée(s), jusqu'à {longest:.0f} px) — gardée(s) : mesures touchées marquées « trail »",
+            sorted(hit), TRAIL_IMPACT, TRAIL_ADVICE,
+            {"group": g["key"], "criterion": "trail", "n": len(hit), "n_trails": n_trails}))
+    missed = {raw: s for raw, s in searched.items() if not s.checked}
+    if missed:
+        why = Counter(s.error or (s.notes[-1] if s.notes else "raison inconnue") for s in missed.values())
+        out.append(QAItem(
+            "P6", "info",
+            f"{_label(g)} : traînées non cherchées sur {len(missed)}/{len(measured)} image(s) — "
+            + " ; ".join(f"{w} ({n})" for w, n in why.most_common()),
+            sorted(missed), "une traînée éventuelle n'est pas marquée sur ces images",
+            "prendre au moins deux poses par filtre et par segment (la référence est la médiane des voisines)",
+            {"group": g["key"], "criterion": "trail_unsearched", "n": len(missed)}))
+    return out
 
 
 def _worst(criterion: str, rows: Sequence[Mapping[str, Any]]) -> str:
@@ -98,4 +136,4 @@ def rejected_rows(groups: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
     return sorted(out, key=lambda r: (r["group"], r["time"] or "", r["raw"]))
 
 
-__all__ = ["quality_checks", "rejected_rows"]
+__all__ = ["quality_checks", "rejected_rows", "trail_checks"]

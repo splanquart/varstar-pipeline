@@ -10,6 +10,9 @@ Three nights on a 64×96 px sensor (≈12 kB per frame, ≈45 frames):
 - night ``s3`` (2021-09-20): lights S and darks, no flat within 7 days → level C; its last
   light is blurred (seeing, focus: FWHM 1.6 × the others) and must be rejected by the quality step.
 
+The second S light of s1 is crossed by a satellite trail through the brightest star: the quality
+step finds it, the frame is kept and the photometry flags the measures it touches (issue #29).
+
 Pixel model (ADU before ×4 quantisation): offset, dark current, read noise, a hot pixel,
 an amp glow corner, a dead pixel (low response), a vignetted flat field, a few Gaussian
 stars and a light-only hot pixel (cosmic ray) that must survive calibration untouched.
@@ -50,6 +53,12 @@ STARS = [((32.0, 48.0), 40000.0), ((15.0, 20.0), 20000.0), ((50.0, 80.0), 30000.
          ((10.0, 45.0), 25000.0), ((12.0, 65.0), 15000.0), ((28.0, 10.0), 18000.0), ((45.0, 25.0), 22000.0),
          ((55.0, 45.0), 16000.0), ((35.0, 70.0), 28000.0), ((40.0, 88.0), 14000.0)]
 STAR_SIGMA = 1.5
+# Satellite trail (issue #29) on the second S light of s1: a straight streak through the brightest star
+# (y 32, x 48), (x, y) from (0, 10) to (95, 55), Gaussian profile. The frame is kept, the measures it touches
+# are flagged ``trail``.
+TRAIL = ((0.0, 10.0), (95.0, 55.0))
+TRAIL_ADU = 300.0
+TRAIL_SIGMA = 0.8
 BLURRED_SIGMA = 2.4          # last light of s3: FWHM 1.6 × the others → rejected (quality.fwhm_max_factor 1.5)
 LIGHT_EXP = 300.0
 FLAT_EXP = {"H": 1.13, "S": 2.62}
@@ -74,7 +83,7 @@ CONFIG = {
     "astrometry": {"min_matches": 6, "pointing_tolerance_deg": 0.02, "sip_order": 0},
     # A blur strong enough for the default 1.8 × the median FWHM would leave too few stars for the plate
     # solver on these tiny frames (the 16-px background blocks swallow the wide stars).
-    "quality": {"fwhm_max_factor": 1.5},
+    "quality": {"fwhm_max_factor": 1.5, "trail_min_length_px": 40},
 }
 
 
@@ -170,10 +179,21 @@ def flat_maker(exp: float, rng: np.random.Generator) -> Callable[[int], np.ndarr
     return lambda i: q4(_thermal(exp, DARK_CURRENT) + FLAT_LEVEL * response() + rng.normal(0, FLAT_NOISE, SHAPE))
 
 
+def trail() -> np.ndarray:
+    """The satellite trail: Gaussian profile across the segment ``TRAIL``."""
+    (x0, y0), (x1, y1) = TRAIL
+    y, x = np.indices(SHAPE, dtype=float)
+    ux, uy = (x1 - x0) / np.hypot(x1 - x0, y1 - y0), (y1 - y0) / np.hypot(x1 - x0, y1 - y0)
+    d = (x - x0) * -uy + (y - y0) * ux
+    return TRAIL_ADU * np.exp(-0.5 * (d / TRAIL_SIGMA) ** 2)
+
+
 def light_maker(rng: np.random.Generator, cosmic: bool = False,
-                blurred: int | None = None) -> Callable[[int], np.ndarray]:
+                blurred: int | None = None, trailed: int | None = None) -> Callable[[int], np.ndarray]:
     def make(i: int) -> np.ndarray:
         psf = stars(BLURRED_SIGMA if i == blurred else STAR_SIGMA)
+        if i == trailed:
+            psf = psf + trail()
         d = _thermal(LIGHT_EXP, DARK_CURRENT) + (SKY + psf) * response() + thermal_noise(
             LIGHT_EXP, DARK_CURRENT, rng)
         if cosmic and i == 0:
@@ -200,7 +220,7 @@ def make_minisky(root: Path) -> Path:
     series(root, "light/H/SESSION_s1", "LIGHT", LIGHT_EXP, "2021-09-06T23:00:00", 3, step_s=400, filt="H",
            make=light_maker(rng, cosmic=True), **kw, **sky)
     series(root, "light/S/SESSION_s1", "LIGHT", LIGHT_EXP, "2021-09-07T00:30:00", 3, step_s=400, filt="S",
-           make=light_maker(rng), **kw, **sky)
+           make=light_maker(rng, trailed=1), **kw, **sky)
     series(root, "dark/darklight/300s", "DARK", LIGHT_EXP, "2021-09-07T02:00:00", 8, step_s=310, prefix="",
            make=dark_maker(LIGHT_EXP, rng), **kw)
     series(root, "flat/SESSION_s1", "FLAT", FLAT_EXP["H"], "2021-09-07T06:00:00", 4, step_s=2, filt="H",

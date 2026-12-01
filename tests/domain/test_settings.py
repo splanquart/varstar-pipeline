@@ -115,3 +115,15 @@ def test_invalid_differential_settings(values, message):
     from varstar.domain.settings import SettingsError
     with pytest.raises(SettingsError, match=message):
         make_settings(differential=values)
+
+
+@pytest.mark.parametrize("key,value,message", [("trail_neighbours", 0, "au moins 1"), ("trail_sigma", 0, "positif"),
+                                               ("trail_min_length_px", -5, "positif"),
+                                               ("trail_margin_fwhm", -1, "positif ou nul")])
+def test_trail_settings_are_checked(key, value, message):
+    from builders import make_settings
+    from varstar.domain.settings import SettingsError
+    q = make_settings().quality
+    assert (q.trails, q.trail_sigma, q.trail_min_length_px, q.trail_neighbours) == (True, 3.0, 100.0, 4)
+    with pytest.raises(SettingsError, match=f"quality.{key}.*{message}"):
+        make_settings(quality={key: value})

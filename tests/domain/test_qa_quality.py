@@ -2,7 +2,8 @@
 
 from builders import make_settings
 from varstar.domain.qa.quality import quality_checks, rejected_rows
-from varstar.domain.quality import ImageMeasure, judge_group
+from varstar.domain.quality import ImageMeasure, group_summary, judge_group, with_trails
+from varstar.domain.trails import Trail, TrailSearch
 
 
 def good(**kw):
@@ -57,3 +58,23 @@ def test_every_image_rejected_is_an_error_and_worst_values():
     msgs = {i.data["criterion"]: i.message for i in quality_checks([flagged])}
     assert "FWHM jusqu'à 6.00 px" in msgs["fwhm"] and "jusqu'à 100 étoiles seulement" in msgs["stars"]
     assert "2.000 % de pixels" in msgs["saturation"]
+
+
+def test_trails_are_reported_never_rejected():
+    """Issue #29: frames crossed by a trail (warning, kept) and frames that could not be searched (info)."""
+    rows = {f"/raw/{i}.fits": {"measure": good(), "solved": True, "time": f"2021-09-06T23:0{i}:00"} for i in range(4)}
+    judged = judge_group(rows, make_settings().quality)
+    t = Trail(0, 0, 300, 400, 2.0)
+    judged = with_trails(judged, {"/raw/0.fits": TrailSearch((t, t), 3).to_dict(),
+                                  "/raw/1.fits": TrailSearch(n_neighbours=3).to_dict(),
+                                  "/raw/2.fits": TrailSearch.failed("image calibrée illisible").to_dict()})
+    assert judged["n_trail_images"] == 1 and judged["n_trails"] == 2 and judged["n_ok"] == 4
+    assert judged["images"]["/raw/3.fits"]["trail_search"] is None          # not searched (not kept, say)
+    assert group_summary("g", "sept06 / H", judged)["n_trail_images"] == 1
+    warn, info = quality_checks([{"key": "g", "label": "sept06 / H", "judged": judged}])
+    assert warn.severity == "warning" and warn.files == ["/raw/0.fits"] and warn.data["n_trails"] == 2
+    assert warn.message == ("sept06 / H : traînée(s) de satellite ou d'avion sur 1/4 image(s) (2 traînée(s), "
+                            "jusqu'à 500 px) — gardée(s) : mesures touchées marquées « trail »")
+    assert "comparaison" in warn.advice and "courbes de lumière" in warn.impact
+    assert info.severity == "info" and info.files == ["/raw/2.fits"]
+    assert "traînées non cherchées sur 1/4 image(s) — image calibrée illisible (1)" in info.message

@@ -11,6 +11,10 @@ Outputs:
 - photometry/raw_measurements.parquet: every group measured so far, one row per (frame, star);
 - photometry/photometry.json: summary per group (frames measured or excluded, flags, site used for the time).
 
+Trails (issue #29): a measure is flagged ``trail`` when its aperture (``trail_zone`` = ``aperture``) or only
+its sky annulus (``annulus``) comes within the half-width of a trail found by the quality step, plus
+``quality.trail_margin_fwhm`` × the FWHM of the frame.
+
 Time (issue #21): ``jd_utc`` of the mid-exposure, and ``bjd_tdb`` of each star (``domain.timing``); the
 ``BarycentricClock`` gives the TDB and the observer position once per frame. The site comes from the header,
 else from ``site`` in the configuration, else the geocentre, with a warning.
@@ -33,6 +37,7 @@ from ..domain.plan import GroupPlan, MastersPlan
 from ..domain.settings import Settings
 from ..domain.timing import (CONFIG, GEOCENTRE, GEOCENTRE_MAX_ERROR_MS, SITE_SOURCES, TIME_VERSION, Epoch,
                              ObserverState, Site, bjd_tdb, frame_site, julian_date, mid_exposure)
+from ..domain.trails import Trail, trail_zones
 from .astrometry import load_solutions
 from .calibrate import manifest_rel as calibrate_manifest_rel
 from .catalog import SUMMARY_REL as CATALOG_SUMMARY_REL
@@ -69,7 +74,7 @@ def manifest_rel(key: str) -> str:
 def columns(settings: ApertureSettings) -> tuple[str, ...]:
     """Columns of raw_measurements.parquet, in order."""
     return (*FRAME_COLUMNS, *STAR_COLUMNS, *measure_columns(settings), "contaminated", "contamination_zone",
-            "flagged")
+            "trail", "trail_zone", "flagged")
 
 
 def _float(v: Any) -> float:
@@ -166,6 +171,7 @@ def run_photometry(plan: MastersPlan, keys: list[str], cfg: Settings, inv: Inven
                 frame = frames.get(raw)
                 kept[raw] = {"wcs": sol["wcs"], "fwhm_px": row["fwhm_px"], "fwhm_arcsec": row.get("fwhm_arcsec"),
                              "segment_id": sol.get("segment_id"), "calibrated": row["calibrated"],
+                             "trails": (row.get("trail_search") or {}).get("trails") or [],
                              "site": _site(frame, cfg).to_dict() if frame else None}
             else:
                 excluded.append({"raw": raw, "calibrated": row.get("calibrated"), "status": row.get("status"),
@@ -232,7 +238,7 @@ def run_photometry(plan: MastersPlan, keys: list[str], cfg: Settings, inv: Inven
             if state is None:
                 notes.append(f"{cal_path} : DATE-OBS ou EXPTIME absent, temps inconnu (jd_utc et bjd_tdb vides)")
             parts.append(_frame_rows(g, raw, frames[raw], t["kept"][raw], job, idx, res, stars, neighbours, p,
-                                     state))
+                                     state, cfg.quality.trail_margin_fwhm))
             sites.append(_site(frames[raw], cfg))
             n_frames += 1
         table = _concat(parts, columns(t["settings"]))
@@ -317,12 +323,16 @@ def _time_summary(sites: list[Site]) -> dict[str, Any]:
 
 def _frame_rows(g: GroupPlan, raw: str, frame: Frame, im: dict[str, Any], job: FrameJob, idx: np.ndarray,
                 res: FramePhotometry, stars: _Stars, neighbours: Neighbours, p: Any,
-                state: ObserverState | None) -> dict[str, np.ndarray]:
+                state: ObserverState | None, trail_margin_fwhm: float = 1.0) -> dict[str, np.ndarray]:
     n = idx.size
     ids = stars.ids[idx]
     zones = contamination_in_frame(neighbours, im["fwhm_arcsec"], p) if im.get("fwhm_arcsec") else {}
     zone = np.array([zones.get(s) for s in ids], dtype=object)
     contaminated = np.array([z is not None for z in zone], dtype=bool)
+    fwhm = job.fwhm_px
+    tzone = trail_zones(res.columns["x"], res.columns["y"], [Trail.from_dict(t) for t in im.get("trails") or []],
+                        p.k_aperture * fwhm, p.annulus_out * fwhm, trail_margin_fwhm * fwhm) if n else \
+        np.empty(0, dtype=object)
     full = lambda v, dtype=object: np.full(n, v, dtype=dtype)  # noqa: E731
     mid = mid_exposure(frame.date_obs, frame.exptime)
     cols: dict[str, np.ndarray] = {
@@ -336,7 +346,8 @@ def _frame_rows(g: GroupPlan, raw: str, frame: Frame, im: dict[str, Any], job: F
         "airmass": full(frame.airmass if frame.airmass is not None else np.nan, float),
         "fwhm_px": full(job.fwhm_px, float), "gain_e_per_adu": full(job.gain, float),
         "source_id": ids, "g": stars.g[idx], "bp_rp": stars.bp_rp[idx], **res.columns,
-        "contaminated": contaminated, "contamination_zone": zone}
+        "contaminated": contaminated, "contamination_zone": zone,
+        "trail": np.array([z is not None for z in tzone], dtype=bool), "trail_zone": tzone}
     cols["flagged"] = np.any([np.asarray(cols[f], bool) for f in FLAGS], axis=0) if n else np.zeros(0, bool)
     return cols
 
@@ -344,7 +355,7 @@ def _frame_rows(g: GroupPlan, raw: str, frame: Frame, im: dict[str, Any], job: F
 def _concat(parts: list[dict[str, np.ndarray]], names: tuple[str, ...]) -> dict[str, np.ndarray]:
     if not parts:
         empty_obj = ("group", "session", "filter", "level", "segment_id", "raw", "calibrated", "date_obs",
-                     "source_id", "contamination_zone")
+                     "source_id", "contamination_zone", "trail_zone")
         bools = (*FLAGS, "flagged", "recentered")
         return {c: np.empty(0, dtype=object if c in empty_obj else bool if c in bools else float) for c in names}
     return {c: np.concatenate([np.asarray(pt[c]) for pt in parts]) for c in names}

@@ -98,6 +98,16 @@ def test_no_measures():
     assert not env.store.exists(LIGHTCURVES_REL)
 
 
+def test_measures_of_an_older_version_are_refused():
+    """A raw_measurements table from before the « trail » flag (issue #29): measured again first, never a guess."""
+    env = Env()
+    table = {k: v for k, v in env.table.items() if k not in ("trail", "trail_zone")}
+    env.store.write_table(MEASUREMENTS_REL, table)
+    res = env.run()
+    assert "version antérieure, sans trail, trail_zone" in res["error"] and "relancer" in res["error"]
+    assert not env.store.exists(LIGHTCURVES_REL)
+
+
 def test_every_frame_rejected():
     env = Env({"H": {"n_stars": 5, "frames": {"2021-09-06/1": 3}}})
     res = env.run()

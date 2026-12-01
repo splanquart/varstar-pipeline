@@ -6,6 +6,9 @@
 - ``judge_group``: per light group, each image against the group (median FWHM, best star
   count, median background): rejected (criteria of ``quality.reject_on``) or only flagged.
 
+Satellite and aircraft trails are found by ``domain.trails`` (against the neighbouring frames); they
+never reject an image: ``with_trails`` adds them to a judged group and counts them.
+
 The FWHM measured here sets the apertures of the photometry (M4). The zero-point drop
 (``quality.zp_drop_max_mag``) needs the photometry: it belongs to the « differential » step.
 """
@@ -263,6 +266,19 @@ def judge_group(images: Mapping[str, Mapping[str, Any]], q: QualitySettings) -> 
             "n_unsolved": statuses.count("unsolved")}
 
 
+def with_trails(judged: Mapping[str, Any], searches: Mapping[str, Mapping[str, Any]]) -> dict[str, Any]:
+    """The judged group with the trail search of each image (raw path → ``TrailSearch.to_dict()``; ``None``
+    for the images not searched) and the counts of crossed images and trails."""
+    rows = {raw: {**r, "trail_search": searches.get(raw)} for raw, r in judged["images"].items()}
+    return {**judged, "images": rows, "n_trail_images": sum(1 for r in rows.values() if trail_count(r)),
+            "n_trails": sum(trail_count(r) for r in rows.values())}
+
+
+def trail_count(row: Mapping[str, Any]) -> int:
+    """Trails found on a judged image (``trail_search`` of the quality step, issue #29)."""
+    return len((row.get("trail_search") or {}).get("trails") or [])
+
+
 def group_summary(key: str, label: str, judged: Mapping[str, Any]) -> dict[str, Any]:
     """Table row of a judged group (qa.md)."""
     rows = list(judged["images"].values())
@@ -274,6 +290,7 @@ def group_summary(key: str, label: str, judged: Mapping[str, Any]) -> dict[str, 
 
     return {"group": key, "label": label, "n": judged["n"], "n_ok": judged["n_ok"],
             "n_rejected": judged["n_rejected"], "n_unsolved": judged["n_unsolved"],
+            "n_trail_images": judged.get("n_trail_images", 0),
             "fwhm_median_px": med("fwhm_px"), "fwhm_median_arcsec": med("fwhm_arcsec"),
             "ellipticity_median": med("ellipticity"), "background_median_adu": med("background_adu"),
             "n_stars_median": med("n_stars"), "n_stars_best": judged["reference"]["n_stars_best"]}
@@ -281,4 +298,4 @@ def group_summary(key: str, label: str, judged: Mapping[str, Any]) -> dict[str, 
 
 __all__ = ["ALWAYS_REJECTED", "CRITERIA", "QUALITY_VERSION", "GroupReference", "ImageMeasure", "MeasureSettings",
            "axial_median_deg", "findings", "fit_star", "group_reference", "group_summary", "judge_group",
-           "judge_image", "measure_image"]
+           "judge_image", "measure_image", "trail_count", "with_trails"]

@@ -21,6 +21,7 @@ from varstar.domain.model import Frame, Inventory, SourceScan
 from varstar.domain.plan import GroupPlan
 from varstar.domain.photometry import ApertureSettings, FrameJob, FramePhotometry, measure_columns
 from varstar.domain.quality import ImageMeasure, MeasureSettings
+from varstar.domain.trails import Trail, TrailJob, TrailSearch, TrailSettings
 from varstar.domain.timing import Epoch, ObserverState, julian_date
 
 
@@ -470,6 +471,31 @@ class FakeImageMeasurer:
     def measure(self, paths: list[str], settings: MeasureSettings, progress=None) -> dict[str, ImageMeasure]:
         self.calls.append(list(paths))
         return {p: next((m for part, m in self.overrides.items() if part in p), self.default) for p in paths}
+
+
+class FakeTrailDetector:
+    """``TrailDetector`` reading no pixel: ``trails`` (a part of the path → trails) for some frames, none for the
+    others; ``failing`` (a part of the path → error). A stub and a spy (``jobs``)."""
+
+    def __init__(self, trails: dict[str, list[Trail]] | None = None, failing: dict[str, str] | None = None):
+        self.trails = trails or {}
+        self.failing = failing or {}
+        self.jobs: list[TrailJob] = []
+
+    def name(self) -> str:
+        return "traînées fake"
+
+    def detect(self, jobs: list[TrailJob], settings: TrailSettings, progress=None) -> dict[str, TrailSearch]:
+        self.jobs.extend(jobs)
+        out = {}
+        for j in jobs:
+            err = next((e for part, e in self.failing.items() if part in j.calibrated), None)
+            if err:
+                out[j.calibrated] = TrailSearch.failed(err)
+                continue
+            found = next((t for part, t in self.trails.items() if part in j.calibrated), [])
+            out[j.calibrated] = TrailSearch(tuple(found), len(j.neighbours), 10.0)
+        return out
 
 
 class FakePhotometer:

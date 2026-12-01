@@ -481,6 +481,60 @@ def test_image_measurer_contract(image_measurer):
     assert measurer.name()
 
 
+# --------------------------------------------------------------------------- TrailDetector
+
+
+@pytest.fixture(params=["fake", "real"])
+def trail_detector(request, tmp_path):
+    """Three frames of the same field (dithered by whole pixels), the first crossed by a trail."""
+    import dataclasses
+    import math
+
+    from builders import make_solution
+    from fakes import FakeTrailDetector
+    from varstar.adapters.trail_detector import InternalTrailDetector
+    from varstar.domain.trails import Trail, distance_to_segment
+    shape, ends = (160, 240), (10.0, 20.0, 230.0, 140.0)
+    rng = np.random.default_rng(9)
+    canvas = np.full((shape[0] + 20, shape[1] + 20), 1000.0)
+    yy, xx = np.indices(canvas.shape, dtype=float)
+    for x, y in zip(rng.uniform(0, canvas.shape[1], 80), rng.uniform(0, canvas.shape[0], 80)):
+        canvas += 8000 / (2 * math.pi * 1.7) * np.exp(-((xx - x) ** 2 + (yy - y) ** 2) / (2 * 1.7))
+    base = make_solution(width=shape[1], height=shape[0])
+    y, x = np.indices(shape, dtype=float)
+    paths = []
+    for k, (ox, oy) in enumerate([(0, 0), (3, -2), (-4, 3)]):
+        img = canvas[10 + oy:10 + oy + shape[0], 10 + ox:10 + ox + shape[1]] + rng.normal(0, 12, shape)
+        if k == 0:
+            img = img + 250.0 * np.exp(-0.5 * distance_to_segment(x.ravel(), y.ravel(), Trail(*ends, 0))
+                                       .reshape(shape) ** 2)
+        p = tmp_path / f"cal{k}.fits"
+        fits.writeto(p, img.astype(np.float32))
+        paths.append((str(p), dataclasses.replace(base, crpix=(base.crpix[0] - ox, base.crpix[1] - oy))))
+    if request.param == "fake":
+        detector = FakeTrailDetector({"cal0": [Trail(*ends, 2.0, 20.0)]}, {"absent": "image calibrée introuvable"})
+    else:
+        detector = InternalTrailDetector(1)
+    return detector, paths, ends
+
+
+def test_trail_detector_contract(trail_detector):
+    from varstar.domain.trails import Trail, TrailJob, TrailSettings, distance_to_segment
+    detector, paths, ends = trail_detector
+    jobs = [TrailJob(p, w, tuple(o for o in paths if o[0] != p)) for p, w in paths]
+    missing = TrailJob(str(Path(paths[0][0]).with_name("absent.fits")), paths[0][1], tuple(paths[1:]))
+    out = detector.detect([*jobs, missing], TrailSettings(min_length_px=60))
+    assert list(out) == [j.calibrated for j in jobs] + [missing.calibrated]
+    (t,) = out[jobs[0].calibrated].trails
+    mid = distance_to_segment(np.array([(t.x0 + t.x1) / 2]), np.array([(t.y0 + t.y1) / 2]), Trail(*ends, 0))
+    assert mid[0] < 2 and t.length_px > 150 and t.half_width_px >= 1.5
+    for j in jobs[1:]:
+        assert out[j.calibrated].checked and out[j.calibrated].n_neighbours == 2 and not out[j.calibrated].trails
+    no = out[missing.calibrated]
+    assert not no.checked and no.error == "image calibrée introuvable" and no.trails == ()
+    assert detector.name()
+
+
 # --------------------------------------------------------------------------- Photometer
 
 
