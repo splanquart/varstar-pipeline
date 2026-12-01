@@ -114,3 +114,58 @@ def test_h9_number_of_darks(n_darks, expected):
     frames += series_frames("dark/darklight/300s", DARK, 300, "2021-09-07T02:00:00", n_darks, step_s=310)
     darks = [i for i in by_check(checks(frames), "H9") if "darks seulement" in i.message]
     assert bool(darks) is expected
+
+
+# --------------------------------------------------------------------------- H11: site (BJD_TDB, issue #21)
+
+
+def test_h11_nothing_when_every_light_has_the_same_site():
+    assert not by_check(checks(sept06_frames()), "H11")
+    # The calibration frames do not need a site.
+    darks = [make_frame(DARK, dt.datetime(2021, 9, 7, 2, 0), sitelat=None, sitelong=None)]
+    assert not by_check(checks(sept06_frames() + darks), "H11")
+
+
+def without_site(frames):
+    for f in frames:
+        if f.imagetyp == LIGHT:
+            f.sitelat = f.sitelong = None
+    return frames
+
+
+def test_h11_missing_site_falls_back_to_the_geocentre_with_a_warning():
+    frames = sept06_frames()
+    lights = [f for f in frames if f.imagetyp == LIGHT]
+    lights[0].sitelat, lights[0].sitelong = None, None
+    lights[1].sitelat, lights[1].sitelong = 0.0, 0.0
+    (h11,) = by_check(checks(frames), "H11")
+    assert h11.severity == "warning" and h11.files == [lights[0].rel_path, lights[1].rel_path]
+    assert "2/6 light(s)" in h11.message and "géocentre" in h11.message and "21 ms" in h11.message
+    assert "SITELAT/SITELONG absents" in h11.message and "valeur par défaut" in h11.message
+    assert h11.data == {"n_bad": 2, "n": 6, "fallback": "geocenter"}
+
+
+def test_h11_missing_site_with_a_configured_fallback():
+    cfg = make_settings(site={"lat": 48.8164, "lon": 2.2658, "elev": 60})
+    (h11,) = by_check(checks(without_site(sept06_frames()), cfg), "H11")
+    assert "site de la configuration utilisé (48.8164, 2.2658, 60 m)" in h11.message
+    assert h11.data["fallback"] == "config" and h11.data["n_bad"] == 6
+
+
+def test_h11_site_that_moves_within_a_night():
+    frames = sept06_frames()
+    light = next(f for f in frames if f.imagetyp == LIGHT)
+    light.sitelat += 0.05                                       # ≈ 5.6 km north
+    (h11,) = by_check(checks(frames), "H11")
+    assert h11.files == [light.rel_path] and "1/6 light(s)" in h11.message
+    assert h11.data["max_km"] == pytest.approx(5.56, abs=0.01)
+    # Within the tolerance: nothing.
+    assert not by_check(checks(frames, make_settings(qa={"site_tolerance_km": 10.0})), "H11")
+
+
+def test_h11_header_far_from_the_configured_site():
+    cfg = make_settings(site={"lat": 45.0, "lon": 2.2658, "elev": 0})
+    (h11,) = by_check(checks(sept06_frames(), cfg), "H11")
+    assert "à 424.4 km du site de la configuration" in h11.message and "l'en-tête fait foi" in h11.message
+    near = make_settings(site={"lat": 48.817, "lon": 2.266, "elev": 50})
+    assert not by_check(checks(sept06_frames(), near), "H11")

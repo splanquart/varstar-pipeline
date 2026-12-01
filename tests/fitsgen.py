@@ -36,6 +36,9 @@ def write_frame(path: Path, imagetyp: str, exptime: float, date_obs: str, *, fil
     h["FOCALLEN"] = 274.0
     h["FILTER"] = filt if filt is not None else "Dark"
     h["OBJECT"] = "NGC 1499" if imagetyp == "LIGHT" else ""
+    h["SITELAT"] = 48.8163888888889      # N.I.N.A. writes the site of the profile on every frame
+    h["SITELONG"] = 2.26583333333333
+    h["SITEELEV"] = 0.0
     for k, v in (extra or {}).items():
         h[k] = v
     path.parent.mkdir(parents=True, exist_ok=True)

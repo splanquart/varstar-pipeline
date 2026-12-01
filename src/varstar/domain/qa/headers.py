@@ -9,6 +9,7 @@ from collections import defaultdict
 
 from ..model import DARK, DARKFLAT, FLAT, LIGHT, Frame, Inventory, LightGroup
 from ..settings import Settings
+from ..timing import GEOCENTRE_MAX_ERROR_MS, distance_km, site_problem
 from .model import QAItem, group_label, night_label, offset_hours, sort_items
 
 
@@ -190,4 +191,62 @@ def header_checks(inv: Inventory, cfg: Settings) -> list[QAItem]:
             items.append(QAItem("H9", "info", f"{group_label(g)} : {g.flat.n_frames} flats seulement "
                                 f"(< {q.min_flats})", [], "flat plus bruité",
                                 f"faire au moins {q.min_flats} flats par filtre"))
+
+    items.extend(site_checks(inv, cfg))
     return sort_items(items)
+
+
+def site_checks(inv: Inventory, cfg: Settings) -> list[QAItem]:
+    """H11: observing site of the lights (BJD_TDB, issue #21). Warnings only: a wrong site costs milliseconds."""
+    items: list[QAItem] = []
+    off = offset_hours(cfg)
+    tol = float(cfg.qa.site_tolerance_km)
+    conf = cfg.site
+    has_conf = conf.lat is not None and conf.lon is not None
+    lights = [f for g in inv.light_groups for f in g.frames]
+    bad = [(f, p) for f in lights if (p := site_problem(f.sitelat, f.sitelong)) is not None]
+    if bad:
+        reasons = sorted({p for _, p in bad})
+        if has_conf:
+            fallback = f"site de la configuration utilisé ({conf.lat:g}, {conf.lon:g}, {conf.elev:g} m)"
+            impact = "aucun si le site de la configuration est le bon"
+        else:
+            fallback = (f"BJD_TDB calculé au géocentre (erreur ≤ {GEOCENTRE_MAX_ERROR_MS:.0f} ms)")
+            impact = (f"temps BJD_TDB faux de {GEOCENTRE_MAX_ERROR_MS:.0f} ms au plus : sans effet sur une courbe "
+                      "de lumière, gênant seulement pour un chronométrage très fin")
+        items.append(QAItem("H11", "warning",
+                            f"{len(bad)}/{len(lights)} light(s) sans site d'observation utilisable "
+                            f"({' ; '.join(reasons)}) : {fallback}", [f.rel_path for f, _ in bad], impact,
+                            "renseigner la latitude, la longitude et l'altitude dans le profil N.I.N.A. "
+                            "(Options › General › Astrometry) ; pour les images déjà prises, renseigner "
+                            "site.lat / site.lon / site.elev dans la configuration",
+                            {"n_bad": len(bad), "n": len(lights), "fallback": "config" if has_conf else "geocenter"}))
+
+    by_night: dict[dt.date, list[Frame]] = defaultdict(list)
+    for f in lights:
+        if site_problem(f.sitelat, f.sitelong) is None and f.date_obs is not None:
+            by_night[f.session_date(off)].append(f)
+    for night, frames in sorted(by_night.items()):
+        sites = [(f.sitelat, f.sitelong, f.siteelev or 0.0) for f in frames]
+        ref = (statistics.median(s[0] for s in sites), statistics.median(s[1] for s in sites),
+               statistics.median(s[2] for s in sites))
+        far = [(f, d) for f, s in zip(frames, sites) if (d := distance_km(s, ref)) > tol]
+        if far:
+            items.append(QAItem("H11", "warning",
+                                f"nuit du {night_label(inv, night)} : {len(far)}/{len(frames)} light(s) avec un site "
+                                f"à plus de {tol:g} km du site médian de la nuit (max {max(d for _, d in far):.1f} km)",
+                                [f.rel_path for f, _ in far],
+                                "BJD_TDB de ces images calculé pour un autre lieu (≈ 3 µs par km)",
+                                "vérifier le profil N.I.N.A. (site changé en cours de nuit ?)",
+                                {"max_km": round(max(d for _, d in far), 2)}))
+        if has_conf:
+            d = distance_km(ref, (conf.lat, conf.lon, conf.elev))
+            if d > tol:
+                items.append(QAItem("H11", "warning",
+                                    f"nuit du {night_label(inv, night)} : site des en-têtes ({ref[0]:.4f}, "
+                                    f"{ref[1]:.4f}) à {d:.1f} km du site de la configuration ({conf.lat:g}, "
+                                    f"{conf.lon:g}) ; l'en-tête fait foi", [],
+                                    "aucun si l'en-tête est juste (la configuration ne sert que de repli)",
+                                    "corriger site.lat / site.lon dans la configuration, ou le profil N.I.N.A.",
+                                    {"distance_km": round(d, 2)}))
+    return items

@@ -18,7 +18,8 @@ from varstar.domain.model import (DARK, FLAT, LIGHT, Frame, FrameSet, Inventory,
 
 T0 = dt.datetime(2021, 9, 6, 23, 0, 0)
 SENSOR = SensorKey("ASI Camera (1) (ASCO", 120.0, None, 2, 2, 4144, 2822)
-NINA_DEFAULTS = {"egain": 1.00224268436432, "xpixsz": 4.63, "focallen": 274.0, "ra": 60.44, "dec": 36.11}
+NINA_DEFAULTS = {"egain": 1.00224268436432, "xpixsz": 4.63, "focallen": 274.0, "ra": 60.44, "dec": 36.11,
+                 "sitelat": 48.8163888888889, "sitelong": 2.26583333333333, "siteelev": 0.0}
 
 
 def make_settings(**overrides: Any) -> dict[str, Any]:

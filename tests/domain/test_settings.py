@@ -65,3 +65,27 @@ def test_catalog_and_photometry_sections_are_typed():
         make_settings(catalog={"mag_limit_g": "quinze"})
     with pytest.raises(SettingsError, match="annulus_out doit dépasser"):
         make_settings(photometry={"annulus_in": 7.0, "annulus_out": 7.0})
+
+
+# --------------------------------------------------------------------------- site (issue #21)
+
+
+def test_site_defaults_to_no_fallback():
+    from builders import make_settings
+    s = make_settings().site
+    assert (s.lat, s.lon, s.elev) == (None, None, 0.0) and s.as_tuple() == (None, None, 0.0)
+    assert make_settings(site={"lat": 48.8, "lon": 2.3, "elev": 35}).site.as_tuple() == (48.8, 2.3, 35.0)
+
+
+@pytest.mark.parametrize("site, message", [
+    ({"lat": 48.8}, "vont ensemble"),
+    ({"lon": 2.3}, "vont ensemble"),
+    ({"lat": 95, "lon": 2.3}, "site.lat = 95 hors"),
+    ({"lat": 48.8, "lon": 400}, "site.lon = 400 hors"),
+    ({"lat": "Paris", "lon": 2.3}, "nombre attendu"),
+])
+def test_invalid_site_is_reported_in_french(site, message):
+    from builders import make_settings
+    from varstar.domain.settings import SettingsError
+    with pytest.raises(SettingsError, match=message):
+        make_settings(site=site)

@@ -300,7 +300,24 @@
         "n_measured": 3,
         "n_measures": 30,
         "n_stars": 10,
-        "notes": []
+        "notes": [],
+        "time": {
+          "mid_exposure": "DATE-OBS + EXPTIME/2",
+          "scale": "BJD_TDB",
+          "site_sources": {
+            "config": 0,
+            "geocenter": 0,
+            "header": 3
+          },
+          "sites": [
+            [
+              48.8163888888889,
+              2.26583333333333,
+              0.0
+            ]
+          ],
+          "warning": ""
+        }
       },
       "2021-09-06_S_300s": {
         "excluded": [],
@@ -322,7 +339,24 @@
         "n_measured": 3,
         "n_measures": 30,
         "n_stars": 10,
-        "notes": []
+        "notes": [],
+        "time": {
+          "mid_exposure": "DATE-OBS + EXPTIME/2",
+          "scale": "BJD_TDB",
+          "site_sources": {
+            "config": 0,
+            "geocenter": 0,
+            "header": 3
+          },
+          "sites": [
+            [
+              48.8163888888889,
+              2.26583333333333,
+              0.0
+            ]
+          ],
+          "warning": ""
+        }
       },
       "2021-09-09_H_300s": {
         "excluded": [],
@@ -344,7 +378,24 @@
         "n_measured": 3,
         "n_measures": 30,
         "n_stars": 10,
-        "notes": []
+        "notes": [],
+        "time": {
+          "mid_exposure": "DATE-OBS + EXPTIME/2",
+          "scale": "BJD_TDB",
+          "site_sources": {
+            "config": 0,
+            "geocenter": 0,
+            "header": 3
+          },
+          "sites": [
+            [
+              48.8163888888889,
+              2.26583333333333,
+              0.0
+            ]
+          ],
+          "warning": ""
+        }
       },
       "2021-09-20_S_300s": {
         "excluded": [
@@ -373,10 +424,27 @@
         "n_measured": 2,
         "n_measures": 20,
         "n_stars": 10,
-        "notes": []
+        "notes": [],
+        "time": {
+          "mid_exposure": "DATE-OBS + EXPTIME/2",
+          "scale": "BJD_TDB",
+          "site_sources": {
+            "config": 0,
+            "geocenter": 0,
+            "header": 2
+          },
+          "sites": [
+            [
+              48.8163888888889,
+              2.26583333333333,
+              0.0
+            ]
+          ],
+          "warning": ""
+        }
       }
     },
-    "measurer": "interne v1",
+    "measurer": "interne v2",
     "n_catalog_stars": 10,
     "n_excluded": 1,
     "n_frames": 11,
@@ -401,7 +469,7 @@
       "sky_iterations": 5
     },
     "table": "photometry/raw_measurements.parquet",
-    "version": 1
+    "version": 2
   },
   "plan.json": {
     "groups": {

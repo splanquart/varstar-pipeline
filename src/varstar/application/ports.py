@@ -17,6 +17,7 @@ from ..domain.photometry import ApertureSettings, FrameJob, FramePhotometry
 from ..domain.plan import GroupPlan
 from ..domain.quality import ImageMeasure, MeasureSettings
 from ..domain.settings import Settings
+from ..domain.timing import Epoch, ObserverState
 
 
 class FrameSource(Protocol):
@@ -236,3 +237,13 @@ class Photometer(Protocol):
                 progress: Progress | None = None) -> dict[str, FramePhotometry]:
         """One ``FramePhotometry`` per ``FrameJob.calibrated``; an unreadable frame gives
         ``FramePhotometry.failed`` (never raises)."""
+
+
+class BarycentricClock(Protocol):
+    """Time scales and solar-system ephemeris: UTC → TDB and barycentric position of the observer."""
+
+    def name(self) -> str:
+        """Short description for the provenance, e.g. « astropy 8.0.3, éphéméride builtin »."""
+
+    def observe(self, epochs: Sequence[Epoch]) -> list[ObserverState]:
+        """One ``ObserverState`` per epoch, in order (works offline; a geocentric ``Site`` is the Earth's centre)."""
