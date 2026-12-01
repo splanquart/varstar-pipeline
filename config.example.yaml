@@ -115,6 +115,12 @@ quality:                         # SPEC §4.5 : mesure de chaque image calibrée
   detect_sigma: 5.0              # seuil de détection des étoiles comptées
   max_stars: 50000               # plafond des étoiles comptées (≈ 8000 par image en 2021)
   shape_stars: 100               # étoiles isolées et non saturées ajustées pour la FWHM et l'ellipticité
+  trails: true                   # P6 : traînées de satellites et d'avions (issue #29), cherchées image par image
+  trail_sigma: 3.0               # pixels candidats : résidu (image − médiane des voisines) > 3 σ
+  trail_min_length_px: 100       # traînée la plus courte retenue
+  trail_neighbours: 4            # voisines (même groupe, même segment, les plus proches dans le temps) de la référence
+  trail_margin_fwhm: 1.0         # photométrie : marqueur « trail » si l'ouverture ou l'anneau passe à moins de
+                                 # la demi-largeur + 1 × FWHM de la traînée
 
 catalog:                         # SPEC §4.6 : étoiles Gaia à mesurer (union des images retenues, DECISIONS D20)
   source: gaia_dr3               # gaia_dr3 (services astrometry.tap_urls, cache <library>/catalogs) ou chemin d'un CSV

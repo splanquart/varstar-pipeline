@@ -21,7 +21,8 @@ from .masters import load_plan, run_masters
 from .photometry import run_photometry
 from .ports import (ArtifactStore, AstrometryReport, BarycentricClock, Calibrator, FrameSource, ImageMeasurer,
                     InventoryReport, MasterBuilder, MasterRepository, MastersReport, Photometer, PixelReader,
-                    PixelStats, PlateSolver, ProvenanceRecorder, QAReport, ReferenceMasters, Reporter, StarCatalog)
+                    PixelStats, PlateSolver, ProvenanceRecorder, QAReport, ReferenceMasters, Reporter, StarCatalog,
+                    TrailDetector)
 from .quality import run_quality
 
 STEPS = ["inventory", "check", "masters", "calibrate", "astrometry", "quality", "catalog", "photometry",
@@ -50,6 +51,7 @@ class PipelineServices:
     astrometry_tools: Callable[[], tuple[PlateSolver, StarCatalog]] | None = None
     astrometry_report: AstrometryReport | None = None
     image_measurer: ImageMeasurer | None = None
+    trail_detector: TrailDetector | None = None              # satellite and aircraft trails (issue #29)
     star_catalog: Callable[[], StarCatalog] | None = None   # reference stars of the « catalog » step
     photometer: Photometer | None = None
     clock: BarycentricClock | None = None                     # time of the measures (BJD_TDB)
@@ -129,8 +131,8 @@ def run_pipeline(root: Path, cfg: Settings, svc: PipelineServices, from_step: st
             raise PipelineError("mesure de la qualité des images non configurée")
         keys = [k for k in summary["groups"] if k not in failed_keys]
         svc.start_log("quality")
-        summary["quality"] = run_quality(plan, keys, cfg, measurer=svc.image_measurer, store=svc.store,
-                                         provenance=svc.provenance, qa_report=svc.qa_report,
+        summary["quality"] = run_quality(plan, keys, cfg, measurer=svc.image_measurer, trails=svc.trail_detector,
+                                         store=svc.store, provenance=svc.provenance, qa_report=svc.qa_report,
                                          saturation_adu=saturation, progress=say, force=force)
         summary["steps"].append("quality")
         failed_keys |= set(summary["quality"]["errors"])

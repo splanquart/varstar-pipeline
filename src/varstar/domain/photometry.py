@@ -15,7 +15,8 @@ Nothing is resampled and no pixel is modified:
 - **flags** (the measure is kept, never repaired): ``saturated`` (raw peak in the aperture),
   ``edge`` (an aperture leaves the frame, or too few sky pixels), ``bad_pixel`` (bad-pixel-map bits
   of ``masks.bad_pixel_flags`` in the aperture), ``amp_glow`` (aperture in the amp-glow mask),
-  ``low_snr``; ``contaminated`` comes from the catalogue neighbours with the FWHM of the frame.
+  ``low_snr``; ``contaminated`` comes from the catalogue neighbours with the FWHM of the frame, ``trail``
+  from the satellite and aircraft trails of the quality step (``domain.trails.trail_zones``).
 
 The adapter reads the files and runs ``measure_frame`` in parallel; the use case places the stars.
 """
@@ -34,9 +35,9 @@ from .catalog import Footprint, Radii, contamination_zone, is_contaminating
 from .masks import BIT_NAMES
 from .settings import PhotometrySettings
 
-PHOTOMETRY_VERSION = 2   # 2: jd_utc and bjd_tdb columns (issue #21)
+PHOTOMETRY_VERSION = 3   # 2: jd_utc and bjd_tdb columns (issue #21); 3: trail, trail_zone (issue #29)
 MAG_ERR = 2.5 / math.log(10.0)        # σ_mag = 1.0857 σ_F / F
-FLAGS = ("saturated", "edge", "bad_pixel", "amp_glow", "contaminated", "low_snr")
+FLAGS = ("saturated", "edge", "bad_pixel", "amp_glow", "contaminated", "low_snr", "trail")
 """Flags of a measure (boolean columns); ``flagged`` is their union."""
 
 

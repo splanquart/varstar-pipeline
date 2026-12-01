@@ -141,6 +141,11 @@ class QualitySettings:
     detect_sigma: float
     max_stars: int
     shape_stars: int
+    trails: bool                            # look for satellite and aircraft trails (issue #29)
+    trail_sigma: float                      # candidate pixels: residual > trail_sigma × noise
+    trail_min_length_px: float              # shortest trail
+    trail_neighbours: int                   # neighbouring frames in the reference (median)
+    trail_margin_fwhm: float                # photometry: a trail reaches half-width + margin × FWHM
 
 
 @dataclass(frozen=True)
@@ -269,6 +274,8 @@ def _section(name: str, cls: type, data: Mapping[str, Any]) -> Any:
         _check_site(values)
     if name == "differential":
         _check_differential(values)
+    if name == "quality":
+        _check_quality(values)
     return cls(**values)
 
 
@@ -323,6 +330,17 @@ def _field_term(value: Any) -> str:
         raise SettingsError(f"Configuration invalide : differential.field_term = {value!r} "
                             f"(valeurs : {', '.join(FIELD_TERMS)})")
     return str(value)
+
+
+def _check_quality(v: dict[str, Any]) -> None:
+    if v["trail_neighbours"] < 1:
+        raise SettingsError("Configuration invalide : quality.trail_neighbours doit valoir au moins 1 (la référence "
+                            "d'une image est la médiane de ses voisines)")
+    for key in ("trail_sigma", "trail_min_length_px"):
+        if not v[key] > 0:
+            raise SettingsError(f"Configuration invalide : quality.{key} doit être positif")
+    if v["trail_margin_fwhm"] < 0:
+        raise SettingsError("Configuration invalide : quality.trail_margin_fwhm doit être positif ou nul")
 
 
 def _check_differential(v: dict[str, Any]) -> None:

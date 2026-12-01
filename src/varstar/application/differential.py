@@ -50,7 +50,7 @@ SCATTER_BINS_G = [6.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0]
 KEPT_COLUMNS = ("group", "session", "filter", "level", "segment_id", "raw", "calibrated", "date_obs", "exptime",
                 "jd_utc", "bjd_tdb", "airmass", "fwhm_px", "source_id", "g", "bp_rp", "x", "y", "snr")
 COLUMNS = (*KEPT_COLUMNS, "mag_inst", "mag_inst_err", "mag", "mag_err", "zp", "zp_err", "zp_segment",
-           "comparison", *FLAGS, "contamination_zone", "flagged")
+           "comparison", *FLAGS, "contamination_zone", "trail_zone", "flagged")
 
 
 def _silent(_: str) -> None:
@@ -80,8 +80,11 @@ def run_differential(cfg: Settings, *, store: ArtifactStore, provenance: Provena
         return {**store.read_json(SUMMARY_REL), "skipped": True}
 
     table = load_measurements(store)
-    if table is None or not len(table.get("source_id", [])):
-        problem = f"mesures absentes ({MEASUREMENTS_REL} : relancer l'étape « photometry »)"
+    missing = [c for c in (*FLAGS, "trail_zone") if table is not None and c not in table]
+    if table is None or not len(table.get("source_id", [])) or missing:
+        problem = (f"mesures absentes ({MEASUREMENTS_REL} : relancer l'étape « photometry »)" if not missing else
+                   f"mesures d'une version antérieure, sans {', '.join(missing)} ({MEASUREMENTS_REL} : relancer "
+                   "l'étape « photometry »)")
         log.error("Photométrie différentielle : %s", problem)
         progress(f"  photométrie différentielle impossible : {problem}")
         return {"error": problem, "filters": {}, "n_measures": 0, "skipped": False}
@@ -149,6 +152,7 @@ def _rows(cols: dict[str, np.ndarray], res: EnsembleResult) -> dict[str, np.ndar
                mag=res.mag_diff[k], mag_err=res.mag_diff_err[k], zp=res.zp[k], zp_err=res.zp_err[k],
                zp_segment=np.array([seg_zp[str(s)] for s in cols["segment_id"][k]], float),
                comparison=res.comparison[k], contamination_zone=cols["contamination_zone"][k],
+               trail_zone=cols["trail_zone"][k],
                flagged=np.asarray(cols["flagged"], bool)[k])
     for f in FLAGS:
         out[f] = np.asarray(cols[f], bool)[k]

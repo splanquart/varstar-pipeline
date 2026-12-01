@@ -103,15 +103,17 @@ def qa_markdown(report: dict[str, Any]) -> str:
     if t.get("quality"):
         L += ["## Qualité des images (contrôle P6)", "", "Médianes des images retenues. FWHM et ellipticité : "
               "profils gaussiens ajustés sur les étoiles isolées et non saturées, sans rééchantillonner l'image. "
+              "Traînées : images traversées par un satellite ou un avion (gardées, mesures touchées marquées « trail »). "
               "Détail par image : `quality/<groupe>.json`.", "",
               "| Groupe | Images | Retenues | Écartées | Sans WCS | FWHM px | FWHM ″ | Ellipticité | Fond ADU | "
-              "Étoiles (meilleure) |", "|---|---|---|---|---|---|---|---|---|---|"]
+              "Étoiles (meilleure) | Traînées |", "|---|---|---|---|---|---|---|---|---|---|---|"]
         for r in t["quality"]:
             best = r["n_stars_best"]
             stars = "—" if r["n_stars_median"] is None else f"{r['n_stars_median']:.0f} ({best})"
             L.append(f"| {r['label']} | {r['n']} | {r['n_ok']} | {r['n_rejected']} | {r['n_unsolved']} | "
                      f"{_f(r['fwhm_median_px'], '.2f')} | {_f(r['fwhm_median_arcsec'], '.1f')} | "
-                     f"{_f(r['ellipticity_median'], '.2f')} | {_f(r['background_median_adu'], '.0f')} | {stars} |")
+                     f"{_f(r['ellipticity_median'], '.2f')} | {_f(r['background_median_adu'], '.0f')} | {stars} | "
+                     f"{r.get('n_trail_images', 0)} |")
         L.append("")
     if t.get("quality_rejected"):
         L += ["## Images écartées avant la photométrie", "", "| Groupe | Image | Raison(s) |", "|---|---|---|"]

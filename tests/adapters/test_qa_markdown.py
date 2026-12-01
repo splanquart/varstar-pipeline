@@ -13,7 +13,10 @@ REPORT = {
     "calibrated": [QAItem("C3", "error", "sept06 / H : fond calibré négatif sur 1/3 image(s)",
                           ["light/H/a.fits"]).to_dict()],
     "quality": [QAItem("P6", "warning", "sept06 / H : 1/3 image(s) écartée(s) avant la photométrie — FWHM trop "
-                       "forte (1)", ["/raw/light/H/b.fits"], "étoiles étalées", "refaire l'autofocus").to_dict()],
+                       "forte (1)", ["/raw/light/H/b.fits"], "étoiles étalées", "refaire l'autofocus").to_dict(),
+                QAItem("P6", "warning", "sept06 / H : traînée(s) de satellite ou d'avion sur 1/3 image(s) (1 traînée(s), "
+                       "jusqu'à 2900 px) — gardée(s) : mesures touchées marquées « trail »", ["/raw/light/H/a.fits"],
+                       "flux en trop sur les étoiles traversées", "rien à refaire").to_dict()],
     "differential": [QAItem("D1", "warning", "sept06 / H : 1/10 image(s) rejetée(s) par la photométrie différentielle "
                             "— chute du point zéro (1)", ["/raw/light/H/c.fits"], "transparence en forte baisse",
                             "vérifier la météo").to_dict()],
@@ -33,7 +36,8 @@ REPORT = {
                         "frac_nan_max": 0.0, "frac_zero_max": 0.0}],
         "quality": [{"group": "g1", "label": "sept06 / H", "n": 3, "n_ok": 2, "n_rejected": 1, "n_unsolved": 0,
                      "fwhm_median_px": 1.62, "fwhm_median_arcsec": 5.65, "ellipticity_median": 0.15,
-                     "background_median_adu": 1350.4, "n_stars_median": 8100.0, "n_stars_best": 8348},
+                     "background_median_adu": 1350.4, "n_stars_median": 8100.0, "n_stars_best": 8348,
+                     "n_trail_images": 1},
                     {"group": "g2", "label": "oct08 / S", "n": 1, "n_ok": 0, "n_rejected": 1, "n_unsolved": 0,
                      "fwhm_median_px": None, "fwhm_median_arcsec": None, "ellipticity_median": None,
                      "background_median_adu": None, "n_stars_median": None, "n_stars_best": 0}],

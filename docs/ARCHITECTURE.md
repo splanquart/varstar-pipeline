@@ -72,6 +72,7 @@ Repères pratiques :
 | `PlateSolver` | WCS des images calibrées (séries en parallèle) | `InternalPlateSolver` | `FakePlateSolver` |
 | `AstrometryReport` | `astrometry.md` | `AstrometryReportAdapter` | `RecordingAstrometryReport` |
 | `ImageMeasurer` | qualité des images calibrées : étoiles, FWHM, ellipticité, fond (en parallèle) | `InternalImageMeasurer` | `FakeImageMeasurer` |
+| `TrailDetector` | traînées de satellites et d'avions sur les images retenues, contre leurs voisines (en parallèle) | `InternalTrailDetector` | `FakeTrailDetector` |
 | `Photometer` | photométrie d'ouverture forcée des images calibrées (lit aussi la brute et les masques ; en parallèle) | `InternalPhotometer` | `FakePhotometer` |
 | `BarycentricClock` | temps des mesures : UTC → TDB et position barycentrique de l'observateur, une fois par image (le domaine projette ensuite sur chaque étoile) | `AstropyClock` | `FakeClock` |
 
@@ -101,6 +102,7 @@ Nos classes mélangent ces genres. Par exemple :
 - `FakeStarCatalog` filtre comme le vrai catalogue (cône, magnitude, tri), sur une liste fixe : fake et spy (`calls`).
 - `FakePlateSolver` ne résout rien : il fabrique une WCS d'après l'en-tête. C'est un stub et un spy.
 - `FakeImageMeasurer` ne lit aucun pixel : il renvoie des mesures préparées (une par défaut, d'autres pour certains fichiers). C'est un stub et un spy.
+- `FakeTrailDetector` ne lit aucun pixel : il renvoie des traînées préparées pour certaines images, ou des échecs. C'est un stub et un spy (`jobs`).
 - `FakePhotometer` ne lit aucun pixel non plus : chaque étoile reçoit le même flux, à sa position WCS, avec des marqueurs ou des échecs préparés pour certaines images. C'est un stub et un spy (`calls`, `jobs`).
 - `FakeClock` n'a pas d'éphéméride : TDB = UTC + 69,184 s, Terre sur une orbite circulaire. C'est un stub et un spy (`calls`). Le test de contrat vérifie qu'il reste à quelques secondes-lumière de la vraie position.
 - Les `Recording*` sont des spies : ils notent ce qu'on leur demande d'écrire.

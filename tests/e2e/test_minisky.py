@@ -25,6 +25,7 @@ from varstar.domain.masks import BIT_NAMES
 runner = CliRunner()
 BIT = {name: bit for bit, name in BIT_NAMES.items()}
 EXPECTED_LEVELS = {("s1", "H"): "A", ("s1", "S"): "A", ("s2", "H"): "B", ("s3", "S"): "C"}
+TRAILED = ("s1", "S", 1)          # the light crossed by the planted satellite trail (issue #29)
 FLAT_FIELDED = {"s1", "s2"}
 
 
@@ -239,6 +240,8 @@ def test_run_calibrated_images(siril_run):
                 assert abs(excess) < 30
             if (label, i) == ("s3", 2):
                 continue        # the blurred light: its stars overflow the apertures (see test_run_quality)
+            if (label, g["filter"], i) == TRAILED:
+                continue        # the trail adds flux to the stars it crosses (see test_run_trails)
             ratios = star_flux_ratios(data, curved=label not in FLAT_FIELDED)
             if label in FLAT_FIELDED:
                 # Vignetting corrected: flat background, same star flux everywhere in the field.
@@ -310,10 +313,13 @@ def test_run_quality(siril_run):
             assert r["status"] == "ok", r["reasons"]
             assert abs(r["fwhm_px"] - sharp) < 0.15 and r["ellipticity"] < 0.1, r
             assert abs(r["fwhm_arcsec"] - sharp * M.TRUE_SCALE_ARCSEC) < 0.6
-            assert r["n_stars"] == len(M.STARS) and r["segment_id"].endswith("/1")
+            # The trail is also cut into a few faint « stars » by the detection (counts only, never a rejection).
+            trailed = (label, g["filter"], i) == TRAILED
+            assert (r["n_stars"] > len(M.STARS)) if trailed else (r["n_stars"] == len(M.STARS))
+            assert r["segment_id"].endswith("/1")
             assert abs(r["background_adu"] - M.SKY) < 0.25 * M.SKY        # level C keeps the vignetting
     qa = load(wd / "qa" / "qa.json")
-    (p6,) = qa["quality"]
+    p6 = next(i for i in qa["quality"] if "écartée(s)" in i["message"])
     assert p6["check"] == "P6" and p6["severity"] == "warning" and "1/3 image(s) écartée(s)" in p6["message"]
     (rej,) = qa["tables"]["quality_rejected"]
     assert rej["label"] == "s3 / S" and "FWHM" in rej["reasons"][0]
@@ -370,6 +376,8 @@ def test_run_photometry(siril_run):
     truth = {str(1000 + i): flux for i, (_, flux) in enumerate(M.STARS)}
     t["ratio"] = t["flux"] / t["source_id"].map(truth)
     wcs = M.true_wcs()
+    # The trail pulls the centroid of the star it crosses: see test_run_trails.
+    t = t[t["trail_zone"] != "aperture"]
     for _, r in t.iterrows():
         yc, xc = M.STARS[int(r["source_id"]) - 1000][0]
         assert abs(r["x"] - xc) < 0.3 and abs(r["y"] - yc) < 0.3, r          # WCS position (+ recentring)
@@ -388,8 +396,8 @@ def test_run_photometry(siril_run):
     # Flags: a frame of the planted defects; never a modified pixel.
     assert not t["amp_glow"].any() and set(t["level"]) == {"A", "B", "C"}
     assert (t["contaminated"] == t["contamination_zone"].notna()).all()
-    assert (t["flagged"] == t[["saturated", "edge", "bad_pixel", "amp_glow", "contaminated", "low_snr"]].any(
-        axis=1)).all()
+    assert (t["flagged"] == t[["saturated", "edge", "bad_pixel", "amp_glow", "contaminated", "low_snr",
+                               "trail"]].any(axis=1)).all()
     prov = load(wd / "provenance.json")["steps"]["photometry"]
     assert sum(g["n_measured"] for g in prov["groups"].values()) == 11
     # Time (issue #21): JD (UTC) of the mid-exposure; BJD_TDB per star, at the site of the headers (astropy).
@@ -402,6 +410,50 @@ def test_run_photometry(siril_run):
     assert all(g["time"]["site_sources"] == {"header": g["n_measured"], "config": 0, "geocenter": 0}
                for g in summary["groups"].values())
     assert prov["clock"].startswith("astropy ")
+
+
+@pytest.mark.siril
+def test_run_trails(siril_run):
+    """Issue #29: the planted satellite trail is found on its light only (P6, kept), and the photometry flags
+    the measures it touches: ``aperture`` for the star it crosses (flux too high), ``annulus`` further away."""
+    import pyarrow.parquet as pq
+    from varstar.domain.trails import Trail, distance_to_segment
+    res, wd, _, groups = siril_run
+    assert "Qualité : 11/12 image(s) retenue(s), 1 écartée(s), 0 sans astrométrie, traînées sur 1 image(s)" \
+        in res.output
+    found = {}
+    for (label, filt), g in groups.items():
+        rows = sorted(load(wd / "quality" / f"{g['key']}.json")["images"].values(), key=lambda r: r["time"])
+        for i, r in enumerate(rows):
+            search = r["trail_search"]
+            if r["status"] != "ok":                   # the blurred light is not searched, nor a neighbour
+                assert search is None and (label, i) == ("s3", 2)
+                continue
+            assert search["error"] is None and search["n_neighbours"] == (1 if label == "s3" else 2), search
+            if search["trails"]:
+                found[(label, filt, i)] = [Trail.from_dict(t) for t in search["trails"]]
+    assert list(found) == [TRAILED]
+    (trail,) = found[TRAILED]
+    # Along the planted segment, within a pixel, over the frame less its 16-px margins.
+    (x0, y0), (x1, y1) = M.TRAIL
+    planted = Trail(x0, y0, x1, y1, 0.0)
+    ends = distance_to_segment(np.array([trail.x0, trail.x1]), np.array([trail.y0, trail.y1]), planted)
+    assert (ends < 1.0).all() and trail.length_px > 50 and 1.5 <= trail.half_width_px <= 3.5
+    qa = load(wd / "qa" / "qa.json")
+    (item,) = [i for i in qa["quality"] if i["data"].get("criterion") == "trail"]
+    assert item["severity"] == "warning" and "1/3 image(s)" in item["message"] and "s1 / S" in item["message"]
+    # Photometry: the frame is measured, the crossed star flagged « aperture » with too much flux.
+    t = pq.read_table(wd / "photometry" / "raw_measurements.parquet").to_pandas()
+    hit = t[t["trail"]]
+    assert set(hit["raw"].map(lambda p: Path(p).name)) == {item["files"][0].split("/")[-1]}
+    star = hit[hit["source_id"] == "1000"]
+    assert list(star["trail_zone"]) == ["aperture"]
+    others = t[(t["source_id"] == "1000") & ~t["trail"] & (t["session"] == "2021-09-06")
+               & (t["filter"] == "S")]
+    assert float(star["flux"].iloc[0]) > 1.1 * float(others["flux"].median())
+    assert set(hit["trail_zone"]) == {"aperture", "annulus"} and hit["flagged"].all()
+    assert (t["trail"] == t["trail_zone"].notna()).all()
+    assert load(wd / "photometry" / "photometry.json")["flags"]["trail"] == len(hit)
 
 
 @pytest.mark.siril

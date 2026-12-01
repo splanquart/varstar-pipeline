@@ -18,6 +18,7 @@ from ..domain.plan import GroupPlan
 from ..domain.quality import ImageMeasure, MeasureSettings
 from ..domain.settings import Settings
 from ..domain.timing import Epoch, ObserverState
+from ..domain.trails import TrailJob, TrailSearch, TrailSettings
 
 
 class FrameSource(Protocol):
@@ -226,6 +227,17 @@ class ImageMeasurer(Protocol):
     def measure(self, paths: list[str], settings: MeasureSettings,
                 progress: Progress | None = None) -> dict[str, ImageMeasure]:
         """One ``ImageMeasure`` per path; an unreadable image gives ``ImageMeasure.failed`` (never raises)."""
+
+
+class TrailDetector(Protocol):
+    """Satellite and aircraft trails on calibrated frames, against their neighbours (never modifies them)."""
+
+    def name(self) -> str: ...
+
+    def detect(self, jobs: list[TrailJob], settings: TrailSettings,
+               progress: Progress | None = None) -> dict[str, TrailSearch]:
+        """One ``TrailSearch`` per ``TrailJob.calibrated``; an unreadable frame gives ``TrailSearch.failed``,
+        an unreadable neighbour is left out with a note (never raises)."""
 
 
 class Photometer(Protocol):
