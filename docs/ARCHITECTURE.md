@@ -73,6 +73,7 @@ Repères pratiques :
 | `AstrometryReport` | `astrometry.md` | `AstrometryReportAdapter` | `RecordingAstrometryReport` |
 | `ImageMeasurer` | qualité des images calibrées : étoiles, FWHM, ellipticité, fond (en parallèle) | `InternalImageMeasurer` | `FakeImageMeasurer` |
 | `Photometer` | photométrie d'ouverture forcée des images calibrées (lit aussi la brute et les masques ; en parallèle) | `InternalPhotometer` | `FakePhotometer` |
+| `BarycentricClock` | temps des mesures : UTC → TDB et position barycentrique de l'observateur, une fois par image (le domaine projette ensuite sur chaque étoile) | `AstropyClock` | `FakeClock` |
 
 Les fakes sont dans `tests/fakes.py`. Chacun passe les mêmes **tests de contrat** que l'adaptateur
 réel (`tests/contracts/`), avec le vrai Siril sous le marqueur `siril`. Les tests de cas d'usage
@@ -101,6 +102,7 @@ Nos classes mélangent ces genres. Par exemple :
 - `FakePlateSolver` ne résout rien : il fabrique une WCS d'après l'en-tête. C'est un stub et un spy.
 - `FakeImageMeasurer` ne lit aucun pixel : il renvoie des mesures préparées (une par défaut, d'autres pour certains fichiers). C'est un stub et un spy.
 - `FakePhotometer` ne lit aucun pixel non plus : chaque étoile reçoit le même flux, à sa position WCS, avec des marqueurs ou des échecs préparés pour certaines images. C'est un stub et un spy (`calls`, `jobs`).
+- `FakeClock` n'a pas d'éphéméride : TDB = UTC + 69,184 s, Terre sur une orbite circulaire. C'est un stub et un spy (`calls`). Le test de contrat vérifie qu'il reste à quelques secondes-lumière de la vraie position.
 - Les `Recording*` sont des spies : ils notent ce qu'on leur demande d'écrire.
 
 **Pas de mock au sens strict, par choix.** Les tests vérifient le résultat (ce qui est écrit, ce qui

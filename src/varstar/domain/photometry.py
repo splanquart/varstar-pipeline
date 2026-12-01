@@ -34,7 +34,7 @@ from .catalog import Footprint, Radii, contamination_zone, is_contaminating
 from .masks import BIT_NAMES
 from .settings import PhotometrySettings
 
-PHOTOMETRY_VERSION = 1
+PHOTOMETRY_VERSION = 2   # 2: jd_utc and bjd_tdb columns (issue #21)
 MAG_ERR = 2.5 / math.log(10.0)        # σ_mag = 1.0857 σ_F / F
 FLAGS = ("saturated", "edge", "bad_pixel", "amp_glow", "contaminated", "low_snr")
 """Flags of a measure (boolean columns); ``flagged`` is their union."""

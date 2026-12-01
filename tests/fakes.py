@@ -9,6 +9,7 @@ from __future__ import annotations
 import copy
 import fnmatch
 import json
+import math
 from pathlib import Path
 from typing import Any, Callable, Iterable
 
@@ -20,6 +21,7 @@ from varstar.domain.model import Frame, Inventory, SourceScan
 from varstar.domain.plan import GroupPlan
 from varstar.domain.photometry import ApertureSettings, FrameJob, FramePhotometry, measure_columns
 from varstar.domain.quality import ImageMeasure, MeasureSettings
+from varstar.domain.timing import Epoch, ObserverState, julian_date
 
 
 class InMemoryFrameSource:
@@ -519,4 +521,34 @@ class FakePhotometer:
                 if c.startswith("flux_k") or c.startswith("flux_err_k"):
                     cols[c] = np.full(n, self.flux_err if "err" in c else self.flux)
             out[j.calibrated] = FramePhotometry(cols)
+        return out
+
+
+class FakeClock:
+    """``BarycentricClock`` without ephemeris: TDB = UTC + 69.184 s (TAI − UTC = 37 s since 2017), Earth on a
+    circular orbit of 499 light-seconds (mean longitude of the Sun, about 1° off). The site only adds
+    20 ms × sin(lat) along z (a site of the order of R⊕/c, enough to see it in the results).
+    A stub and a spy (``calls``)."""
+
+    TDB_MINUS_UTC_S = 69.184
+
+    def __init__(self):
+        self.calls: list[list[Epoch]] = []
+
+    def name(self) -> str:
+        return "horloge fake"
+
+    def observe(self, epochs):
+        self.calls.append(list(epochs))
+        out = []
+        for e in epochs:
+            jd = julian_date(e.utc)
+            d = jd - 2451545.0
+            sun = math.radians(280.460 + 0.9856474 * d)          # mean longitude of the Sun
+            lam, eps = sun + math.pi, math.radians(23.439)       # Earth seen from the Sun, obliquity
+            x, y, z = 499.0 * math.cos(lam), 499.0 * math.sin(lam), 0.0
+            pos = [x, y * math.cos(eps) - z * math.sin(eps), y * math.sin(eps) + z * math.cos(eps)]
+            if not e.site.is_geocentre:
+                pos[2] += 0.02 * math.sin(math.radians(e.site.lat))
+            out.append(ObserverState(jd + self.TDB_MINUS_UTC_S / 86400, (pos[0], pos[1], pos[2])))
         return out

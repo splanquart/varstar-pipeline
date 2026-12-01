@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from builders import make_frame_stats, make_settings, sept06_frames
-from fakes import (FakeCalibrator, FakeImageMeasurer, FakeMasterBuilder, FakePhotometer, FakePixelReader,
+from fakes import (FakeClock, FakeCalibrator, FakeImageMeasurer, FakeMasterBuilder, FakePhotometer, FakePixelReader,
                    FakePixelStats, FakePlateSolver,
                    FakeProvenance, FakeStarCatalog, InMemoryArtifactStore, InMemoryFrameSource,
                    InMemoryMasterRepository, RecordingAstrometryReport, RecordingInventoryReport,
@@ -36,7 +36,7 @@ def svc():
         masters_report=RecordingMastersReport(), repo=repo, references=None, calibration_tools=calibration_tools,
         reporter=RecordingReporter(), start_log=logs.append,
         astrometry_tools=lambda: (FakePlateSolver(), FakeStarCatalog()), astrometry_report=RecordingAstrometryReport(),
-        image_measurer=FakeImageMeasurer(), star_catalog=lambda: FakeStarCatalog(), photometer=FakePhotometer())
+        image_measurer=FakeImageMeasurer(), star_catalog=lambda: FakeStarCatalog(), photometer=FakePhotometer(), clock=FakeClock())
     s.logs, s.tools = logs, tools
     return s
 

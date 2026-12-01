@@ -392,6 +392,16 @@ def test_run_photometry(siril_run):
         axis=1)).all()
     prov = load(wd / "provenance.json")["steps"]["photometry"]
     assert sum(g["n_measured"] for g in prov["groups"].values()) == 11
+    # Time (issue #21): JD (UTC) of the mid-exposure; BJD_TDB per star, at the site of the headers (astropy).
+    from varstar.domain.headers import parse_date_obs
+    from varstar.domain.timing import julian_date, mid_exposure
+    jd = [julian_date(mid_exposure(parse_date_obs(d), e)) for d, e in zip(t["date_obs"], t["exptime"])]
+    assert np.allclose(t["jd_utc"], jd, rtol=0, atol=1e-9)
+    delay_s = (t["bjd_tdb"] - t["jd_utc"]) * 86400 - 69.184             # light travel time (TDB − UTC removed)
+    assert t["bjd_tdb"].notna().all() and delay_s.between(-510, 510).all()
+    assert all(g["time"]["site_sources"] == {"header": g["n_measured"], "config": 0, "geocenter": 0}
+               for g in summary["groups"].values())
+    assert prov["clock"].startswith("astropy ")
 
 
 def photometry_summary(wd: Path) -> dict:

@@ -103,6 +103,7 @@ class QASettings:
     flat_shape_pct: float
     dark_above_light_adu: float
     calibrated_background_min_adu: float
+    site_tolerance_km: float                # H11: site that moves within a night, or far from ``site``
 
 
 @dataclass(frozen=True)
@@ -163,6 +164,18 @@ class PhotometrySettings:
 
 
 @dataclass(frozen=True)
+class SiteSettings:
+    """Fallback observing site, used only for the frames without valid SITELAT/SITELONG (issue #21)."""
+
+    lat: float | None                       # degrees, north-positive
+    lon: float | None                       # degrees, east-positive
+    elev: float                             # metres
+
+    def as_tuple(self) -> tuple[float | None, float | None, float]:
+        return self.lat, self.lon, self.elev
+
+
+@dataclass(frozen=True)
 class RuntimeSettings:
     processes: int
     log_level: str
@@ -171,7 +184,8 @@ class RuntimeSettings:
 TYPED_SECTIONS = {"paths": PathsSettings, "siril": SirilSettings, "inventory": InventorySettings,
                   "matching": MatchingSettings, "masters": MastersSettings, "masks": MasksSettings,
                   "qa": QASettings, "astrometry": AstrometrySettings, "quality": QualitySettings,
-                  "catalog": CatalogSettings, "photometry": PhotometrySettings, "runtime": RuntimeSettings}
+                  "catalog": CatalogSettings, "photometry": PhotometrySettings, "site": SiteSettings,
+                  "runtime": RuntimeSettings}
 
 
 @dataclass(frozen=True, eq=False)
@@ -187,6 +201,7 @@ class Settings:
     quality: QualitySettings
     catalog: CatalogSettings
     photometry: PhotometrySettings
+    site: SiteSettings
     runtime: RuntimeSettings
     raw: Mapping[str, Any]                  # the merged configuration, as read (never modified)
 
@@ -239,7 +254,19 @@ def _section(name: str, cls: type, data: Mapping[str, Any]) -> Any:
             values[key] = _guard_mode(data[key])
         else:
             values[key] = _convert(f"{name}.{key}", data[key], hints[key])
+    if name == "site":
+        _check_site(values)
     return cls(**values)
+
+
+def _check_site(v: dict[str, Any]) -> None:
+    lat, lon = v["lat"], v["lon"]
+    if (lat is None) != (lon is None):
+        raise SettingsError("Configuration invalide : site.lat et site.lon vont ensemble (les deux ou aucun)")
+    if lat is not None and not -90 <= lat <= 90:
+        raise SettingsError(f"Configuration invalide : site.lat = {lat:g} hors de [−90, 90]")
+    if lon is not None and not -180 <= lon <= 360:
+        raise SettingsError(f"Configuration invalide : site.lon = {lon:g} hors de [−180, 360] (degrés, est positif)")
 
 
 def _convert(where: str, value: Any, hint: Any) -> Any:

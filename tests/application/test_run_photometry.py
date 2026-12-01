@@ -1,5 +1,6 @@
 """Use case « photometry » with fakes: frames measured or excluded, columns, contamination, cache, errors."""
 
+import datetime as dt
 import math
 from pathlib import Path
 
@@ -7,7 +8,7 @@ import numpy as np
 import pytest
 
 from builders import make_frame_stats, make_settings, sept06_frames
-from fakes import (GOOD_MEASURE, FakeCalibrator, FakeImageMeasurer, FakeMasterBuilder, FakePhotometer,
+from fakes import (FakeClock, GOOD_MEASURE, FakeCalibrator, FakeImageMeasurer, FakeMasterBuilder, FakePhotometer,
                    FakePixelReader, FakePixelStats, FakePlateSolver, FakeProvenance, FakeStarCatalog,
                    InMemoryArtifactStore, InMemoryFrameSource, InMemoryMasterRepository, RecordingAstrometryReport,
                    RecordingInventoryReport, RecordingMastersReport, RecordingQAReport, RecordingReporter)
@@ -19,6 +20,7 @@ from varstar.application.photometry import (MEASUREMENTS_REL, SUMMARY_REL, colum
 from varstar.application.pipeline import PipelineServices, run_pipeline
 from varstar.domain.astrometry import CatalogStars
 from varstar.domain.quality import ImageMeasure
+from varstar.domain.timing import bjd_tdb, julian_date, mid_exposure
 
 ROOT = Path("/raw")
 H, S = "2021-09-06_H_300s", "2021-09-06_S_300s"
@@ -55,7 +57,7 @@ class Run:
             reporter=RecordingReporter(), start_log=lambda step: None,
             astrometry_tools=lambda: (solver or FakePlateSolver(), FakeStarCatalog()),
             astrometry_report=RecordingAstrometryReport(), image_measurer=measurer or FakeImageMeasurer(),
-            star_catalog=lambda: FakeStarCatalog(gaia_field()), photometer=FakePhotometer())
+            star_catalog=lambda: FakeStarCatalog(gaia_field()), photometer=FakePhotometer(), clock=FakeClock())
         self.summary = run_pipeline(ROOT, self.cfg, svc)
         for rel in [r for r in list(self.store.files) + list(self.store.tables)
                     if r.startswith(("photometry/", "manifests/photometry"))]:
@@ -66,10 +68,11 @@ class Run:
         self.keys = self.summary["groups"]
         self.reporter = RecordingReporter()
 
-    def photometry(self, photometer=None, cfg=None, **kw):
+    def photometry(self, photometer=None, cfg=None, clock=None, **kw):
         self.photometer = photometer or FakePhotometer()
+        self.clock = clock or FakeClock()
         return run_photometry(self.plan, kw.pop("keys", self.keys), cfg or self.cfg, self.inv,
-                              measurer=self.photometer, store=self.store, provenance=self.prov,
+                              measurer=self.photometer, clock=self.clock, store=self.store, provenance=self.prov,
                               progress=self.reporter.progress, **kw)
 
 
@@ -210,3 +213,91 @@ def test_group_outputs(ready):
     g = ready.store.read_json(group_summary_rel(H))
     assert g["n_measured"] == 3 and g["n_measures"] == 12 and g["n_stars"] == 4 and g["label"] == "sept06 / H"
     assert len(ready.store.read_table(group_table_rel(H))["source_id"]) == 12
+
+
+# --------------------------------------------------------------------------- time (issue #21)
+
+
+def lights(r):
+    return [f for f in r.inv.frames if f.imagetyp == "LIGHT"]
+
+
+def test_time_columns_mid_exposure_and_bjd_per_star(ready):
+    ready.photometry()
+    t = load_measurements(ready.store)
+    frames = {str(f.path): f for f in ready.inv.frames}
+    stars = {r["source_id"]: (float(r["ra"]), float(r["dec"])) for r in ready.store.read_csv(STARS_REL)}
+    # One clock call for every frame, at mid-exposure, at the site of the header.
+    (epochs,) = ready.clock.calls
+    assert len(epochs) == 6 and {e.site.source for e in epochs} == {"header"}
+    assert {e.utc for e in epochs} == {mid_exposure(f.date_obs, f.exptime) for f in lights(ready)}
+    states = dict(zip([e.utc for e in epochs], ready.clock.observe(epochs)))
+    for raw in set(t["raw"]):
+        rows = t["raw"] == raw
+        f = frames[raw]
+        mid = mid_exposure(f.date_obs, 300.0)
+        assert mid == f.date_obs + dt.timedelta(seconds=150)
+        assert np.all(t["jd_utc"][rows] == julian_date(mid))
+        ra = np.array([stars[i][0] for i in t["source_id"][rows]])
+        dec = np.array([stars[i][1] for i in t["source_id"][rows]])
+        assert np.allclose(t["bjd_tdb"][rows], bjd_tdb(states[mid], ra, dec), rtol=0, atol=1e-9)
+    # BJD − JD(UTC): TDB − UTC (69.184 s) plus the light travel time (≤ 499 s).
+    assert t["bjd_tdb"].dtype == np.float64 and t["jd_utc"].dtype == np.float64
+    assert np.all(np.abs((t["bjd_tdb"] - t["jd_utc"]) * 86400 - 69.184) <= 500)
+    # Stars 10′ apart: different BJD on the same frame.
+    first = t["raw"] == t["raw"][0]
+    assert np.ptp(t["bjd_tdb"][first]) * 86400 > 0.1
+    g = ready.store.read_json(group_summary_rel(H))["time"]
+    assert g == {"scale": "BJD_TDB", "mid_exposure": "DATE-OBS + EXPTIME/2",
+                 "site_sources": {"header": 3, "config": 0, "geocenter": 0},
+                 "sites": [[48.8163888888889, 2.26583333333333, 0.0]], "warning": ""}
+    assert ready.prov.records["photometry"]["clock"] == "horloge fake"
+    assert ready.prov.records["photometry"]["groups"][H]["time"]["site_sources"]["header"] == 3
+
+
+def test_without_site_the_geocentre_is_used_and_said(ready):
+    for f in lights(ready):
+        f.sitelat = f.sitelong = None
+    ready.photometry()
+    assert {e.site.source for e in ready.clock.calls[0]} == {"geocenter"}
+    g = ready.store.read_json(group_summary_rel(H))["time"]
+    assert g["site_sources"] == {"header": 0, "config": 0, "geocenter": 3} and g["sites"] == []
+    assert "3 image(s) sans site" in g["warning"] and "géocentre" in g["warning"] and "H11" in g["warning"]
+    assert any("géocentre" in line for line in ready.reporter.lines)
+
+
+def test_without_site_in_the_header_the_configured_site_is_used(ready):
+    lights(ready)[0].sitelat = None
+    cfg = make_settings(site={"lat": 45.0, "lon": 5.0, "elev": 200})
+    ready.photometry(cfg=cfg)
+    sources = sorted(e.site.source for e in ready.clock.calls[0])
+    assert sources == ["config"] + ["header"] * 5
+    summaries = [ready.store.read_json(group_summary_rel(k))["time"] for k in (H, S)]
+    assert sum(s["site_sources"]["config"] for s in summaries) == 1
+    with_config = next(s for s in summaries if s["site_sources"]["config"])
+    assert [45.0, 5.0, 200.0] in with_config["sites"] and "site de la configuration" in with_config["warning"]
+
+
+def test_a_change_of_site_measures_again(ready):
+    ready.photometry()
+    again = ready.photometry(cfg=make_settings(site={"lat": 45.0, "lon": 5.0, "elev": 0}))
+    assert not any(g["skipped"] for g in again["groups"].values())
+    assert all(g["skipped"] for g in ready.photometry(cfg=make_settings(site={"lat": 45.0, "lon": 5.0, "elev": 0}))
+               ["groups"].values())
+    for f in lights(ready):
+        f.sitelat += 0.1
+    assert not any(g["skipped"] for g in ready.photometry(cfg=make_settings(
+        site={"lat": 45.0, "lon": 5.0, "elev": 0}))["groups"].values())
+
+
+def test_unknown_time_gives_empty_columns_and_a_note(ready):
+    frame = lights(ready)[0]
+    frame.exptime = None
+    ready.photometry()
+    t = load_measurements(ready.store)
+    rows = t["raw"] == str(frame.path)
+    assert rows.sum() == 4 and np.isnan(t["jd_utc"][rows]).all() and np.isnan(t["bjd_tdb"][rows]).all()
+    assert np.isfinite(t["bjd_tdb"][~rows]).all()
+    assert len(ready.clock.calls[0]) == 5
+    notes = [n for k in (H, S) for n in ready.store.read_json(group_summary_rel(k))["notes"]]
+    assert any("temps inconnu" in n for n in notes)

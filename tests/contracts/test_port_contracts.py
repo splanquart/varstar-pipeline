@@ -521,3 +521,33 @@ def test_photometer_contract(photometer):
     no = out[missing]
     assert not no.ok and no.error == "image calibrée introuvable" and no.columns == {}
     assert measurer.name()
+
+
+# --------------------------------------------------------------------------- BarycentricClock
+
+
+@pytest.fixture(params=["fake", "real"])
+def clock(request):
+    from fakes import FakeClock
+    from varstar.adapters.clock import AstropyClock
+    return FakeClock() if request.param == "fake" else AstropyClock()
+
+
+def test_clock_contract(clock):
+    """TDB − UTC ≈ 69.18 s (2017–2026); the observer is about 1 AU from the barycentre, on the side opposite
+    the Sun (September: the Sun near RA 165°); the site moves it by at most R⊕/c; order kept; empty → []."""
+    from varstar.domain.timing import Epoch, Site, julian_date
+    paris = Site(48.8164, 2.2658, 0.0, "header")
+    utcs = [dt.datetime(2021, 9, 6, 23, 6, 30), dt.datetime(2021, 9, 7, 1, 0), dt.datetime(2022, 3, 20, 21, 0)]
+    epochs = [Epoch(u, paris) for u in utcs] + [Epoch(utcs[0], Site.geocentre())]
+    states = clock.observe(epochs)
+    assert clock.observe([]) == [] and isinstance(clock.name(), str) and clock.name()
+    assert len(states) == 4
+    for e, s in zip(epochs, states):
+        assert (s.jd_tdb - julian_date(e.utc)) * 86400 == pytest.approx(69.184, abs=0.01)
+        assert 485 < np.linalg.norm(s.position_ls) < 515
+    sept, mar = np.array(states[0].position_ls), np.array(states[2].position_ls)
+    assert np.degrees(np.arctan2(sept[1], sept[0])) % 360 == pytest.approx(345, abs=5)   # anti-Sun RA
+    assert np.dot(sept, mar) < 0                                       # six months later: other side
+    site_shift = np.linalg.norm(sept - np.array(states[3].position_ls))
+    assert 0 < site_shift <= 0.0213

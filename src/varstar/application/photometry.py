@@ -9,7 +9,11 @@ Outputs:
 - photometry/groups/<group>.parquet: the measures of one group (cache: a group whose frames, WCS,
   FWHM, catalogue and settings are unchanged is not measured again);
 - photometry/raw_measurements.parquet: every group measured so far, one row per (frame, star);
-- photometry/photometry.json: summary per group (frames measured or excluded, flags).
+- photometry/photometry.json: summary per group (frames measured or excluded, flags, site used for the time).
+
+Time (issue #21): ``jd_utc`` of the mid-exposure, and ``bjd_tdb`` of each star (``domain.timing``); the
+``BarycentricClock`` gives the TDB and the observer position once per frame. The site comes from the header,
+else from ``site`` in the configuration, else the geocentre, with a warning.
 """
 
 from __future__ import annotations
@@ -27,11 +31,13 @@ from ..domain.photometry import (FLAGS, PHOTOMETRY_VERSION, ApertureSettings, Fr
                                  Neighbours, contamination_in_frame, flag_counts, measure_columns, place_stars)
 from ..domain.plan import GroupPlan, MastersPlan
 from ..domain.settings import Settings
+from ..domain.timing import (CONFIG, GEOCENTRE, GEOCENTRE_MAX_ERROR_MS, SITE_SOURCES, TIME_VERSION, Epoch,
+                             ObserverState, Site, bjd_tdb, frame_site, julian_date, mid_exposure)
 from .astrometry import load_solutions
 from .calibrate import manifest_rel as calibrate_manifest_rel
 from .catalog import SUMMARY_REL as CATALOG_SUMMARY_REL
 from .catalog import load_catalog
-from .ports import ArtifactStore, Photometer, Progress, ProvenanceRecorder
+from .ports import ArtifactStore, BarycentricClock, Photometer, Progress, ProvenanceRecorder
 from .quality import load_quality
 
 log = logging.getLogger("varstar")
@@ -40,8 +46,8 @@ MEASUREMENTS_REL = "photometry/raw_measurements.parquet"
 SUMMARY_REL = "photometry/photometry.json"
 
 FRAME_COLUMNS = ("group", "session", "filter", "level", "segment_id", "raw", "calibrated", "date_obs", "exptime",
-                 "airmass", "fwhm_px", "gain_e_per_adu")
-STAR_COLUMNS = ("source_id", "g", "bp_rp")
+                 "jd_utc", "airmass", "fwhm_px", "gain_e_per_adu")
+STAR_COLUMNS = ("source_id", "g", "bp_rp", "bjd_tdb")
 
 
 def _silent(_: str) -> None:
@@ -93,11 +99,12 @@ def _sensor(inv: Inventory, frames: list[Frame]) -> SensorInfo | None:
 
 
 def group_fingerprint(calibration_fp: str, catalog_fp: str, images: dict[str, Any], settings: ApertureSettings,
-                      cfg: Settings, measurer: str, gain: float) -> str:
+                      cfg: Settings, measurer: str, gain: float, clock: str = "") -> str:
     h = hashlib.sha256()
-    h.update(json.dumps({"v": PHOTOMETRY_VERSION, "calibration": calibration_fp, "catalog": catalog_fp,
-                         "measurer": measurer, "settings": settings.to_dict(), "gain": gain,
-                         "photometry": cfg.section("photometry"), "images": images},
+    h.update(json.dumps({"v": PHOTOMETRY_VERSION, "time": TIME_VERSION, "calibration": calibration_fp,
+                         "catalog": catalog_fp, "measurer": measurer, "clock": clock,
+                         "settings": settings.to_dict(), "gain": gain, "photometry": cfg.section("photometry"),
+                         "site": cfg.section("site"), "images": images},
                         sort_keys=True, default=str).encode())
     return h.hexdigest()
 
@@ -111,8 +118,8 @@ def _exclusion(row: dict[str, Any], sol: dict[str, Any]) -> str:
 
 
 def run_photometry(plan: MastersPlan, keys: list[str], cfg: Settings, inv: Inventory, *, measurer: Photometer,
-                   store: ArtifactStore, provenance: ProvenanceRecorder, progress: Progress = _silent,
-                   force: bool = False) -> dict[str, Any]:
+                   clock: BarycentricClock, store: ArtifactStore, provenance: ProvenanceRecorder,
+                   progress: Progress = _silent, force: bool = False) -> dict[str, Any]:
     """Step « photometry » for the groups ``keys``; returns the summary and the groups in error.
 
     Without a catalogue nothing is measured: the summary says why (``error``) and the pipeline goes on.
@@ -156,12 +163,15 @@ def run_photometry(plan: MastersPlan, keys: list[str], cfg: Settings, inv: Inven
         for raw, row in sorted(quality["images"].items()):
             sol = solutions["images"].get(raw, {})
             if row.get("status") == "ok" and sol.get("ok") and sol.get("wcs") and row.get("fwhm_px"):
+                frame = frames.get(raw)
                 kept[raw] = {"wcs": sol["wcs"], "fwhm_px": row["fwhm_px"], "fwhm_arcsec": row.get("fwhm_arcsec"),
-                             "segment_id": sol.get("segment_id"), "calibrated": row["calibrated"]}
+                             "segment_id": sol.get("segment_id"), "calibrated": row["calibrated"],
+                             "site": _site(frame, cfg).to_dict() if frame else None}
             else:
                 excluded.append({"raw": raw, "calibrated": row.get("calibrated"), "status": row.get("status"),
                                  "reason": _exclusion(row, sol)})
-        fp = group_fingerprint(cal["fingerprint"], catalog_fp, kept, settings, cfg, measurer.name(), gain)
+        fp = group_fingerprint(cal["fingerprint"], catalog_fp, kept, settings, cfg, measurer.name(), gain,
+                               clock.name())
         prev = None if force else store.read_json(manifest_rel(key))
         cached = bool(prev and prev.get("fingerprint") == fp and store.exists(group_table_rel(key))
                       and store.exists(group_summary_rel(key)))
@@ -186,6 +196,7 @@ def run_photometry(plan: MastersPlan, keys: list[str], cfg: Settings, inv: Inven
                            ampglow=g.ampglow)
             jobs[im["calibrated"]] = (key, raw, job, idx)
 
+    states = _observer_states(jobs, frames, cfg, clock)
     measured: dict[str, FramePhotometry] = {}
     pending = sorted({k for k, *_ in jobs.values()})
     if jobs:
@@ -206,7 +217,7 @@ def run_photometry(plan: MastersPlan, keys: list[str], cfg: Settings, inv: Inven
             continue
         g = t["group"]
         parts: list[dict[str, np.ndarray]] = []
-        n_frames, notes = 0, []
+        n_frames, notes, sites = 0, [], []
         for cal_path, (k, raw, job, idx) in jobs.items():
             if k != key:
                 continue
@@ -217,7 +228,12 @@ def run_photometry(plan: MastersPlan, keys: list[str], cfg: Settings, inv: Inven
                 log.error("Photométrie %s : %s", cal_path, res.error)
                 continue
             notes.extend(f"{cal_path} : {n}" for n in res.notes)
-            parts.append(_frame_rows(g, raw, frames[raw], t["kept"][raw], job, idx, res, stars, neighbours, p))
+            state = states.get(cal_path)
+            if state is None:
+                notes.append(f"{cal_path} : DATE-OBS ou EXPTIME absent, temps inconnu (jd_utc et bjd_tdb vides)")
+            parts.append(_frame_rows(g, raw, frames[raw], t["kept"][raw], job, idx, res, stars, neighbours, p,
+                                     state))
+            sites.append(_site(frames[raw], cfg))
             n_frames += 1
         table = _concat(parts, columns(t["settings"]))
         store.write_table(group_table_rel(key), table)
@@ -226,11 +242,14 @@ def run_photometry(plan: MastersPlan, keys: list[str], cfg: Settings, inv: Inven
                    "n_measures": int(len(table["source_id"])),
                    "n_stars": int(len(set(table["source_id"].tolist()))),
                    "flags": flag_counts(table), "gain_e_per_adu": t["gain"], "notes": notes,
-                   "fingerprint": t["fingerprint"]}
+                   "time": _time_summary(sites), "fingerprint": t["fingerprint"]}
         store.write_json(group_summary_rel(key), summary)
         store.write_json(manifest_rel(key), {"fingerprint": t["fingerprint"]})
         for ex in t["excluded"]:
             log.info("Photométrie %s : image exclue %s (%s)", key, ex["raw"], ex["reason"])
+        if summary["time"]["warning"]:
+            log.warning("Photométrie %s : %s", key, summary["time"]["warning"])
+            progress(f"  {key} : {summary['time']['warning']}")
         results[key] = {**summary, "skipped": False}
 
     # raw_measurements: every group measured so far (a run on one session keeps the others).
@@ -254,27 +273,66 @@ def run_photometry(plan: MastersPlan, keys: list[str], cfg: Settings, inv: Inven
     log.info("Photométrie : %d mesures, %d images mesurées (%d dans cette exécution), %d exclues ; marqueurs %s",
              n_rows, summary["n_frames"], n_new, summary["n_excluded"], flags)
     provenance.record("photometry", cfg, {
-        "measurer": measurer.name(), "settings": any_settings.to_dict(), "catalog_fingerprint": catalog_fp,
+        "measurer": measurer.name(), "clock": clock.name(), "settings": any_settings.to_dict(),
+        "catalog_fingerprint": catalog_fp,
         "groups": {k: {"n_measured": r["n_measured"], "n_measures": r["n_measures"], "gain_e_per_adu":
-                       r["gain_e_per_adu"], "excluded": {e["raw"]: e["reason"] for e in r["excluded"]}}
+                       r["gain_e_per_adu"], "time": r.get("time"),
+                       "excluded": {e["raw"]: e["reason"] for e in r["excluded"]}}
                    for k, r in results.items()},
         "errors": errors})
     return {**summary, "groups": results, "errors": errors}
 
 
+def _site(frame: Frame, cfg: Settings) -> Site:
+    return frame_site(frame.sitelat, frame.sitelong, frame.siteelev, cfg.site.as_tuple())
+
+
+def _observer_states(jobs: dict[str, tuple[str, str, FrameJob, np.ndarray]], frames: dict[str, Frame],
+                     cfg: Settings, clock: BarycentricClock) -> dict[str, ObserverState]:
+    """TDB and barycentric position of the observer at mid-exposure, per calibrated frame (one clock call)."""
+    epochs: dict[str, Epoch] = {}
+    for cal_path, (_, raw, _, _) in jobs.items():
+        frame = frames[raw]
+        mid = mid_exposure(frame.date_obs, frame.exptime)
+        if mid is not None:
+            epochs[cal_path] = Epoch(mid, _site(frame, cfg))
+    if not epochs:
+        return {}
+    return dict(zip(epochs, clock.observe(list(epochs.values()))))
+
+
+def _time_summary(sites: list[Site]) -> dict[str, Any]:
+    """Where the site of each frame came from, and the warning when it is not the header (never silent)."""
+    counts = {s: sum(1 for x in sites if x.source == s) for s in SITE_SOURCES}
+    used = sorted({(x.lat, x.lon, x.elev) for x in sites if not x.is_geocentre})
+    warning = ""
+    if counts[GEOCENTRE]:
+        warning = (f"{counts[GEOCENTRE]} image(s) sans site (ni SITELAT/SITELONG, ni site.lat/site.lon) : BJD_TDB "
+                   f"calculé au géocentre, erreur ≤ {GEOCENTRE_MAX_ERROR_MS:.0f} ms (contrôle H11)")
+    elif counts[CONFIG]:
+        warning = (f"{counts[CONFIG]} image(s) sans site dans l'en-tête : site de la configuration utilisé "
+                   "(contrôle H11)")
+    return {"scale": "BJD_TDB", "mid_exposure": "DATE-OBS + EXPTIME/2", "site_sources": counts, "sites": [list(s) for s in used], "warning": warning}
+
+
 def _frame_rows(g: GroupPlan, raw: str, frame: Frame, im: dict[str, Any], job: FrameJob, idx: np.ndarray,
-                res: FramePhotometry, stars: _Stars, neighbours: Neighbours, p: Any) -> dict[str, np.ndarray]:
+                res: FramePhotometry, stars: _Stars, neighbours: Neighbours, p: Any,
+                state: ObserverState | None) -> dict[str, np.ndarray]:
     n = idx.size
     ids = stars.ids[idx]
     zones = contamination_in_frame(neighbours, im["fwhm_arcsec"], p) if im.get("fwhm_arcsec") else {}
     zone = np.array([zones.get(s) for s in ids], dtype=object)
     contaminated = np.array([z is not None for z in zone], dtype=bool)
     full = lambda v, dtype=object: np.full(n, v, dtype=dtype)  # noqa: E731
+    mid = mid_exposure(frame.date_obs, frame.exptime)
     cols: dict[str, np.ndarray] = {
         "group": full(g.key), "session": full(g.session), "filter": full(g.filter), "level": full(g.level),
         "segment_id": full(im.get("segment_id")), "raw": full(raw), "calibrated": full(job.calibrated),
         "date_obs": full(frame.date_obs.isoformat() if frame.date_obs else None),
         "exptime": full(frame.exptime if frame.exptime is not None else np.nan, float),
+        "jd_utc": full(julian_date(mid) if mid is not None else np.nan, float),
+        "bjd_tdb": (bjd_tdb(state, stars.ra[idx], stars.dec[idx]) if state is not None
+                    else np.full(n, np.nan)),
         "airmass": full(frame.airmass if frame.airmass is not None else np.nan, float),
         "fwhm_px": full(job.fwhm_px, float), "gain_e_per_adu": full(job.gain, float),
         "source_id": ids, "g": stars.g[idx], "bp_rp": stars.bp_rp[idx], **res.columns,

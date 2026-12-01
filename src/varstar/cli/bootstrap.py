@@ -8,6 +8,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from ..adapters.clock import AstropyClock
 from ..adapters.config_loader import load_settings, resolve_workdir  # noqa: F401  (used by cli.app)
 from ..adapters.console import ConsoleReporter, StepLog
 from ..adapters.discovery import FilesystemFrameSource
@@ -101,7 +102,8 @@ def pipeline_services(source: Path, cfg: Settings, workdir: Path) -> PipelineSer
         references=PixInsightMasters.from_config(cfg, source.resolve()), calibration_tools=calibration_tools,
         reporter=reporter, start_log=step_log(workdir, cfg).start, astrometry_tools=astrometry_tools,
         astrometry_report=AstrometryReportAdapter(), image_measurer=InternalImageMeasurer(cfg.runtime.processes),
-        star_catalog=star_catalog, photometer=InternalPhotometer(cfg.runtime.processes))
+        star_catalog=star_catalog, photometer=InternalPhotometer(cfg.runtime.processes),
+        clock=AstropyClock())
 
 
 def run_pipeline(source: Path, cfg: Settings, workdir: Path, from_step: str = "inventory",

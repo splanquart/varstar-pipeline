@@ -75,6 +75,7 @@ qa:                              # contrôles qualité précoces (docs/QA_CHECKS
   flat_shape_pct: 1.0            # P4 : écart de forme à grande échelle toléré, en %
   dark_above_light_adu: 3.0      # P8 : plancher des lights sous celui des darks → offset différent
   calibrated_background_min_adu: 0.0   # C3 : fond calibré minimal attendu
+  site_tolerance_km: 1.0        # H11 : site qui change dans une nuit, ou loin de « site »
 
 astrometry:                      # M3 : une WCS par image calibrée, sans rééchantillonnage (DECISIONS D17)
   engine: internal               # solveur interne : étoiles détectées ↔ catalogue (seul moteur disponible)
@@ -130,6 +131,11 @@ photometry:
   recenter_max_px: 1.0
   min_snr: 20                    # étoiles de comparaison ; seuil de recentrage
   low_snr: 5                     # marqueur low_snr sous ce SNR (≈ G 14,5 en 300 s, Q6)
+
+site:                            # site de repli pour le BJD_TDB (issue #21), si SITELAT/SITELONG manquent dans l'en-tête
+  lat: null                      # degrés, nord positif (ex. 48.8164)
+  lon: null                      # degrés, est positif (ex. 2.2658) ; sans site : géocentre, erreur ≤ 21 ms
+  elev: 0                        # mètres (effet < 1 µs par 100 m)
 
 differential:
   ensemble_iterations: 5

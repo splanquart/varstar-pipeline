@@ -18,10 +18,9 @@ from .check import run_checks
 from .inventory import load_inventory, run_inventory
 from .masters import load_plan, run_masters
 from .photometry import run_photometry
-from .ports import (ArtifactStore, AstrometryReport, Calibrator, FrameSource, ImageMeasurer, InventoryReport,
-                    MasterBuilder, MasterRepository, MastersReport, Photometer, PixelReader, PixelStats,
-                    PlateSolver,
-                    ProvenanceRecorder, QAReport, ReferenceMasters, Reporter, StarCatalog)
+from .ports import (ArtifactStore, AstrometryReport, BarycentricClock, Calibrator, FrameSource, ImageMeasurer,
+                    InventoryReport, MasterBuilder, MasterRepository, MastersReport, Photometer, PixelReader,
+                    PixelStats, PlateSolver, ProvenanceRecorder, QAReport, ReferenceMasters, Reporter, StarCatalog)
 from .quality import run_quality
 
 STEPS = ["inventory", "check", "masters", "calibrate", "astrometry", "quality", "catalog", "photometry",
@@ -51,6 +50,7 @@ class PipelineServices:
     image_measurer: ImageMeasurer | None = None
     star_catalog: Callable[[], StarCatalog] | None = None   # reference stars of the « catalog » step
     photometer: Photometer | None = None
+    clock: BarycentricClock | None = None                     # time of the measures (BJD_TDB)
 
 
 def check_step(step: str) -> int:
@@ -144,12 +144,13 @@ def run_pipeline(root: Path, cfg: Settings, svc: PipelineServices, from_step: st
         failed_keys |= set(summary["catalog"]["errors"])
 
     if start <= STEPS.index("photometry"):
-        if svc.photometer is None:
+        if svc.photometer is None or svc.clock is None:
             raise PipelineError("photométrie non configurée")
         keys = [k for k in summary["groups"] if k not in failed_keys]
         svc.start_log("photometry")
-        summary["photometry"] = run_photometry(plan, keys, cfg, inv, measurer=svc.photometer, store=svc.store,
-                                               provenance=svc.provenance, progress=say, force=force)
+        summary["photometry"] = run_photometry(plan, keys, cfg, inv, measurer=svc.photometer, clock=svc.clock,
+                                               store=svc.store, provenance=svc.provenance, progress=say,
+                                               force=force)
         summary["steps"].append("photometry")
 
     summary["not_implemented"] = [s for s in STEPS[max(start, STEPS.index("photometry") + 1):]

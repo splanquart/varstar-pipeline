@@ -22,6 +22,7 @@ TITLES = {
     "H7": "Météo",
     "H8": "Darks pris télescope pointé vers le ciel",
     "H9": "Nombre de poses de calibration",
+    "H11": "Site d'observation (temps BJD_TDB)",
     "P1": "Niveau (offset) des darks",
     "P2": "Fuite de lumière dans les darks",
     "P3": "Exposition des flats",

@@ -24,6 +24,7 @@ Principes :
 | H8 | Darks pris télescope pointé vers le ciel (`CENTALT` élevé, nuit claire) | risque de fuite de lumière à vérifier en P2 | ✅ (info) |
 | H9 | Nombre de darks / flats insuffisant pour le rejet (< 8 ou < 15) | masters bruités | ✅ (info) |
 | H10 | Dark de flat de pose différente de celle des flats | niveau B évitable | ✅ (`darks-todo`) |
+| H11 | Site d'observation des lights : `SITELAT`/`SITELONG` absents, hors bornes ou à 0/0 ; site qui change de plus de `qa.site_tolerance_km` (1 km) dans une nuit ; en-tête à plus de 1 km du site de la configuration (`site`) | BJD_TDB calculé avec le site de la configuration ou au géocentre (erreur ≤ 21 ms), ou pour un autre lieu (≈ 3 µs/km) | ✅ (avertissement) |
 
 ## 2. Statistiques de pixels sur les bruts (avant les masters)
 

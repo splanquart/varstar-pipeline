@@ -169,7 +169,7 @@ Autres choix :
 - **Calcul dans le domaine** (numpy seul, sans photutils, interdit dans `domain`). Les étoiles sont traitées par lots de 1 000, les images sont réparties sur `runtime.processes` processus dans l'adaptateur `InternalPhotometer`.
 - **Cache par groupe** (`photometry/groups/<groupe>.parquet`, avec un manifeste). L'empreinte couvre la calibration, les WCS, les FWHM, le statut des images, le catalogue, les réglages, le gain et la version. `raw_measurements.parquet` réunit tous les groupes déjà mesurés : une exécution sur une seule nuit ne fait pas perdre les autres.
 - Les images écartées par `quality`, non résolues (A1) ou illisibles ne sont pas mesurées. Leur raison est notée dans `photometry/photometry.json` et dans `provenance.json`.
-- Le temps en BJD_TDB reste à faire dans #21. La table garde `date_obs` et `exptime`.
+- Le temps en BJD_TDB a été ajouté ensuite par #21 (D22). La table garde aussi `date_obs` et `exptime`.
 
 Résultat sur sept06 (29 images, 6 225 étoiles, environ 10 s pour l'étape) :
 - 177 598 mesures, aucune image exclue, gain détecté 0,2506 e⁻/ADU ;
@@ -185,6 +185,42 @@ Résultat sur sept06 (29 images, 6 225 étoiles, environ 10 s pour l'étape) :
 | 14–14,5 | 0,21 | 0,21 | 0,17 | 0,17 |
 
   L'erreur prévue suit la dispersion observée, sauf pour les étoiles brillantes : il reste un plancher de quelques millimagnitudes. Le point zéro d'ensemble de l'étape `differential` devrait le réduire.
+
+**D22 — Temps des mesures : BJD_TDB par étoile, site de l'en-tête, éphéméride intégrée hors ligne (issue #21, 01/12/2026).**
+Choix validés par l'utilisateur avant de coder (commentaire sur l'issue #21). Écarts mesurés sur le champ de NGC 1499 :
+
+| Approximation | Écart sur le BJD |
+|---|---|
+| Centre du champ au lieu de l'étoile (coin du champ de 4° × 2,7°) | jusqu'à 20 s (37 s d'un coin à l'autre) |
+| Géocentre au lieu du site | ≤ 21 ms |
+| Site faux (0°, 0° au lieu de Paris) | environ 7 ms |
+| Altitude fausse de 100 m | 0,2 µs |
+
+- **Calcul par étoile.**
+  - Le port `BarycentricClock` (adaptateur `AstropyClock`) donne pour chaque image le JD_TDB du milieu de pose et la position barycentrique de l'observateur. Le chemin est celui de `Time.light_travel_time` d'astropy : site ITRS → GCRS → ICRS.
+  - Le domaine (`domain.timing`) calcule `bjd_tdb = jd_tdb + (r · n̂) / c` pour chaque étoile, en numpy. Un seul appel à astropy suffit pour toutes les images.
+  - Tests : accord avec astropy étoile par étoile à moins d'1 µs sur le délai, et à 1 ulp sur le JD.
+- **Milieu de pose** = `DATE-OBS` + `EXPTIME`/2. Chez N.I.N.A., `DATE-OBS` est le début de pose. Sans `DATE-OBS` ou sans `EXPTIME`, les colonnes restent vides (NaN), avec une note dans le résumé du groupe.
+- **Colonnes** : `jd_utc` (par image) et `bjd_tdb` (par étoile), en float64. La résolution d'un JD en float64 est de 40 µs, sans effet pour des étoiles variables. `date_obs` et `exptime` sont gardés.
+- **Éphéméride `builtin`** d'astropy (ERFA), avec une erreur d'environ 10 µs. JPL DE432 demanderait un téléchargement et `jplephem`, sans gain utile ici.
+- **IERS hors ligne** :
+  - aucun téléchargement : `auto_download` désactivé, et seulement un avertissement si les tables sont périmées ;
+  - une erreur d'1 s sur UT1 − UTC déplace le site de moins de 0,5 km, soit moins de 2 µs ;
+  - la version d'astropy entre dans l'empreinte du cache.
+- **Site, sans jamais de repli silencieux** :
+  - d'abord `SITELAT`/`SITELONG`/`SITEELEV` de l'image. Un site absent, hors bornes ou à 0/0 est inutilisable.
+  - à défaut, la section `site` de la configuration (`lat`, `lon`, `elev` ; `null` par défaut) ;
+  - à défaut, le géocentre.
+  
+  Chaque repli produit un avertissement de l'étape et un contrôle H11. L'origine du site est notée par groupe dans `photometry.json` (`time.site_sources`) et dans `provenance.json`. `SITEELEV` = 0 n'est pas signalé (effet < 1 µs).
+- **H11** (avertissements, `qa.site_tolerance_km` = 1 km) : site absent ou inutilisable, site qui change dans une nuit, en-tête loin du site de la configuration. L'en-tête fait foi : la configuration ne sert que de repli.
+- **Cache** : `PHOTOMETRY_VERSION` passe à 2, et l'empreinte couvre aussi le site de chaque image, la section `site` et l'horloge. La première exécution après la mise à jour remesure tout.
+
+Résultat sur sept06 (29 images, 177 598 mesures, environ 10 s pour l'étape comme avant) :
+- mêmes mesures et mêmes marqueurs que D21 ;
+- site des en-têtes sur toutes les images (48,8164° N, 2,2658° E), aucun H11 ;
+- sur 500 mesures tirées au hasard : écart à astropy ≤ 40 µs, soit un ulp ;
+- BJD − JD UTC entre 124 et 162 s. Sur une même image, le BJD varie de 37,5 s d'un coin à l'autre du champ.
 
 ## Questions ouvertes (à confirmer par l'utilisateur ; défauts entre crochets)
 
