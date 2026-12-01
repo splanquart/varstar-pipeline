@@ -222,6 +222,47 @@ Résultat sur sept06 (29 images, 177 598 mesures, environ 10 s pour l'étape com
 - sur 500 mesures tirées au hasard : écart à astropy ≤ 40 µs, soit un ulp ;
 - BJD − JD UTC entre 124 et 162 s. Sur une même image, le BJD varie de 37,5 s d'un coin à l'autre du champ.
 
+**D23 — Photométrie différentielle : deux niveaux de point zéro, échelle instrumentale (issue #22, 01/12/2026).**
+Choix validés par l'utilisateur avant de coder (commentaire sur l'issue #22) :
+- **Point zéro par segment, modèle à deux niveaux.** Le point zéro libre de chaque image absorbe déjà tout décalage global. Le point zéro par segment n'a d'intérêt que si chaque comparaison garde un niveau propre à chaque segment :
+  - dans un segment, magnitude instrumentale = niveau de l'étoile dans le segment + point zéro de l'image ;
+  - entre segments, niveau dans le segment = magnitude moyenne de l'étoile + point zéro du segment.
+
+  Les résidus de flat qui changent avec un retournement ou une autre nuit restent dans le niveau des comparaisons. Une cible garde ses variations entre nuits. Les segments sont reliés par les comparaisons communes ; un segment sans comparaison commune n'est pas relié (point zéro 0, avec une note).
+- **Échelle instrumentale, pas de calage sur Gaia G.** Mesuré sur sept06 (comparaisons), (mag H ou S − G) dépend de la couleur :
+
+  | BP−RP | H | S |
+  |---|---|---|
+  | < 0,5 | +0,30 | +0,21 |
+  | 0,5–1,0 | +0,08 | +0,05 |
+  | 1,0–2,0 | −0,05 | −0,05 |
+  | 2,0–3,0 | +0,03 | +0,03 |
+  | > 3,0 | +0,52 | +0,83 |
+
+  La dispersion est d'environ 0,09 mag d'une étoile à l'autre. Une « pseudo-G » ne changerait pas les courbes (une constante par filtre), mais serait trompeuse étoile par étoile. La constante est choisie pour que le point zéro médian des images du filtre vaille 0 ; `g` et `bp_rp` restent dans la table pour se repérer.
+- **Comparaisons** : mesures non marquées, SNR ≥ `photometry.min_snr` (20) ; étoile retenue si elle en a dans ≥ 80 % des images du segment (`differential.min_frame_fraction`).
+- **VSX** : les trois services ne répondaient pas depuis la machine de développement (AAVSO 403, VizieR 404, TAPVizieR délai dépassé). L'étape accepte une liste d'identifiants à exclure, vide jusqu'au croisement VSX de #24 ; le résumé et la ligne de commande le disent. Une variable qui varie dans les données sort de l'ensemble par sa dispersion ; une variable qui ne varie pas ici ne gêne pas.
+- **Itérations** : moyenne pondérée 1/σ² avec un **plancher de 3 mmag** en quadrature (quelques étoiles brillantes ne font pas à elles seules le point zéro ; le plancher observé est de quelques mmag), écrêtage à 3 σ des résidus normalisés autour de leur médiane. Puis retrait des étoiles dont dispersion robuste / erreur prévue dépasse médiane + 3 σ (MAD), au plus `ensemble_iterations` passes.
+- **Terme de champ** : `auto` = quadratique en niveau C, aucun sinon ; par image et par segment ; abaissé s'il y a moins de 10 comparaisons par coefficient.
+- **Rejet** : point zéro > `quality.zp_drop_max_mag` au-dessus de la meilleure image du groupe (nuit, filtre, pose), ou moins de `differential.min_comparisons` (nouvelle clé, 10) comparaisons ; contrôle **D1**, image absente des courbes de lumière.
+- **Sorties** : `photometry/lightcurves.parquet` (toutes les mesures des images gardées, cibles marquées comprises) et `photometry/differential.json`. Pas de cache par groupe : l'ensemble couvre toutes les nuits d'un filtre ; l'étape est refaite quand une empreinte de groupe de `photometry` ou un réglage change.
+- **Ouverture** principale seulement ; le choix du meilleur rayon par tranche de magnitude : [#36](https://github.com/splanquart/varstar-pipeline/issues/36).
+
+Résultat sur sept06 (29 images, 177 598 mesures, environ 1 s pour l'étape) :
+- 886 comparaisons en H (23 retirées en 3 passes), 1 007 en S (13 retirées en 2 passes) ; 760 à 970 comparaisons par image ; aucune image rejetée ;
+- points zéro des images entre −0,035 et +0,057 mag (H), −0,039 et +0,034 (S), erreur ≈ 0,6 mmag ;
+- dispersion robuste des comparaisons, comparée à l'erreur prévue :
+
+  | G | H observée | H prévue | S observée | S prévue |
+  |---|---|---|---|---|
+  | 9–10 | 0,0085 | 0,0074 | 0,0080 | 0,0073 |
+  | 10–11 | 0,013 | 0,012 | 0,013 | 0,012 |
+  | 11–12 | 0,023 | 0,024 | 0,021 | 0,021 |
+  | 12–13 | 0,038 | 0,040 | 0,038 | 0,038 |
+
+  Toutes les mesures des comparaisons comptent dans ce tableau, y compris les mesures marquées. Sur les seules mesures retenues dans l'ajustement, le point zéro médian par image de D21 donnait, pour G 9–10, une dispersion robuste de 0,0092 en H et 0,0079 en S. L'ensemble donne 0,0075 en H et 0,0077 en S. Le gain est net en H, nul en S : il reste un plancher de quelques mmag au-dessus de l'erreur prévue. Un terme de champ quadratique forcé (`field_term: quadratic`) baisse le tableau de 0,0085 à 0,0082 en H et de 0,0080 à 0,0076 en S : à réévaluer sur l'année complète (#26) avant d'en faire le défaut des niveaux A et B.
+- Sur minisky (e2e), les 10 étoiles plantées sont toutes contaminées : aucune comparaison, les 11 images sont rejetées par D1. C'est le chemin « l'étape dit pourquoi » ; l'algorithme est vérifié sur séries simulées (`tests/domain/test_differential.py`).
+
 ## Questions ouvertes (à confirmer par l'utilisateur ; défauts entre crochets)
 
 **Q3 — Flats de aout31 pris le 29/08.** Montage inchangé jusqu'au 01/09 ?

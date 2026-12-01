@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import datetime as dt
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 import numpy as np
 
@@ -198,3 +198,87 @@ def synthetic_sky(truth, shape: tuple[int, int], *, n: int = 900, seed: int = 1,
             img[sl] += 10 ** (-0.4 * (m - 17)) / (2 * math.pi * 1.4 ** 2) * np.exp(
                 -((xx[sl] - xi) ** 2 + (yy[sl] - yi) ** 2) / (2 * 1.4 ** 2))
     return img, CatalogStars(ra, dec, mag + rng.normal(0, 0.3, n), "synthétique")
+
+
+# --------------------------------------------------------------------------- differential photometry
+
+SIM_WIDTH, SIM_HEIGHT = 4000.0, 2800.0
+
+
+def simulate_measures(n_stars: int = 150, frames: dict[str, int] | None = None, *, seed: int = 1,
+             zp: Callable[[int, str], float] | None = None, level: str = "A",
+             star_offset: Callable[[int, str], float] | None = None,
+             variable: Callable[[int, int], float] | None = None,
+             field: Callable[[int, np.ndarray, np.ndarray], np.ndarray] | None = None,
+             flagged: Callable[[int, int], bool] | None = None) -> dict[str, np.ndarray]:
+    """Columns of raw_measurements for one filter (differential photometry, SPEC §4.8).
+
+    ``frames``: segment → number of frames (segments « night/n », one group per night). ``zp(i, seg)``:
+    zero point of frame i; ``star_offset(s, seg)``: level of star s in a segment (flat residual);
+    ``variable(s, i)``: intrinsic variation; ``field(i, u, v)``: zero point pattern over the frame.
+    """
+    rng = np.random.default_rng(seed)
+    frames = frames or {"2021-09-06/1": 12}
+    mags = rng.uniform(9.0, 13.0, n_stars)
+    mags[:5] = 9.2 + 0.1 * np.arange(min(5, n_stars))           # stars 0–4 are bright
+    err = 0.002 + 0.003 * 10 ** (0.4 * (mags - 9.0))          # 0.005 at G 9, 0.12 at G 13
+    xs, ys = rng.uniform(50, SIM_WIDTH - 50, n_stars), rng.uniform(50, SIM_HEIGHT - 50, n_stars)
+    cols: dict[str, list] = {c: [] for c in ("calibrated", "raw", "group", "session", "filter", "level",
+                                            "segment_id", "source_id", "g", "mag", "mag_err", "snr", "x", "y",
+                                            "flagged")}
+    i = 0
+    for seg, n in frames.items():
+        night = seg.split("/")[0]
+        for _ in range(n):
+            x = xs + rng.normal(0, 2, n_stars)
+            y = ys + rng.normal(0, 2, n_stars)
+            u, v = 2 * x / SIM_WIDTH - 1, 2 * y / SIM_HEIGHT - 1
+            m = mags + (zp(i, seg) if zp else 0.0) + rng.normal(0, err)
+            if star_offset:
+                m = m + np.array([star_offset(s, seg) for s in range(n_stars)])
+            if variable:
+                m = m + np.array([variable(s, i) for s in range(n_stars)])
+            if field:
+                m = m + field(i, u, v)
+            for s in range(n_stars):
+                cols["calibrated"].append(f"/work/calibrated/{seg}/{i:03d}.fits")
+                cols["raw"].append(f"/raw/{seg}/{i:03d}.fits")
+                cols["group"].append(f"{night}_H_300s")
+                cols["session"].append(night)
+                cols["filter"].append("H")
+                cols["level"].append(level)
+                cols["segment_id"].append(seg)
+                cols["source_id"].append(str(1000 + s))
+                cols["g"].append(mags[s])
+                cols["mag"].append(m[s])
+                cols["mag_err"].append(err[s])
+                cols["snr"].append(1.0857 / err[s])
+                cols["x"].append(x[s])
+                cols["y"].append(y[s])
+                cols["flagged"].append(bool(flagged(s, i)) if flagged else False)
+            i += 1
+    return {k: np.array(v, dtype=object if isinstance(v[0], str) else None) for k, v in cols.items()}
+
+
+def measurement_table(filters: dict[str, dict[str, Any]] | None = None) -> dict[str, np.ndarray]:
+    """A whole raw_measurements table: ``simulate_measures`` per filter (keyword arguments per filter),
+    with every column of the « photometry » step."""
+    parts = []
+    for filt, kwargs in (filters or {"H": {}}).items():
+        cols = simulate_measures(**kwargs)
+        n = len(cols["mag"])
+        cols["filter"] = np.full(n, filt, dtype=object)
+        cols["group"] = np.array([g.replace("_H_", f"_{filt}_") for g in cols["group"]], dtype=object)
+        cols["calibrated"] = np.array([c.replace("/calibrated/", f"/calibrated/{filt}/") for c in cols["calibrated"]],
+                                      dtype=object)
+        cols["raw"] = np.array([c.replace("/raw/", f"/raw/{filt}/") for c in cols["raw"]], dtype=object)
+        flagged = cols["flagged"].astype(bool)
+        cols.update(date_obs=np.full(n, "2021-09-06T23:00:00", dtype=object), exptime=np.full(n, 300.0),
+                    jd_utc=np.full(n, 2459464.5), bjd_tdb=np.full(n, 2459464.5015), airmass=np.full(n, 1.2),
+                    fwhm_px=np.full(n, 1.6), bp_rp=np.full(n, 0.9), saturated=np.zeros(n, bool),
+                    edge=np.zeros(n, bool), bad_pixel=np.zeros(n, bool), amp_glow=np.zeros(n, bool),
+                    contaminated=flagged, low_snr=np.zeros(n, bool),
+                    contamination_zone=np.array(["annulus" if f else None for f in flagged], dtype=object),
+                    flagged=flagged)
+        parts.append(cols)
+    return {k: np.concatenate([p[k] for p in parts]) for k in parts[0]}

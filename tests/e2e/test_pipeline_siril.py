@@ -105,7 +105,7 @@ def test_end_to_end_level_a(tmp_path):
     assert len(list((tmp_path / "lib").rglob("master.fits"))) == 3
     # --from calibrate reuses the plan.
     again = run_pipeline(root, cfg, wd, from_step="calibrate")
-    assert again["steps"] == ["calibrate", "astrometry", "quality", "catalog", "photometry"]
+    assert again["steps"] == ["calibrate", "astrometry", "quality", "catalog", "photometry", "differential"]
     # These frames have no RA/DEC: no blind solving, every image is reported as not solved (A1).
     assert again["astrometry"]["n_solved"] == 0
     assert [i["check"] for i in again["astrometry"]["qa"]] == ["A1"]
@@ -115,6 +115,8 @@ def test_end_to_end_level_a(tmp_path):
     assert again["catalog"]["n_stars"] == 0 and "aucune image retenue" in again["catalog"]["error"]
     # Without a catalogue, nothing to measure: said, not an exception.
     assert again["photometry"]["n_measures"] == 0 and "catalogue absent" in again["photometry"]["error"]
+    # Nor any differential magnitude.
+    assert again["differential"]["n_measures"] == 0 and "mesures absentes" in again["differential"]["error"]
 
 
 def test_scaled_dark_level_b(tmp_path):

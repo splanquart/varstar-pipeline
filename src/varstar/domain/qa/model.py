@@ -10,7 +10,7 @@ from ..model import Inventory, LightGroup
 from ..settings import Settings
 
 SEVERITIES = ("error", "warning", "info")
-STAGES = ("header", "raw", "calibrated", "astrometry", "quality")
+STAGES = ("header", "raw", "calibrated", "astrometry", "quality", "differential")
 
 TITLES = {
     "H1": "Dossiers incohérents avec les en-têtes",
@@ -38,6 +38,7 @@ TITLES = {
     "A3": "Cadrage entre sessions",
     "A4": "Retournement au méridien (segments)",
     "A5": "Rotation de la caméra entre sessions",
+    "D1": "Chute du point zéro (photométrie différentielle)",
 }
 
 

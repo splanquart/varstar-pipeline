@@ -41,7 +41,8 @@ def qa_markdown(report: dict[str, Any]) -> str:
     items = [QAItem(**d) for stage in STAGES for d in report.get(stage, [])]
     L = ["# Contrôles qualité", "", f"- Généré le {report.get('updated')}", f"- Bilan : {summary_line(items)}", ""]
     stages = {"header": "1. En-têtes", "raw": "2. Pixels des images brutes", "calibrated": "3. Après calibration",
-              "astrometry": "4. Astrométrie", "quality": "5. Qualité des images"}
+              "astrometry": "4. Astrométrie", "quality": "5. Qualité des images",
+              "differential": "6. Photométrie différentielle"}
     for stage, title in stages.items():
         if stage not in report:
             continue
@@ -116,6 +117,12 @@ def qa_markdown(report: dict[str, Any]) -> str:
         L += ["## Images écartées avant la photométrie", "", "| Groupe | Image | Raison(s) |", "|---|---|---|"]
         for r in t["quality_rejected"]:
             L.append(f"| {r['label']} | `{Path(r['raw']).name}` | {' ; '.join(r['reasons'])} |")
+        L.append("")
+    if t.get("differential_rejected"):
+        L += ["## Images rejetées par la photométrie différentielle (contrôle D1)", "",
+              "| Groupe | Image | Raison |", "|---|---|---|"]
+        for r in t["differential_rejected"]:
+            L.append(f"| {r['label']} | `{Path(r['raw']).name}` | {r['reason']} |")
         L.append("")
     return "\n".join(L) + "\n"
 

@@ -64,7 +64,7 @@ def run(source: Path = SourceArg, config: Optional[Path] = ConfigOpt, workdir: O
         filters: Optional[str] = typer.Option(None, "--filters", help="ex. H,S"),
         force: bool = typer.Option(False, "--force", help="Ignorer les caches de l'espace de travail")) -> None:
     """Pipeline complet (étapes disponibles : inventory, check, masters, calibrate, astrometry, quality, catalog,
-    photometry)."""
+    photometry, differential)."""
     cfg = settings(config)
     wd = bootstrap.resolve_workdir(source, cfg, workdir)
     split = lambda s: [x.strip() for x in s.split(",") if x.strip()] if s else None  # noqa: E731
@@ -116,12 +116,22 @@ def run(source: Path = SourceArg, config: Optional[Path] = ConfigOpt, workdir: O
                    f"{flags['low_snr']}) → {wd / 'photometry' / 'raw_measurements.parquet'}")
         for key, err in pho["errors"].items():
             typer.echo(f"  ÉCHEC {key} : {err}", err=True)
+    dif = summary.get("differential")
+    if dif and dif.get("error"):
+        typer.echo(f"Photométrie différentielle : non faite — {dif['error']}", err=True)
+    elif dif:
+        comps = ", ".join(f"{f} {r['n_comparisons']}" for f, r in dif["filters"].items())
+        typer.echo(f"Photométrie différentielle : {dif['n_measures']} mesure(s), "
+                   f"{dif['n_frames'] - dif['n_rejected']}/{dif['n_frames']} image(s) gardée(s), étoiles de "
+                   f"comparaison {comps or '—'} → {wd / 'photometry' / 'lightcurves.parquet'}")
+        if dif["known_variables"]["note"]:
+            typer.echo(f"  Note : {dif['known_variables']['note']}")
     for d in summary.get("qa", {}).get("header", []) + summary.get("qa", {}).get("raw", []) + (
             cal.get("qa", []) if cal else []) + (ast.get("qa", []) if ast else []) + (
-            qual.get("qa", []) if qual else []):
+            qual.get("qa", []) if qual else []) + (dif.get("qa", []) if dif else []):
         if d["severity"] != "info":
             typer.echo(f"  Contrôle {d['check']} : {d['message']}")
-    if summary.get("qa") or (cal and cal.get("qa")) or (ast and ast.get("qa")) or (qual and qual.get("qa")):
+    if summary.get("qa") or any(s and s.get("qa") for s in (cal, ast, qual, dif)):
         typer.echo(f"Contrôles qualité : {wd / 'qa' / 'qa.md'}")
     for w in plan.get("warnings", []):
         typer.echo(f"  Avertissement : {w}")

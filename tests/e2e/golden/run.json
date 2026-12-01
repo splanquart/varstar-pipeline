@@ -183,6 +183,476 @@
     "version": 1,
     "with_proper_motion": true
   },
+  "differential.json": {
+    "error_floor_mag": 0.003,
+    "filters": {
+      "H": {
+        "frames": {
+          "<RAW>/light/H/SESSION_s1/2021-09-06_23-00-00_NGC 1499_H_300.00s_120_0000.fits": {
+            "chi2": null,
+            "field": [],
+            "field_order": 0,
+            "frame": "<TMP>/work_run/calibrated/2021-09-06_s1/H/2021-09-06_23-00-00_NGC_1499_H_300.00s_120_0000.fits",
+            "group": "2021-09-06_H_300s",
+            "level": "A",
+            "n_clipped": 0,
+            "n_comparisons": 0,
+            "reason": "0 étoile(s) de comparaison, moins que differential.min_comparisons (10)",
+            "scatter_mag": null,
+            "segment": "2021-09-06/1",
+            "status": "rejected",
+            "zp": null,
+            "zp_err": null,
+            "zp_frame": null,
+            "zp_frame_err": null
+          },
+          "<RAW>/light/H/SESSION_s1/2021-09-06_23-06-40_NGC 1499_H_300.00s_120_0001.fits": {
+            "chi2": null,
+            "field": [],
+            "field_order": 0,
+            "frame": "<TMP>/work_run/calibrated/2021-09-06_s1/H/2021-09-06_23-06-40_NGC_1499_H_300.00s_120_0001.fits",
+            "group": "2021-09-06_H_300s",
+            "level": "A",
+            "n_clipped": 0,
+            "n_comparisons": 0,
+            "reason": "0 étoile(s) de comparaison, moins que differential.min_comparisons (10)",
+            "scatter_mag": null,
+            "segment": "2021-09-06/1",
+            "status": "rejected",
+            "zp": null,
+            "zp_err": null,
+            "zp_frame": null,
+            "zp_frame_err": null
+          },
+          "<RAW>/light/H/SESSION_s1/2021-09-06_23-13-20_NGC 1499_H_300.00s_120_0002.fits": {
+            "chi2": null,
+            "field": [],
+            "field_order": 0,
+            "frame": "<TMP>/work_run/calibrated/2021-09-06_s1/H/2021-09-06_23-13-20_NGC_1499_H_300.00s_120_0002.fits",
+            "group": "2021-09-06_H_300s",
+            "level": "A",
+            "n_clipped": 0,
+            "n_comparisons": 0,
+            "reason": "0 étoile(s) de comparaison, moins que differential.min_comparisons (10)",
+            "scatter_mag": null,
+            "segment": "2021-09-06/1",
+            "status": "rejected",
+            "zp": null,
+            "zp_err": null,
+            "zp_frame": null,
+            "zp_frame_err": null
+          },
+          "<RAW>/light/H/SESSION_s2/2021-09-09_23-00-00_NGC 1499_H_300.00s_120_0000.fits": {
+            "chi2": null,
+            "field": [],
+            "field_order": 0,
+            "frame": "<TMP>/work_run/calibrated/2021-09-09_s2/H/2021-09-09_23-00-00_NGC_1499_H_300.00s_120_0000.fits",
+            "group": "2021-09-09_H_300s",
+            "level": "B",
+            "n_clipped": 0,
+            "n_comparisons": 0,
+            "reason": "0 étoile(s) de comparaison, moins que differential.min_comparisons (10)",
+            "scatter_mag": null,
+            "segment": "2021-09-09/1",
+            "status": "rejected",
+            "zp": null,
+            "zp_err": null,
+            "zp_frame": null,
+            "zp_frame_err": null
+          },
+          "<RAW>/light/H/SESSION_s2/2021-09-09_23-06-40_NGC 1499_H_300.00s_120_0001.fits": {
+            "chi2": null,
+            "field": [],
+            "field_order": 0,
+            "frame": "<TMP>/work_run/calibrated/2021-09-09_s2/H/2021-09-09_23-06-40_NGC_1499_H_300.00s_120_0001.fits",
+            "group": "2021-09-09_H_300s",
+            "level": "B",
+            "n_clipped": 0,
+            "n_comparisons": 0,
+            "reason": "0 étoile(s) de comparaison, moins que differential.min_comparisons (10)",
+            "scatter_mag": null,
+            "segment": "2021-09-09/1",
+            "status": "rejected",
+            "zp": null,
+            "zp_err": null,
+            "zp_frame": null,
+            "zp_frame_err": null
+          },
+          "<RAW>/light/H/SESSION_s2/2021-09-09_23-13-20_NGC 1499_H_300.00s_120_0002.fits": {
+            "chi2": null,
+            "field": [],
+            "field_order": 0,
+            "frame": "<TMP>/work_run/calibrated/2021-09-09_s2/H/2021-09-09_23-13-20_NGC_1499_H_300.00s_120_0002.fits",
+            "group": "2021-09-09_H_300s",
+            "level": "B",
+            "n_clipped": 0,
+            "n_comparisons": 0,
+            "reason": "0 étoile(s) de comparaison, moins que differential.min_comparisons (10)",
+            "scatter_mag": null,
+            "segment": "2021-09-09/1",
+            "status": "rejected",
+            "zp": null,
+            "zp_err": null,
+            "zp_frame": null,
+            "zp_frame_err": null
+          }
+        },
+        "iterations": [
+          {
+            "iteration": 1,
+            "n_comparisons": 0,
+            "n_removed": 0,
+            "ratio_median": null
+          }
+        ],
+        "n_comparisons": 0,
+        "n_comparisons_per_frame": null,
+        "n_frames": 6,
+        "n_rejected": 6,
+        "n_removed": 0,
+        "n_stars": 10,
+        "notes": [],
+        "removed": {},
+        "scatter_comparisons_by_g": [],
+        "segments": {
+          "2021-09-06/1": {
+            "field": [],
+            "field_order": 0,
+            "n_comparisons": 0,
+            "n_frames": 0,
+            "n_shared": 0,
+            "note": "",
+            "segment": "2021-09-06/1",
+            "zp": 0.0,
+            "zp_err": 0.0
+          },
+          "2021-09-09/1": {
+            "field": [],
+            "field_order": 0,
+            "n_comparisons": 0,
+            "n_frames": 0,
+            "n_shared": 0,
+            "note": "",
+            "segment": "2021-09-09/1",
+            "zp": 0.0,
+            "zp_err": 0.0
+          }
+        },
+        "zp_range": null
+      },
+      "S": {
+        "frames": {
+          "<RAW>/light/S/SESSION_s1/2021-09-07_00-30-00_NGC 1499_S_300.00s_120_0000.fits": {
+            "chi2": null,
+            "field": [],
+            "field_order": 0,
+            "frame": "<TMP>/work_run/calibrated/2021-09-06_s1/S/2021-09-07_00-30-00_NGC_1499_S_300.00s_120_0000.fits",
+            "group": "2021-09-06_S_300s",
+            "level": "A",
+            "n_clipped": 0,
+            "n_comparisons": 0,
+            "reason": "0 étoile(s) de comparaison, moins que differential.min_comparisons (10)",
+            "scatter_mag": null,
+            "segment": "2021-09-06/1",
+            "status": "rejected",
+            "zp": null,
+            "zp_err": null,
+            "zp_frame": null,
+            "zp_frame_err": null
+          },
+          "<RAW>/light/S/SESSION_s1/2021-09-07_00-36-40_NGC 1499_S_300.00s_120_0001.fits": {
+            "chi2": null,
+            "field": [],
+            "field_order": 0,
+            "frame": "<TMP>/work_run/calibrated/2021-09-06_s1/S/2021-09-07_00-36-40_NGC_1499_S_300.00s_120_0001.fits",
+            "group": "2021-09-06_S_300s",
+            "level": "A",
+            "n_clipped": 0,
+            "n_comparisons": 0,
+            "reason": "0 étoile(s) de comparaison, moins que differential.min_comparisons (10)",
+            "scatter_mag": null,
+            "segment": "2021-09-06/1",
+            "status": "rejected",
+            "zp": null,
+            "zp_err": null,
+            "zp_frame": null,
+            "zp_frame_err": null
+          },
+          "<RAW>/light/S/SESSION_s1/2021-09-07_00-43-20_NGC 1499_S_300.00s_120_0002.fits": {
+            "chi2": null,
+            "field": [],
+            "field_order": 0,
+            "frame": "<TMP>/work_run/calibrated/2021-09-06_s1/S/2021-09-07_00-43-20_NGC_1499_S_300.00s_120_0002.fits",
+            "group": "2021-09-06_S_300s",
+            "level": "A",
+            "n_clipped": 0,
+            "n_comparisons": 0,
+            "reason": "0 étoile(s) de comparaison, moins que differential.min_comparisons (10)",
+            "scatter_mag": null,
+            "segment": "2021-09-06/1",
+            "status": "rejected",
+            "zp": null,
+            "zp_err": null,
+            "zp_frame": null,
+            "zp_frame_err": null
+          },
+          "<RAW>/light/S/SESSION_s3/2021-09-20_23-00-00_NGC 1499_S_300.00s_120_0000.fits": {
+            "chi2": null,
+            "field": [],
+            "field_order": 0,
+            "frame": "<TMP>/work_run/calibrated/2021-09-20_s3/S/2021-09-20_23-00-00_NGC_1499_S_300.00s_120_0000.fits",
+            "group": "2021-09-20_S_300s",
+            "level": "C",
+            "n_clipped": 0,
+            "n_comparisons": 0,
+            "reason": "0 étoile(s) de comparaison, moins que differential.min_comparisons (10)",
+            "scatter_mag": null,
+            "segment": "2021-09-20/1",
+            "status": "rejected",
+            "zp": null,
+            "zp_err": null,
+            "zp_frame": null,
+            "zp_frame_err": null
+          },
+          "<RAW>/light/S/SESSION_s3/2021-09-20_23-06-40_NGC 1499_S_300.00s_120_0001.fits": {
+            "chi2": null,
+            "field": [],
+            "field_order": 0,
+            "frame": "<TMP>/work_run/calibrated/2021-09-20_s3/S/2021-09-20_23-06-40_NGC_1499_S_300.00s_120_0001.fits",
+            "group": "2021-09-20_S_300s",
+            "level": "C",
+            "n_clipped": 0,
+            "n_comparisons": 0,
+            "reason": "0 étoile(s) de comparaison, moins que differential.min_comparisons (10)",
+            "scatter_mag": null,
+            "segment": "2021-09-20/1",
+            "status": "rejected",
+            "zp": null,
+            "zp_err": null,
+            "zp_frame": null,
+            "zp_frame_err": null
+          }
+        },
+        "iterations": [
+          {
+            "iteration": 1,
+            "n_comparisons": 0,
+            "n_removed": 0,
+            "ratio_median": null
+          }
+        ],
+        "n_comparisons": 0,
+        "n_comparisons_per_frame": null,
+        "n_frames": 5,
+        "n_rejected": 5,
+        "n_removed": 0,
+        "n_stars": 10,
+        "notes": [],
+        "removed": {},
+        "scatter_comparisons_by_g": [],
+        "segments": {
+          "2021-09-06/1": {
+            "field": [],
+            "field_order": 0,
+            "n_comparisons": 0,
+            "n_frames": 0,
+            "n_shared": 0,
+            "note": "",
+            "segment": "2021-09-06/1",
+            "zp": 0.0,
+            "zp_err": 0.0
+          },
+          "2021-09-20/1": {
+            "field": [],
+            "field_order": 0,
+            "n_comparisons": 0,
+            "n_frames": 0,
+            "n_shared": 0,
+            "note": "",
+            "segment": "2021-09-20/1",
+            "zp": 0.0,
+            "zp_err": 0.0
+          }
+        },
+        "zp_range": null
+      }
+    },
+    "known_variables": {
+      "excluded": [],
+      "note": "variables connues VSX non exclues de l'ensemble (croisement VSX : issue #24) ; une variable qui varie dans les données en sort par sa dispersion anormale"
+    },
+    "n_frames": 11,
+    "n_measures": 0,
+    "n_rejected": 11,
+    "qa": [
+      {
+        "advice": "vérifier la mise au point et le cadrage ; abaisser differential.min_comparisons seulement pour un champ pauvre en étoiles",
+        "check": "D1",
+        "data": {
+          "criteria": {
+            "few": 3
+          },
+          "group": "2021-09-06_H_300s",
+          "n_rejected": 3
+        },
+        "files": [
+          "<RAW>/light/H/SESSION_s1/2021-09-06_23-00-00_NGC 1499_H_300.00s_120_0000.fits",
+          "<RAW>/light/H/SESSION_s1/2021-09-06_23-06-40_NGC 1499_H_300.00s_120_0001.fits",
+          "<RAW>/light/H/SESSION_s1/2021-09-06_23-13-20_NGC 1499_H_300.00s_120_0002.fits"
+        ],
+        "impact": "trop peu d'étoiles de comparaison : point zéro mal déterminé",
+        "message": "s1 / H : 3/3 image(s) rejetée(s) par la photométrie différentielle — trop peu de comparaisons (3)",
+        "severity": "error"
+      },
+      {
+        "advice": "vérifier la mise au point et le cadrage ; abaisser differential.min_comparisons seulement pour un champ pauvre en étoiles",
+        "check": "D1",
+        "data": {
+          "criteria": {
+            "few": 3
+          },
+          "group": "2021-09-06_S_300s",
+          "n_rejected": 3
+        },
+        "files": [
+          "<RAW>/light/S/SESSION_s1/2021-09-07_00-30-00_NGC 1499_S_300.00s_120_0000.fits",
+          "<RAW>/light/S/SESSION_s1/2021-09-07_00-36-40_NGC 1499_S_300.00s_120_0001.fits",
+          "<RAW>/light/S/SESSION_s1/2021-09-07_00-43-20_NGC 1499_S_300.00s_120_0002.fits"
+        ],
+        "impact": "trop peu d'étoiles de comparaison : point zéro mal déterminé",
+        "message": "s1 / S : 3/3 image(s) rejetée(s) par la photométrie différentielle — trop peu de comparaisons (3)",
+        "severity": "error"
+      },
+      {
+        "advice": "vérifier la mise au point et le cadrage ; abaisser differential.min_comparisons seulement pour un champ pauvre en étoiles",
+        "check": "D1",
+        "data": {
+          "criteria": {
+            "few": 3
+          },
+          "group": "2021-09-09_H_300s",
+          "n_rejected": 3
+        },
+        "files": [
+          "<RAW>/light/H/SESSION_s2/2021-09-09_23-00-00_NGC 1499_H_300.00s_120_0000.fits",
+          "<RAW>/light/H/SESSION_s2/2021-09-09_23-06-40_NGC 1499_H_300.00s_120_0001.fits",
+          "<RAW>/light/H/SESSION_s2/2021-09-09_23-13-20_NGC 1499_H_300.00s_120_0002.fits"
+        ],
+        "impact": "trop peu d'étoiles de comparaison : point zéro mal déterminé",
+        "message": "s2 / H : 3/3 image(s) rejetée(s) par la photométrie différentielle — trop peu de comparaisons (3)",
+        "severity": "error"
+      },
+      {
+        "advice": "vérifier la mise au point et le cadrage ; abaisser differential.min_comparisons seulement pour un champ pauvre en étoiles",
+        "check": "D1",
+        "data": {
+          "criteria": {
+            "few": 2
+          },
+          "group": "2021-09-20_S_300s",
+          "n_rejected": 2
+        },
+        "files": [
+          "<RAW>/light/S/SESSION_s3/2021-09-20_23-00-00_NGC 1499_S_300.00s_120_0000.fits",
+          "<RAW>/light/S/SESSION_s3/2021-09-20_23-06-40_NGC 1499_S_300.00s_120_0001.fits"
+        ],
+        "impact": "trop peu d'étoiles de comparaison : point zéro mal déterminé",
+        "message": "s3 / S : 2/2 image(s) rejetée(s) par la photométrie différentielle — trop peu de comparaisons (2)",
+        "severity": "error"
+      }
+    ],
+    "rejected": [
+      {
+        "group": "2021-09-06_H_300s",
+        "label": "s1 / H",
+        "raw": "<RAW>/light/H/SESSION_s1/2021-09-06_23-00-00_NGC 1499_H_300.00s_120_0000.fits",
+        "reason": "0 étoile(s) de comparaison, moins que differential.min_comparisons (10)",
+        "zp": null
+      },
+      {
+        "group": "2021-09-06_H_300s",
+        "label": "s1 / H",
+        "raw": "<RAW>/light/H/SESSION_s1/2021-09-06_23-06-40_NGC 1499_H_300.00s_120_0001.fits",
+        "reason": "0 étoile(s) de comparaison, moins que differential.min_comparisons (10)",
+        "zp": null
+      },
+      {
+        "group": "2021-09-06_H_300s",
+        "label": "s1 / H",
+        "raw": "<RAW>/light/H/SESSION_s1/2021-09-06_23-13-20_NGC 1499_H_300.00s_120_0002.fits",
+        "reason": "0 étoile(s) de comparaison, moins que differential.min_comparisons (10)",
+        "zp": null
+      },
+      {
+        "group": "2021-09-06_S_300s",
+        "label": "s1 / S",
+        "raw": "<RAW>/light/S/SESSION_s1/2021-09-07_00-30-00_NGC 1499_S_300.00s_120_0000.fits",
+        "reason": "0 étoile(s) de comparaison, moins que differential.min_comparisons (10)",
+        "zp": null
+      },
+      {
+        "group": "2021-09-06_S_300s",
+        "label": "s1 / S",
+        "raw": "<RAW>/light/S/SESSION_s1/2021-09-07_00-36-40_NGC 1499_S_300.00s_120_0001.fits",
+        "reason": "0 étoile(s) de comparaison, moins que differential.min_comparisons (10)",
+        "zp": null
+      },
+      {
+        "group": "2021-09-06_S_300s",
+        "label": "s1 / S",
+        "raw": "<RAW>/light/S/SESSION_s1/2021-09-07_00-43-20_NGC 1499_S_300.00s_120_0002.fits",
+        "reason": "0 étoile(s) de comparaison, moins que differential.min_comparisons (10)",
+        "zp": null
+      },
+      {
+        "group": "2021-09-09_H_300s",
+        "label": "s2 / H",
+        "raw": "<RAW>/light/H/SESSION_s2/2021-09-09_23-00-00_NGC 1499_H_300.00s_120_0000.fits",
+        "reason": "0 étoile(s) de comparaison, moins que differential.min_comparisons (10)",
+        "zp": null
+      },
+      {
+        "group": "2021-09-09_H_300s",
+        "label": "s2 / H",
+        "raw": "<RAW>/light/H/SESSION_s2/2021-09-09_23-06-40_NGC 1499_H_300.00s_120_0001.fits",
+        "reason": "0 étoile(s) de comparaison, moins que differential.min_comparisons (10)",
+        "zp": null
+      },
+      {
+        "group": "2021-09-09_H_300s",
+        "label": "s2 / H",
+        "raw": "<RAW>/light/H/SESSION_s2/2021-09-09_23-13-20_NGC 1499_H_300.00s_120_0002.fits",
+        "reason": "0 étoile(s) de comparaison, moins que differential.min_comparisons (10)",
+        "zp": null
+      },
+      {
+        "group": "2021-09-20_S_300s",
+        "label": "s3 / S",
+        "raw": "<RAW>/light/S/SESSION_s3/2021-09-20_23-00-00_NGC 1499_S_300.00s_120_0000.fits",
+        "reason": "0 étoile(s) de comparaison, moins que differential.min_comparisons (10)",
+        "zp": null
+      },
+      {
+        "group": "2021-09-20_S_300s",
+        "label": "s3 / S",
+        "raw": "<RAW>/light/S/SESSION_s3/2021-09-20_23-06-40_NGC 1499_S_300.00s_120_0001.fits",
+        "reason": "0 étoile(s) de comparaison, moins que differential.min_comparisons (10)",
+        "zp": null
+      }
+    ],
+    "scale": "instrumentale : point zéro médian des images de chaque filtre = 0 (pas de calage sur Gaia G)",
+    "settings": {
+      "clip_sigma": 3.0,
+      "field_term": "auto",
+      "iterations": 5,
+      "min_comparisons": 10,
+      "min_frame_fraction": 0.8,
+      "min_snr": 20.0,
+      "zp_drop_max_mag": 0.7
+    },
+    "table": "photometry/lightcurves.parquet",
+    "version": 1
+  },
   "exit_code": 0,
   "masters.md": [
     "# Masters et masques",
@@ -772,6 +1242,83 @@
         "severity": "info"
       }
     ],
+    "differential": [
+      {
+        "advice": "vérifier la mise au point et le cadrage ; abaisser differential.min_comparisons seulement pour un champ pauvre en étoiles",
+        "check": "D1",
+        "data": {
+          "criteria": {
+            "few": 3
+          },
+          "group": "2021-09-06_H_300s",
+          "n_rejected": 3
+        },
+        "files": [
+          "<RAW>/light/H/SESSION_s1/2021-09-06_23-00-00_NGC 1499_H_300.00s_120_0000.fits",
+          "<RAW>/light/H/SESSION_s1/2021-09-06_23-06-40_NGC 1499_H_300.00s_120_0001.fits",
+          "<RAW>/light/H/SESSION_s1/2021-09-06_23-13-20_NGC 1499_H_300.00s_120_0002.fits"
+        ],
+        "impact": "trop peu d'étoiles de comparaison : point zéro mal déterminé",
+        "message": "s1 / H : 3/3 image(s) rejetée(s) par la photométrie différentielle — trop peu de comparaisons (3)",
+        "severity": "error"
+      },
+      {
+        "advice": "vérifier la mise au point et le cadrage ; abaisser differential.min_comparisons seulement pour un champ pauvre en étoiles",
+        "check": "D1",
+        "data": {
+          "criteria": {
+            "few": 3
+          },
+          "group": "2021-09-06_S_300s",
+          "n_rejected": 3
+        },
+        "files": [
+          "<RAW>/light/S/SESSION_s1/2021-09-07_00-30-00_NGC 1499_S_300.00s_120_0000.fits",
+          "<RAW>/light/S/SESSION_s1/2021-09-07_00-36-40_NGC 1499_S_300.00s_120_0001.fits",
+          "<RAW>/light/S/SESSION_s1/2021-09-07_00-43-20_NGC 1499_S_300.00s_120_0002.fits"
+        ],
+        "impact": "trop peu d'étoiles de comparaison : point zéro mal déterminé",
+        "message": "s1 / S : 3/3 image(s) rejetée(s) par la photométrie différentielle — trop peu de comparaisons (3)",
+        "severity": "error"
+      },
+      {
+        "advice": "vérifier la mise au point et le cadrage ; abaisser differential.min_comparisons seulement pour un champ pauvre en étoiles",
+        "check": "D1",
+        "data": {
+          "criteria": {
+            "few": 3
+          },
+          "group": "2021-09-09_H_300s",
+          "n_rejected": 3
+        },
+        "files": [
+          "<RAW>/light/H/SESSION_s2/2021-09-09_23-00-00_NGC 1499_H_300.00s_120_0000.fits",
+          "<RAW>/light/H/SESSION_s2/2021-09-09_23-06-40_NGC 1499_H_300.00s_120_0001.fits",
+          "<RAW>/light/H/SESSION_s2/2021-09-09_23-13-20_NGC 1499_H_300.00s_120_0002.fits"
+        ],
+        "impact": "trop peu d'étoiles de comparaison : point zéro mal déterminé",
+        "message": "s2 / H : 3/3 image(s) rejetée(s) par la photométrie différentielle — trop peu de comparaisons (3)",
+        "severity": "error"
+      },
+      {
+        "advice": "vérifier la mise au point et le cadrage ; abaisser differential.min_comparisons seulement pour un champ pauvre en étoiles",
+        "check": "D1",
+        "data": {
+          "criteria": {
+            "few": 2
+          },
+          "group": "2021-09-20_S_300s",
+          "n_rejected": 2
+        },
+        "files": [
+          "<RAW>/light/S/SESSION_s3/2021-09-20_23-00-00_NGC 1499_S_300.00s_120_0000.fits",
+          "<RAW>/light/S/SESSION_s3/2021-09-20_23-06-40_NGC 1499_S_300.00s_120_0001.fits"
+        ],
+        "impact": "trop peu d'étoiles de comparaison : point zéro mal déterminé",
+        "message": "s3 / S : 2/2 image(s) rejetée(s) par la photométrie différentielle — trop peu de comparaisons (2)",
+        "severity": "error"
+      }
+    ],
     "header": [
       {
         "advice": "ranger les fichiers selon le type, la pose et le filtre réels",
@@ -1115,6 +1662,85 @@
           "sigma_adu": 3.26
         }
       ],
+      "differential_rejected": [
+        {
+          "group": "2021-09-06_H_300s",
+          "label": "s1 / H",
+          "raw": "<RAW>/light/H/SESSION_s1/2021-09-06_23-00-00_NGC 1499_H_300.00s_120_0000.fits",
+          "reason": "0 étoile(s) de comparaison, moins que differential.min_comparisons (10)",
+          "zp": null
+        },
+        {
+          "group": "2021-09-06_H_300s",
+          "label": "s1 / H",
+          "raw": "<RAW>/light/H/SESSION_s1/2021-09-06_23-06-40_NGC 1499_H_300.00s_120_0001.fits",
+          "reason": "0 étoile(s) de comparaison, moins que differential.min_comparisons (10)",
+          "zp": null
+        },
+        {
+          "group": "2021-09-06_H_300s",
+          "label": "s1 / H",
+          "raw": "<RAW>/light/H/SESSION_s1/2021-09-06_23-13-20_NGC 1499_H_300.00s_120_0002.fits",
+          "reason": "0 étoile(s) de comparaison, moins que differential.min_comparisons (10)",
+          "zp": null
+        },
+        {
+          "group": "2021-09-06_S_300s",
+          "label": "s1 / S",
+          "raw": "<RAW>/light/S/SESSION_s1/2021-09-07_00-30-00_NGC 1499_S_300.00s_120_0000.fits",
+          "reason": "0 étoile(s) de comparaison, moins que differential.min_comparisons (10)",
+          "zp": null
+        },
+        {
+          "group": "2021-09-06_S_300s",
+          "label": "s1 / S",
+          "raw": "<RAW>/light/S/SESSION_s1/2021-09-07_00-36-40_NGC 1499_S_300.00s_120_0001.fits",
+          "reason": "0 étoile(s) de comparaison, moins que differential.min_comparisons (10)",
+          "zp": null
+        },
+        {
+          "group": "2021-09-06_S_300s",
+          "label": "s1 / S",
+          "raw": "<RAW>/light/S/SESSION_s1/2021-09-07_00-43-20_NGC 1499_S_300.00s_120_0002.fits",
+          "reason": "0 étoile(s) de comparaison, moins que differential.min_comparisons (10)",
+          "zp": null
+        },
+        {
+          "group": "2021-09-09_H_300s",
+          "label": "s2 / H",
+          "raw": "<RAW>/light/H/SESSION_s2/2021-09-09_23-00-00_NGC 1499_H_300.00s_120_0000.fits",
+          "reason": "0 étoile(s) de comparaison, moins que differential.min_comparisons (10)",
+          "zp": null
+        },
+        {
+          "group": "2021-09-09_H_300s",
+          "label": "s2 / H",
+          "raw": "<RAW>/light/H/SESSION_s2/2021-09-09_23-06-40_NGC 1499_H_300.00s_120_0001.fits",
+          "reason": "0 étoile(s) de comparaison, moins que differential.min_comparisons (10)",
+          "zp": null
+        },
+        {
+          "group": "2021-09-09_H_300s",
+          "label": "s2 / H",
+          "raw": "<RAW>/light/H/SESSION_s2/2021-09-09_23-13-20_NGC 1499_H_300.00s_120_0002.fits",
+          "reason": "0 étoile(s) de comparaison, moins que differential.min_comparisons (10)",
+          "zp": null
+        },
+        {
+          "group": "2021-09-20_S_300s",
+          "label": "s3 / S",
+          "raw": "<RAW>/light/S/SESSION_s3/2021-09-20_23-00-00_NGC 1499_S_300.00s_120_0000.fits",
+          "reason": "0 étoile(s) de comparaison, moins que differential.min_comparisons (10)",
+          "zp": null
+        },
+        {
+          "group": "2021-09-20_S_300s",
+          "label": "s3 / S",
+          "raw": "<RAW>/light/S/SESSION_s3/2021-09-20_23-06-40_NGC 1499_S_300.00s_120_0001.fits",
+          "reason": "0 étoile(s) de comparaison, moins que differential.min_comparisons (10)",
+          "zp": null
+        }
+      ],
       "flat_levels": [
         {
           "filter": "H",
@@ -1280,19 +1906,29 @@
     "  10 étoiles G < 14.5 sur 11 image(s) (époque 2021.692), 10 contaminée(s) par une voisine",
     "  photométrie de 11 image(s) (4 groupe(s), 10 étoiles au catalogue) …",
     "  110 mesure(s) sur 11 image(s), 1 exclue(s) → photometry/raw_measurements.parquet",
+    "  différentiel H : 6 image(s), 10 étoile(s) …",
+    "  différentiel S : 5 image(s), 10 étoile(s) …",
+    "  variables connues VSX non exclues de l'ensemble (croisement VSX : issue #24) ; une variable qui varie dans les données en sort par sa dispersion anormale",
+    "  0 mesure(s), 0/11 image(s) gardée(s) → photometry/lightcurves.parquet",
     "Masters : 7 — rapport <TMP>/work_run/masters/masters.md",
     "Images calibrées : 12 (0 groupe(s) déjà à jour) → <TMP>/work_run/calibrated",
     "Astrométrie : 12/12 image(s) résolue(s) (catalogue fichier catalog.csv) — rapport <TMP>/work_run/astrometry/astrometry.md",
     "Qualité : 11/12 image(s) retenue(s), 1 écartée(s), 0 sans astrométrie — détail <TMP>/work_run/qa/qa.md",
     "Catalogue : 10 étoile(s) G < 14.5 (fichier catalog.csv, époque 2021.69), 10 contaminée(s) par une voisine → <TMP>/work_run/catalog/stars.csv",
     "Photométrie : 110 mesure(s) sur 11 image(s), 1 image(s) exclue(s) ; marquées : 110 (saturées 0, bord 0, pixel défectueux 0, amp glow 0, contaminées 110, SNR faible 0) → <TMP>/work_run/photometry/raw_measurements.parquet",
+    "Photométrie différentielle : 0 mesure(s), 0/11 image(s) gardée(s), étoiles de comparaison H 0, S 0 → <TMP>/work_run/photometry/lightcurves.parquet",
+    "  Note : variables connues VSX non exclues de l'ensemble (croisement VSX : issue #24) ; une variable qui varie dans les données en sort par sa dispersion anormale",
     "  Contrôle H1 : 1 fichier(s) rangé(s) dans un dossier qui contredit l'en-tête (l'en-tête fait foi)",
     "  Contrôle H2 : OFFSET absent de tous les en-têtes : impossible de vérifier que darks et lights ont le même offset (seul le contrôle P1 sur les pixels peut le voir)",
     "  Contrôle P9 : darks 300 s, nuit(s) du 09/09 (s2) : capteur à -5.0 °C contre -12.0 °C les autres nuits (ΔT = +7.0 °C) → niveau +12.5 ADU (518.5 contre 506.0 ADU), bruit 9.18 contre 5.97 ADU : courant d'obscurité plus fort (température), pas une fuite de lumière ni un saut d'offset. Ces darks ne sont appariés qu'à des lights à la même température",
     "  Contrôle P6 : s3 / S : 1/3 image(s) écartée(s) avant la photométrie — FWHM trop forte (1)",
+    "  Contrôle D1 : s1 / H : 3/3 image(s) rejetée(s) par la photométrie différentielle — trop peu de comparaisons (3)",
+    "  Contrôle D1 : s1 / S : 3/3 image(s) rejetée(s) par la photométrie différentielle — trop peu de comparaisons (3)",
+    "  Contrôle D1 : s2 / H : 3/3 image(s) rejetée(s) par la photométrie différentielle — trop peu de comparaisons (3)",
+    "  Contrôle D1 : s3 / S : 2/2 image(s) rejetée(s) par la photométrie différentielle — trop peu de comparaisons (2)",
     "Contrôles qualité : <TMP>/work_run/qa/qa.md",
     "  Avertissement : masque BPM, niveau local du flat : blocs de 16 px au lieu de 32 px (masks.flat_local_block_px) pour garder au moins 4 blocs par côté sur une image de 96×64 px",
     "  Avertissement : masque d'amp glow : blocs de 16 px au lieu de 64 px (masks.amp_glow_block_px) pour garder au moins 4 blocs par côté sur une image de 96×64 px",
-    "Étapes suivantes pas encore disponibles : differential, detect, report"
+    "Étapes suivantes pas encore disponibles : detect, report"
   ]
 }

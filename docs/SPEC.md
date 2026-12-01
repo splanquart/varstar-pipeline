@@ -103,14 +103,18 @@ Pour chaque image calibrée (étape `quality`, après l'astrométrie) : nombre d
   - Éphéméride `builtin` d'astropy, hors ligne. Les deux colonnes sont en float64 : résolution d'environ 40 µs.
 
 ### 4.8 Photométrie différentielle (par filtre)
-- Traitement **séparé par filtre**.
-- Point zéro par image à partir d'un **ensemble** d'étoiles de comparaison :
-  1. candidates initiales : étoiles non marquées, SNR > seuil, non variables connues VSX ;
-  2. point zéro de l'image = moyenne pondérée robuste des écarts (mag instrumentale − mag moyenne de l'étoile) ;
-  3. itérations : on retire de l'ensemble les étoiles dont la dispersion est anormale, on recalcule (3 à 5 itérations, convergence).
-- Correction optionnelle d'un terme de position dans le champ (gradient linéaire ou quadratique du point zéro, pour absorber les résidus de flat) — activée par défaut pour les sessions de niveau C.
-- Un **point zéro par segment** absorbe les décalages entre sessions et entre segments.
-- Résultat par mesure : magnitude différentielle, erreur, marqueurs, session, segment, niveau de calibration.
+Étape `differential` (DECISIONS D23), sur `photometry/raw_measurements.parquet` (tous les groupes déjà mesurés), ouverture principale.
+- Traitement **séparé par filtre**, toutes les nuits du filtre ensemble. L'étape est refaite en entier si les mesures ou ses réglages changent (moins d'une seconde pour une nuit), sans cache par groupe.
+- **Étoiles de comparaison** : mesures non marquées (aucun marqueur de `photometry`, contamination comprise) avec SNR ≥ `photometry.min_snr` ; une étoile entre dans l'ensemble d'un segment si elle a de telles mesures dans au moins `differential.min_frame_fraction` (80 %) des images du segment. Les variables connues VSX doivent en être exclues : en attendant le croisement VSX (#24), la liste est vide et le résumé le dit.
+- **Modèle à deux niveaux** :
+  1. dans un segment : magnitude instrumentale = niveau de l'étoile dans le segment + point zéro de l'image (+ terme de champ) ;
+  2. entre segments : niveau de l'étoile dans le segment = magnitude moyenne de l'étoile + **point zéro du segment** (+ terme de champ).
+  Les résidus de flat propres à chaque segment (retournement, autre nuit) restent dans le niveau des comparaisons au lieu de bruiter les points zéro ; une cible garde ses variations d'une nuit à l'autre.
+- **Ajustement** : moyennes pondérées (1/σ², plancher de 3 mmag ajouté en quadrature), écrêtage itératif à 3 σ des résidus normalisés autour de leur médiane ; puis on retire de l'ensemble les étoiles dont dispersion robuste / erreur prévue dépasse médiane + 3 σ (MAD) des comparaisons, et on recommence, au plus `ensemble_iterations` fois (arrêt dès que l'ensemble ne change plus).
+- **Terme de champ** (`differential.field_term`) : polynôme en (x, y) normalisés, linéaire (u, v) ou quadratique (+ u², uv, v²), ajusté sur les résidus des comparaisons, par image et par segment. `auto` : quadratique pour les groupes de niveau C (sans flat), aucun sinon. Abaissé (avec une note) s'il y a moins de 10 comparaisons par coefficient.
+- **Rejet des images** : point zéro plus de `quality.zp_drop_max_mag` au-dessus de la meilleure image du groupe (nuit, filtre, pose : nuages), ou moins de `differential.min_comparisons` comparaisons. L'ensemble est refait sans elles ; elles sont listées (contrôle D1, `photometry/differential.json`) et absentes des courbes de lumière.
+- **Échelle** : instrumentale, pas de calage sur Gaia G (les bandes H et S dépendent de la couleur de l'étoile) ; la constante est choisie pour que le point zéro médian des images du filtre vaille 0.
+- **Sortie** : `photometry/lightcurves.parquet`, une ligne par mesure des images gardées (cibles marquées comprises) : groupe, session, filtre, **niveau**, segment, images, temps (`jd_utc`, `bjd_tdb`), identifiant Gaia, G, BP−RP, position, SNR, `mag_inst`/`mag_inst_err`, magnitude différentielle `mag` et son erreur `mag_err` = √(σ_inst² + σ_zp²), `zp`, `zp_err`, `zp_segment`, `comparison` (mesure d'une comparaison retenue dans l'ajustement de son image), marqueurs. Résumé `photometry/differential.json` : réglages, ensemble et itérations, étoiles retirées, points zéro par image et par segment (avec les coefficients du terme de champ), images rejetées, dispersion des comparaisons par tranche de G.
 
 ### 4.9 Détection de variabilité
 Pour chaque étoile et chaque filtre (minimum `min_points` mesures valides) :
@@ -140,7 +144,7 @@ Croisement **VSX** (VizieR `B/vsx/vsx`, rayon ~2 px ≈ 7″) : variable connue 
   catalog/stars.csv, neighbors.csv       (étoiles Gaia à mesurer à l'époque des images, voisines ; catalog.json)
   masks/              BPM, amp glow
   photometry/raw_measurements.parquet   (une ligne par image et par étoile ; photometry.json, groups/ : cache par groupe)
-  photometry/lightcurves.parquet         (toutes les étoiles, différentiel)
+  photometry/lightcurves.parquet         (toutes les étoiles, différentiel ; differential.json : ensemble, points zéro)
   results/candidates.csv
   results/known_variables.csv
   results/plots/      RMS-mag par filtre, qualité des images, courbes des candidates (brutes + repliées)

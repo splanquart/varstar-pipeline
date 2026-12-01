@@ -73,3 +73,28 @@ def test_reference_photometry_sept06():
     mid = s[(s["n"] >= 8) & (s["g"] > 11) & (s["g"] < 13)]
     assert 0.8 < (mid["sd"] / mid["err"]).median() < 1.3
     assert s[(s["n"] >= 8) & (s["g"] < 10)]["sd"].median() < 0.015      # bright stars: ≈ 1 % or better
+
+
+@pytest.mark.skipif(not (WORKDIR / "photometry" / "raw_measurements.parquet").exists(),
+                    reason="photométrie sept06 pas encore faite")
+def test_reference_differential_sept06():
+    """M5 acceptance (#22): ensemble of several hundred comparison stars per filter, no frame rejected,
+    bright comparison stars at about 1 % or better, scatter ≈ expected error for G 11–13."""
+    import pandas as pd
+    from varstar.cli.bootstrap import run_pipeline
+    cfg = load_settings(CONFIG)
+    summary = run_pipeline(DATA, cfg, WORKDIR, from_step="differential", sessions=["sept06"], force=True)
+    dif = summary["differential"]
+    assert dif["n_rejected"] == 0 and dif["n_frames"] >= 29
+    for filt in ("H", "S"):
+        f = dif["filters"][filt]
+        assert f["n_comparisons"] > 500 and f["n_removed"] < 0.05 * f["n_comparisons"]
+        assert f["iterations"][-1]["n_removed"] == 0                       # converged
+        bins = {b["mag_min"]: b for b in f["scatter_comparisons_by_g"]}
+        assert bins[9.0]["scatter_mag"] < 0.01
+        for lo in (11.0, 12.0):
+            assert 0.8 < bins[lo]["scatter_mag"] / bins[lo]["expected_mag"] < 1.2
+    t = pd.read_parquet(WORKDIR / "photometry" / "lightcurves.parquet")
+    assert len(t) == dif["n_measures"] and t["comparison"].any()
+    known = t["mag_inst_err"].notna()                                    # flux ≤ 0: no magnitude
+    assert (t.loc[known, "mag_err"] >= t.loc[known, "mag_inst_err"]).all() and t["mag"][~known].isna().all()

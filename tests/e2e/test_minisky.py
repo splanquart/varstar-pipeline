@@ -404,6 +404,32 @@ def test_run_photometry(siril_run):
     assert prov["clock"].startswith("astropy ")
 
 
+@pytest.mark.siril
+def test_run_differential(siril_run):
+    """SPEC §4.8 on minisky: the 10 planted stars are 14 px apart, each one lies in the sky annulus of a
+    neighbour (contaminated): no comparison star, every frame is rejected and the step says why (D1)."""
+    import pyarrow.parquet as pq
+    res, wd, _, _ = siril_run
+    summary = load(wd / "photometry" / "differential.json")
+    assert set(summary["filters"]) == {"H", "S"} and summary["n_frames"] == 11 and summary["n_rejected"] == 11
+    assert all(f["n_comparisons"] == 0 for f in summary["filters"].values())
+    assert all("moins que differential.min_comparisons (10)" in r["reason"] for r in summary["rejected"])
+    t = pq.read_table(wd / "photometry" / "lightcurves.parquet")
+    assert t.num_rows == 0 and "mag" in t.column_names and "zp_segment" in t.column_names
+    qa = load(wd / "qa" / "qa.json")
+    assert [(i["check"], i["severity"]) for i in qa["differential"]] == [("D1", "error")] * 4
+    assert "Photométrie différentielle : 0 mesure(s), 0/11 image(s) gardée(s)" in res.output
+    assert "variables connues VSX non exclues" in res.output
+    assert load(wd / "provenance.json")["steps"]["differential"]["filters"]["H"]["n_rejected"] == 6
+
+
+def differential_summary(wd: Path) -> dict:
+    """differential.json without its fingerprint (a hash of floats)."""
+    s = load(wd / "photometry" / "differential.json")
+    s.pop("fingerprint", None)
+    return s
+
+
 def photometry_summary(wd: Path) -> dict:
     """photometry.json without the fingerprints (hashes of floats), fluxes rounded (not portable to the last bit)."""
     s = load(wd / "photometry" / "photometry.json")
@@ -428,7 +454,8 @@ def test_golden_run(siril_run, minisky, golden):
                                                    repl),
                          "calibrated": images, "catalog.json": {k: v for k, v in load(wd / "catalog" / "catalog.json").items()
                                           if k != "fingerprint"},        # a hash of floats: not portable
-                         "photometry.json": photometry_summary(wd)},
+                         "photometry.json": photometry_summary(wd),
+                         "differential.json": differential_summary(wd)},
                   repl, aliases)
 
 
