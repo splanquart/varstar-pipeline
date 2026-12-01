@@ -62,7 +62,7 @@ Principes :
 
 - Règles dans `src/varstar/domain/qa/` (`headers`, `raw`, `calibrated`, `astrometry`, `quality`) ; paramètres dans la section `qa:` de la configuration (`astrometry:` pour A2 et A5, `quality:` pour P6).
 - `varstar check <dossier>` : en-têtes + pixels bruts (statistiques sous-échantillonnées mises en cache par fichier dans `qa/frame_stats.json`, ≈ 20 s pour 740 images la première fois). `--headers-only` ne lit aucun pixel. Code de sortie 3 s'il y a une erreur.
-- `varstar run` : étape `check` entre `inventory` et `masters` ; contrôles C1/C3 après `calibrate` ; A1–A5 après `astrometry` (aussi dans `astrometry/astrometry.md`) ; P6 à l'étape `quality` (section 5 de `qa/qa.md`, tableau par groupe et liste des images écartées).
+- `varstar run` : étape `check` entre `inventory` et `masters` ; contrôles C1/C3 après `calibrate` ; A1–A5 après `astrometry` (aussi dans `astrometry/astrometry.md`) ; P6 à l'étape `quality` (section 5 de `qa/qa.md`, tableau par groupe et liste des images écartées). Les images écartées ou non résolues ne sont pas mesurées par l'étape `photometry` : leur raison est reprise dans `photometry/photometry.json`.
 - Rapports : `qa/qa.md` (détail + tableaux : niveau des darks par nuit, fond brut, flats successifs, images calibrées) ; sections « Contrôles qualité » en tête de `inventory.md` (en-têtes) et `masters.md` (en-têtes + bruts).
 - Les niveaux sont des moyennes écrêtées (5 σ) et non des médianes : les valeurs brutes sont des multiples de 4 ADU, ce qui quantifie les médianes.
 

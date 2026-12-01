@@ -9,7 +9,7 @@ description = "Raw N.I.N.A. frames -> calibration -> astrometry -> differential 
 requires-python = ">=3.11"
 dependencies = [
     "numpy", "scipy", "astropy", "photutils", "astroquery", "pyvo", "requests", "pandas",
-    "matplotlib", "pyyaml", "typer",
+    "matplotlib", "pyyaml", "typer", "pyarrow",
 ]
 
 [project.optional-dependencies]

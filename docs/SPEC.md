@@ -88,12 +88,15 @@ Pour chaque image calibrée (étape `quality`, après l'astrométrie) : nombre d
 - Sorties : `catalog/stars.csv`, `catalog/neighbors.csv`, `catalog/catalog.json`, provenance. L'étape est sautée si ses entrées n'ont pas changé.
 
 ### 4.7 Photométrie d'ouverture forcée
-- Positions : RA/Dec Gaia → pixels via la WCS de chaque image, puis recentrage fin optionnel (centroïde limité à ±1 px) pour absorber les petites erreurs de WCS.
-- Rayon d'ouverture = `k_aperture` × FWHM de l'image (défaut 1,5) ; mesurer aussi à 1,0 et 2,0 × FWHM pour choisir après coup le meilleur rayon par plage de magnitude.
-- Ciel : anneau de `annulus_in` à `annulus_out` × FWHM (défaut 4–7), médiane sigma-clippée. Important : le fond Hα de NGC 1499 est structuré, l'anneau doit rester local.
-- Erreur : équation CCD avec gain effectif (EGAIN / facteur d'échelle 14→16 bits), bruit du ciel, bruit de lecture (paramètre de config).
-- Marqueurs par mesure : `saturated` (pic brut > `saturation_frac` × valeur max), `edge`, `bad_pixel` (BPM dans l'ouverture), `amp_glow`, `contaminated`, `low_snr`.
-- Temps : milieu de pose (`DATE-OBS` + `EXPTIME`/2), converti en **BJD_TDB** avec la position du site (`SITELAT`/`SITELONG`) et les coordonnées de l'étoile. Conserver aussi le JD UTC.
+Étape `photometry` (DECISIONS D21), image par image, sur les images calibrées non alignées. Aucun pixel n'est modifié.
+- **Images mesurées** : celles que l'étape `quality` retient (statut `ok`, avec WCS et FWHM). Une image écartée par `quality` ou non résolue (A1) n'est pas mesurée ; elle est listée avec sa raison dans `photometry/photometry.json`, comme une image illisible.
+- **Positions** : RA/Dec du catalogue (`catalog/stars.csv`, à l'époque des images) → pixels par la WCS de chaque image. Seules les étoiles dont le centre tombe sur l'image sont mesurées. Recentrage fin (centroïde) seulement pour les étoiles à SNR ≥ `min_snr`, déplacement ≤ `recenter_max_px` (0 : aucun recentrage) ; sinon la position de la WCS est gardée. Le centroïde d'une étoile faible suivrait le bruit et gonflerait son flux. Le décalage (`dx`, `dy`) est noté.
+- **Ouvertures** : rayon `k_aperture` × FWHM de l'image (défaut 1,5), plus `extra_apertures` (1,0 et 2,0) pour choisir après coup le meilleur rayon par plage de magnitude. Chaque pixel compte pour l'**aire exacte** de son intersection avec le cercle : le flux ne saute pas quand l'étoile se déplace d'une fraction de pixel d'une image à l'autre (ouvertures de 2,3 px en 2021).
+- **Ciel** : pixels dont le centre est dans l'anneau `annulus_in`–`annulus_out` × FWHM (défaut 4–7), pixels défectueux exclus, médiane après écrêtage itératif à 3 σ. Important : le fond Hα de NGC 1499 est structuré, l'anneau doit rester local. Moins de 20 pixels de ciel : pas de mesure, marqueur `edge`.
+- **Erreur** : équation CCD en électrons, avec le gain effectif **détecté** (EGAIN / facteur d'échelle 14→16 bits, jamais codé en dur ; sans gain, le groupe est en erreur). Terme par pixel = le plus grand entre le modèle (fond × gain + `read_noise_e`²) et la dispersion mesurée dans l'anneau (fond structuré) ; les deux sont conservés (`sky_noise_model_adu`, `sky_sigma_adu`). σ² = F·g + n_pix (1 + n_pix / n_ciel) σ²_pixel.
+- **Marqueurs** par mesure (la mesure est gardée, jamais « réparée ») : `saturated` (pic de l'image **brute** dans l'ouverture ≥ `saturation_frac` × la saturation du capteur), `edge` (une ouverture sort de l'image : le flux de cette ouverture est vide), `bad_pixel` (bits de `masks.bad_pixel_flags` du BPM dans l'ouverture), `amp_glow` (ouverture dans le masque d'amp glow), `contaminated` (voisines de `catalog/neighbors.csv`, rayons recalculés avec la FWHM de **chaque image** ; zone `aperture` ou `annulus` dans `contamination_zone`), `low_snr` (SNR < `low_snr`, défaut 5). `flagged` = au moins un marqueur. L'exclusion d'une mesure marquée se décide à l'étape `differential` (comparaisons non contaminées, cibles gardées).
+- **Sortie** : `photometry/raw_measurements.parquet`, une ligne par (image, étoile) : groupe, nuit, filtre, niveau, segment, image brute et calibrée, `DATE-OBS`, pose, masse d'air, FWHM, gain, identifiant Gaia, G, BP−RP, position, flux, erreur, SNR, magnitude instrumentale, flux des autres ouvertures, ciel, pic brut, marqueurs. Résumé dans `photometry/photometry.json`. Cache par groupe (`photometry/groups/<groupe>.parquet`) : un groupe dont les images, les WCS, les FWHM, le catalogue et les réglages sont inchangés n'est pas remesuré ; la table finale réunit tous les groupes déjà mesurés.
+- **Temps** : milieu de pose (`DATE-OBS` + `EXPTIME`/2), converti en **BJD_TDB** avec la position du site (`SITELAT`/`SITELONG`) et les coordonnées de l'étoile. Conserver aussi le JD UTC (issue #21 ; en attendant, `date_obs` et `exptime` sont dans la table).
 
 ### 4.8 Photométrie différentielle (par filtre)
 - Traitement **séparé par filtre**.
@@ -132,7 +135,7 @@ Croisement **VSX** (VizieR `B/vsx/vsx`, rayon ~2 px ≈ 7″) : variable connue 
   quality/<groupe>.json                  (FWHM, ellipticité, fond, étoiles, statut et raisons par image)
   catalog/stars.csv, neighbors.csv       (étoiles Gaia à mesurer à l'époque des images, voisines ; catalog.json)
   masks/              BPM, amp glow
-  photometry/raw_measurements.parquet
+  photometry/raw_measurements.parquet   (une ligne par image et par étoile ; photometry.json, groups/ : cache par groupe)
   photometry/lightcurves.parquet         (toutes les étoiles, différentiel)
   results/candidates.csv
   results/known_variables.csv

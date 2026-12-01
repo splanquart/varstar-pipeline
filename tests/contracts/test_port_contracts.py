@@ -479,3 +479,45 @@ def test_image_measurer_contract(image_measurer):
     no = out[missing]
     assert not no.ok and no.error == "image calibrée introuvable" and no.fwhm_px is None
     assert measurer.name()
+
+
+# --------------------------------------------------------------------------- Photometer
+
+
+@pytest.fixture(params=["fake", "real"])
+def photometer(request, tmp_path):
+    import math
+
+    from fakes import FakePhotometer
+    from varstar.adapters.photometer import InternalPhotometer
+    shape, sigma, flux = (120, 180), 1.5, 25000.0
+    rng = np.random.default_rng(5)
+    img = rng.normal(1000.0, 5.0, shape)
+    yy, xx = np.indices(shape, dtype=float)
+    stars = [(x, y) for y in range(30, 91, 30) for x in range(30, 151, 40)]
+    for x, y in stars:
+        img += flux / (2 * math.pi * sigma ** 2) * np.exp(-((xx - x) ** 2 + (yy - y) ** 2) / (2 * sigma ** 2))
+    p = tmp_path / "cal.fits"
+    fits.writeto(p, img.astype(np.float32))
+    expected = flux * (1 - math.exp(-(1.5 * 2.3548) ** 2 / 2))
+    measurer = (FakePhotometer(flux=expected, failing={"absent": "image calibrée introuvable"})
+                if request.param == "fake" else InternalPhotometer(1))
+    return measurer, str(p), str(tmp_path / "absent.fits"), stars, expected
+
+
+def test_photometer_contract(photometer):
+    from varstar.domain.photometry import ApertureSettings, FrameJob, measure_columns
+    measurer, path, missing, stars, expected = photometer
+    x, y = np.array([s[0] for s in stars], float), np.array([s[1] for s in stars], float)
+    jobs = [FrameJob(path, x, y, 2.3548 * 1.5, 0.25), FrameJob(missing, x, y, 3.5, 0.25)]
+    s = ApertureSettings()
+    out = measurer.measure(jobs, s)
+    assert list(out) == [path, missing]
+    ok = out[path]
+    assert ok.ok and list(ok.columns) == list(measure_columns(s))
+    assert all(len(v) == len(stars) for v in ok.columns.values())
+    assert np.allclose(ok.columns["flux"], expected, rtol=0.01) and np.allclose(ok.columns["x"], x, atol=0.1)
+    assert not ok.columns["saturated"].any() and (ok.columns["snr"] > 20).all()
+    no = out[missing]
+    assert not no.ok and no.error == "image calibrée introuvable" and no.columns == {}
+    assert measurer.name()

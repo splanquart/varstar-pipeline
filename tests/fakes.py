@@ -18,6 +18,7 @@ from varstar.domain.astrometry import CatalogStars, SolveJob, SolveResult, Solve
 from varstar.domain.calibration import CalibrationSensor, FileStat, MasterRecord, PipelineError, Rejection
 from varstar.domain.model import Frame, Inventory, SourceScan
 from varstar.domain.plan import GroupPlan
+from varstar.domain.photometry import ApertureSettings, FrameJob, FramePhotometry, measure_columns
 from varstar.domain.quality import ImageMeasure, MeasureSettings
 
 
@@ -83,10 +84,11 @@ class InMemoryArtifactStore:
         self.files: dict[str, str] = {}
         self.images: dict[str, np.ndarray] = {}
         self.headers: dict[str, dict[str, Any]] = {}
+        self.tables: dict[str, dict[str, np.ndarray]] = {}
         self.writes: list[str] = []
 
     def exists(self, rel: str) -> bool:
-        return rel in self.files or rel in self.images
+        return rel in self.files or rel in self.images or rel in self.tables
 
     def read_json(self, rel: str) -> Any | None:
         return json.loads(self.files[rel]) if rel in self.files else None
@@ -116,6 +118,21 @@ class InMemoryArtifactStore:
         import csv
         import io
         return [dict(r) for r in csv.DictReader(io.StringIO(self.files[rel]))] if rel in self.files else None
+
+    def write_table(self, rel: str, columns) -> None:
+        lengths = {len(v) for v in columns.values()}
+        assert len(lengths) <= 1, f"colonnes de longueurs différentes : {lengths}"
+        self.tables[rel] = {k: np.asarray(v).copy() for k, v in columns.items()}
+        self.writes.append(rel)
+
+    def read_table(self, rel: str):
+        return {k: v.copy() for k, v in self.tables[rel].items()} if rel in self.tables else None
+
+    def concat_tables(self, sources, rel: str) -> int:
+        tables = [self.tables[s] for s in sources]
+        names = list(dict.fromkeys(c for t in tables for c in t))
+        self.write_table(rel, {c: np.concatenate([t[c] for t in tables]) for c in names} if tables else {})
+        return sum(len(next(iter(t.values()), [])) for t in tables)
 
     def write_image(self, rel: str, data: np.ndarray) -> None:
         self.images[rel] = np.asarray(data, dtype=np.float32).copy()
@@ -451,3 +468,55 @@ class FakeImageMeasurer:
     def measure(self, paths: list[str], settings: MeasureSettings, progress=None) -> dict[str, ImageMeasure]:
         self.calls.append(list(paths))
         return {p: next((m for part, m in self.overrides.items() if part in p), self.default) for p in paths}
+
+
+class FakePhotometer:
+    """``Photometer`` reading no pixel: every star of a job gets ``flux`` (± ``flux_err``) on a sky of
+    ``sky`` ADU, at its WCS position, unflagged; ``failing`` (a part of the path → error) for some frames.
+    ``flags``: a part of the path → {flag: True} set on every star of those frames. A stub and a spy (``calls``)."""
+
+    def __init__(self, flux: float = 10000.0, flux_err: float = 100.0, sky: float = 1000.0,
+                 failing: dict[str, str] | None = None, flags: dict[str, dict[str, bool]] | None = None):
+        self.flux, self.flux_err, self.sky = flux, flux_err, sky
+        self.failing = failing or {}
+        self.flags = flags or {}
+        self.calls: list[list[str]] = []
+        self.jobs: list[FrameJob] = []
+        self.settings: list[ApertureSettings] = []
+
+    def name(self) -> str:
+        return "photométrie fake"
+
+    def measure(self, jobs: list[FrameJob], settings: ApertureSettings, progress=None) -> dict[str, FramePhotometry]:
+        self.calls.append([j.calibrated for j in jobs])
+        self.jobs.extend(jobs)
+        self.settings.append(settings)
+        out = {}
+        for j in jobs:
+            err = next((e for part, e in self.failing.items() if part in j.calibrated), None)
+            if err:
+                out[j.calibrated] = FramePhotometry.failed(err)
+                continue
+            n = j.x.size
+            cols: dict[str, np.ndarray] = {}
+            for c in measure_columns(settings):
+                cols[c] = np.zeros(n)
+            snr = self.flux / self.flux_err
+            cols.update(x=np.asarray(j.x, float), y=np.asarray(j.y, float), recentered=np.zeros(n, bool),
+                        aperture_px=np.full(n, settings.k_aperture * j.fwhm_px), area_px=np.full(n, 10.0),
+                        flux=np.full(n, self.flux), flux_err=np.full(n, self.flux_err), snr=np.full(n, snr),
+                        mag=np.full(n, -2.5 * np.log10(self.flux)), mag_err=np.full(n, 1.0857 / snr),
+                        sky_adu=np.full(n, self.sky), sky_sigma_adu=np.full(n, 10.0),
+                        sky_noise_model_adu=np.full(n, 10.0), n_sky=np.full(n, 200),
+                        peak_raw_adu=np.full(n, 5000.0))
+            for c in ("saturated", "edge", "bad_pixel", "amp_glow", "low_snr"):
+                cols[c] = np.zeros(n, bool)
+            for part, flags in self.flags.items():
+                if part in j.calibrated:
+                    for f, v in flags.items():
+                        cols[f] = np.full(n, v)
+            for c in cols:
+                if c.startswith("flux_k") or c.startswith("flux_err_k"):
+                    cols[c] = np.full(n, self.flux_err if "err" in c else self.flux)
+            out[j.calibrated] = FramePhotometry(cols)
+        return out

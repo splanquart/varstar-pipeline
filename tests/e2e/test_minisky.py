@@ -357,6 +357,52 @@ def test_run_catalog(siril_run):
 
 
 @pytest.mark.siril
+def test_run_photometry(siril_run):
+    """SPEC §4.7: forced photometry of the planted stars on the 11 kept lights; the blurred one is excluded."""
+    import pyarrow.parquet as pq
+    res, wd, _, groups = siril_run
+    t = pq.read_table(wd / "photometry" / "raw_measurements.parquet").to_pandas()
+    assert len(t) == 11 * len(M.STARS) and t["source_id"].nunique() == len(M.STARS)
+    assert "Photométrie : 110 mesure(s) sur 11 image(s), 1 image(s) exclue(s)" in res.output
+    summary = load(wd / "photometry" / "photometry.json")
+    (excluded,) = [e for g in summary["groups"].values() for e in g["excluded"]]
+    assert "écartée par l'étape « quality »" in excluded["reason"] and "FWHM" in excluded["reason"]
+    truth = {str(1000 + i): flux for i, (_, flux) in enumerate(M.STARS)}
+    t["ratio"] = t["flux"] / t["source_id"].map(truth)
+    wcs = M.true_wcs()
+    for _, r in t.iterrows():
+        yc, xc = M.STARS[int(r["source_id"]) - 1000][0]
+        assert abs(r["x"] - xc) < 0.3 and abs(r["y"] - yc) < 0.3, r          # WCS position (+ recentring)
+    # Gain detected from the data (EGAIN / 4), never hard-coded; error from the CCD equation.
+    assert np.allclose(t["gain_e_per_adu"], 0.25056, atol=1e-4)
+    flat = t[t["session"] != "2021-09-20"]
+    # Flat-fielded: the aperture (1.5 × FWHM) holds 99.8 % of a Gaussian star. Siril normalises the flat:
+    # star and sky are scaled alike, so the flux is compared with the injected one × (sky / injected sky).
+    norm = flat["ratio"] / (flat["sky_adu"] / M.SKY)
+    assert norm.median() == pytest.approx(0.998, abs=0.005) and norm.std() < 0.005
+    # minisky has no photon noise on the sky: the CCD equation (sky × gain) dominates the measured scatter.
+    assert (flat["sky_noise_model_adu"] > flat["sky_sigma_adu"]).all()
+    assert (flat["snr"] > 20).all() and not t["low_snr"].any() and not t["saturated"].any()
+    # 2 × FWHM holds more light than 1 × FWHM (on a flat background: level C keeps the vignetting).
+    assert (flat["flux_k2"] > flat["flux_k1"]).all()
+    # Flags: a frame of the planted defects; never a modified pixel.
+    assert not t["amp_glow"].any() and set(t["level"]) == {"A", "B", "C"}
+    assert (t["contaminated"] == t["contamination_zone"].notna()).all()
+    assert (t["flagged"] == t[["saturated", "edge", "bad_pixel", "amp_glow", "contaminated", "low_snr"]].any(
+        axis=1)).all()
+    prov = load(wd / "provenance.json")["steps"]["photometry"]
+    assert sum(g["n_measured"] for g in prov["groups"].values()) == 11
+
+
+def photometry_summary(wd: Path) -> dict:
+    """photometry.json without the fingerprints (hashes of floats), fluxes rounded (not portable to the last bit)."""
+    s = load(wd / "photometry" / "photometry.json")
+    for g in s["groups"].values():
+        g.pop("fingerprint", None)
+    return s
+
+
+@pytest.mark.siril
 def test_golden_run(siril_run, minisky, golden):
     res, wd, plan, groups = siril_run
     repl = minisky.replacements()
@@ -371,7 +417,8 @@ def test_golden_run(siril_run, minisky, golden):
                          "masters.md": golden.text((wd / "masters" / "masters.md").read_text(encoding="utf-8"),
                                                    repl),
                          "calibrated": images, "catalog.json": {k: v for k, v in load(wd / "catalog" / "catalog.json").items()
-                                          if k != "fingerprint"}},       # a hash of floats: not portable
+                                          if k != "fingerprint"},        # a hash of floats: not portable
+                         "photometry.json": photometry_summary(wd)},
                   repl, aliases)
 
 
@@ -383,4 +430,6 @@ def test_run_raw_untouched_and_idempotent(siril_run, minisky):
     again = invoke("run", minisky.root, "-c", minisky.config, "-w", wd)
     assert again.exit_code == 0, again.output
     assert "4 groupe(s) déjà à jour" in again.output
+    pho = load(wd / "photometry" / "photometry.json")
+    assert pho["n_measures"] == 110
     assert M.file_state(minisky.root) == minisky.raw_state

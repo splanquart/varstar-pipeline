@@ -63,7 +63,8 @@ def run(source: Path = SourceArg, config: Optional[Path] = ConfigOpt, workdir: O
         sessions: Optional[str] = typer.Option(None, "--sessions", help="ex. sept06,2021-09-12"),
         filters: Optional[str] = typer.Option(None, "--filters", help="ex. H,S"),
         force: bool = typer.Option(False, "--force", help="Ignorer les caches de l'espace de travail")) -> None:
-    """Pipeline complet (étapes disponibles : inventory, check, masters, calibrate, astrometry, quality, catalog)."""
+    """Pipeline complet (étapes disponibles : inventory, check, masters, calibrate, astrometry, quality, catalog,
+    photometry)."""
     cfg = settings(config)
     wd = bootstrap.resolve_workdir(source, cfg, workdir)
     split = lambda s: [x.strip() for x in s.split(",") if x.strip()] if s else None  # noqa: E731
@@ -102,6 +103,18 @@ def run(source: Path = SourceArg, config: Optional[Path] = ConfigOpt, workdir: O
                    f"{cat['epoch']:.2f}), {cat['n_contaminated']} contaminée(s) par une voisine → "
                    f"{wd / 'catalog' / 'stars.csv'}")
         for key, err in cat["errors"].items():
+            typer.echo(f"  ÉCHEC {key} : {err}", err=True)
+    pho = summary.get("photometry")
+    if pho and pho.get("error"):
+        typer.echo(f"Photométrie : non faite — {pho['error']}", err=True)
+    elif pho:
+        flags = pho["flags"]
+        typer.echo(f"Photométrie : {pho['n_measures']} mesure(s) sur {pho['n_frames']} image(s), "
+                   f"{pho['n_excluded']} image(s) exclue(s) ; marquées : {flags['flagged']} "
+                   f"(saturées {flags['saturated']}, bord {flags['edge']}, pixel défectueux {flags['bad_pixel']}, "
+                   f"amp glow {flags['amp_glow']}, contaminées {flags['contaminated']}, SNR faible "
+                   f"{flags['low_snr']}) → {wd / 'photometry' / 'raw_measurements.parquet'}")
+        for key, err in pho["errors"].items():
             typer.echo(f"  ÉCHEC {key} : {err}", err=True)
     for d in summary.get("qa", {}).get("header", []) + summary.get("qa", {}).get("raw", []) + (
             cal.get("qa", []) if cal else []) + (ast.get("qa", []) if ast else []) + (
