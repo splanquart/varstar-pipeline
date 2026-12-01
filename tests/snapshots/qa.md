@@ -1,7 +1,7 @@
 # Contrôles qualité
 
 - Généré le 2026-11-22T10:00:00
-- Bilan : 1 erreur(s), 2 avertissement(s), 1 info(s)
+- Bilan : 1 erreur(s), 3 avertissement(s), 1 info(s)
 
 ## 1. En-têtes
 
@@ -27,6 +27,13 @@
   - Impact : étoiles étalées
   - Conseil pour la prochaine séance : refaire l'autofocus
   - Fichiers : `b.fits`
+
+## 6. Photométrie différentielle
+
+- **D1 — avertissement** : sept06 / H : 1/10 image(s) rejetée(s) par la photométrie différentielle — chute du point zéro (1)
+  - Impact : transparence en forte baisse
+  - Conseil pour la prochaine séance : vérifier la météo
+  - Fichiers : `c.fits`
 
 ## Niveau des darks par nuit (contrôle P1)
 
@@ -71,4 +78,10 @@ Médianes des images retenues. FWHM et ellipticité : profils gaussiens ajustés
 | Groupe | Image | Raison(s) |
 |---|---|---|
 | sept06 / H | `b.fits` | FWHM 3.20 px > 1.8 × la médiane du groupe (1.62 px) |
+
+## Images rejetées par la photométrie différentielle (contrôle D1)
+
+| Groupe | Image | Raison |
+|---|---|---|
+| sept06 / H | `c.fits` | point zéro 0.92 mag sous la meilleure image du groupe |
 

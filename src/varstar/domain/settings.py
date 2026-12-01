@@ -2,7 +2,7 @@
 
 The YAML files are read by ``varstar.adapters.config_loader``. ``Settings.from_dict`` checks the
 merged configuration (unknown keys, wrong types) and explains every problem in French.
-Sections of milestones not built yet (differential, detection…) stay as plain dicts in ``raw``.
+Sections of milestones not built yet (detection…) stay as plain dicts in ``raw``.
 ``raw`` is also what is written to config.used.yaml and provenance.json, and what the cache
 fingerprints hash: it is never modified.
 """
@@ -176,6 +176,14 @@ class SiteSettings:
 
 
 @dataclass(frozen=True)
+class DifferentialSettings:
+    ensemble_iterations: int                # passes that drop the comparison stars of abnormal scatter
+    field_term: str                         # auto (quadratic for level C) | none | linear | quadratic
+    min_frame_fraction: float               # comparison star: usable in this fraction of its segment's frames
+    min_comparisons: int                    # fewer comparison stars on a frame → frame rejected
+
+
+@dataclass(frozen=True)
 class RuntimeSettings:
     processes: int
     log_level: str
@@ -185,7 +193,7 @@ TYPED_SECTIONS = {"paths": PathsSettings, "siril": SirilSettings, "inventory": I
                   "matching": MatchingSettings, "masters": MastersSettings, "masks": MasksSettings,
                   "qa": QASettings, "astrometry": AstrometrySettings, "quality": QualitySettings,
                   "catalog": CatalogSettings, "photometry": PhotometrySettings, "site": SiteSettings,
-                  "runtime": RuntimeSettings}
+                  "differential": DifferentialSettings, "runtime": RuntimeSettings}
 
 
 @dataclass(frozen=True, eq=False)
@@ -202,6 +210,7 @@ class Settings:
     catalog: CatalogSettings
     photometry: PhotometrySettings
     site: SiteSettings
+    differential: DifferentialSettings
     runtime: RuntimeSettings
     raw: Mapping[str, Any]                  # the merged configuration, as read (never modified)
 
@@ -250,12 +259,16 @@ def _section(name: str, cls: type, data: Mapping[str, Any]) -> Any:
             if key == "annulus_out" and values[key] <= values.get("annulus_in", 0):
                 raise SettingsError("Configuration invalide : photometry.annulus_out doit dépasser "
                                     "photometry.annulus_in")
+        elif name == "differential" and key == "field_term":
+            values[key] = _field_term(data[key])
         elif name == "siril" and key == "python_init_guard":
             values[key] = _guard_mode(data[key])
         else:
             values[key] = _convert(f"{name}.{key}", data[key], hints[key])
     if name == "site":
         _check_site(values)
+    if name == "differential":
+        _check_differential(values)
     return cls(**values)
 
 
@@ -298,6 +311,28 @@ def _convert(where: str, value: Any, hint: Any) -> Any:
             raise SettingsError(f"Configuration invalide : {where} = {value!r} (texte attendu)")
         return str(value)
     raise TypeError(f"type de réglage non pris en charge : {hint}")   # pragma: no cover
+
+
+FIELD_TERMS = ("auto", "none", "linear", "quadratic")
+
+
+def _field_term(value: Any) -> str:
+    if value is None or value is False:   # YAML: « none » unquoted stays a string, « null »/« no » do not
+        return "none"
+    if value not in FIELD_TERMS:
+        raise SettingsError(f"Configuration invalide : differential.field_term = {value!r} "
+                            f"(valeurs : {', '.join(FIELD_TERMS)})")
+    return str(value)
+
+
+def _check_differential(v: dict[str, Any]) -> None:
+    if v["ensemble_iterations"] < 1:
+        raise SettingsError("Configuration invalide : differential.ensemble_iterations doit valoir au moins 1")
+    if not 0 < v["min_frame_fraction"] <= 1:
+        raise SettingsError(f"Configuration invalide : differential.min_frame_fraction = {v['min_frame_fraction']:g} "
+                            "hors de ]0, 1]")
+    if v["min_comparisons"] < 1:
+        raise SettingsError("Configuration invalide : differential.min_comparisons doit valoir au moins 1")
 
 
 ENGINES = ("internal",)

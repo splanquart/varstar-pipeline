@@ -14,7 +14,12 @@ REPORT = {
                           ["light/H/a.fits"]).to_dict()],
     "quality": [QAItem("P6", "warning", "sept06 / H : 1/3 image(s) écartée(s) avant la photométrie — FWHM trop "
                        "forte (1)", ["/raw/light/H/b.fits"], "étoiles étalées", "refaire l'autofocus").to_dict()],
+    "differential": [QAItem("D1", "warning", "sept06 / H : 1/10 image(s) rejetée(s) par la photométrie différentielle "
+                            "— chute du point zéro (1)", ["/raw/light/H/c.fits"], "transparence en forte baisse",
+                            "vérifier la météo").to_dict()],
     "tables": {
+        "differential_rejected": [{"group": "g1", "label": "sept06 / H", "raw": "/raw/light/H/c.fits", "zp": 0.9,
+                                   "reason": "point zéro 0.92 mag sous la meilleure image du groupe"}],
         "dark_levels": [{"set": "DARK-300s-20210902", "kind": "DARK", "exptime": 300.0, "night": "2021-09-02", "n": 5,
                          "level_adu": 516.0, "sigma_adu": 12.0, "mean_ccd_temp": -12.0, "folders": ["dark/a"]},
                         {"set": "DARK-300s-20210907", "kind": "DARK", "exptime": 300.0, "night": "2021-09-06", "n": 5,

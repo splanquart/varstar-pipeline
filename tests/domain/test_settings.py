@@ -89,3 +89,29 @@ def test_invalid_site_is_reported_in_french(site, message):
     from varstar.domain.settings import SettingsError
     with pytest.raises(SettingsError, match=message):
         make_settings(site=site)
+
+
+# --------------------------------------------------------------------------- differential (issue #22)
+
+
+def test_differential_section_is_typed():
+    from builders import make_settings
+    from varstar.domain.settings import SettingsError
+    d = make_settings().differential
+    assert (d.ensemble_iterations, d.field_term, d.min_frame_fraction, d.min_comparisons) == (5, "auto", 0.8, 10)
+    assert make_settings(differential={"field_term": None}).differential.field_term == "none"
+    assert make_settings(differential={"field_term": "quadratic"}).differential.field_term == "quadratic"
+
+
+@pytest.mark.parametrize("values, message", [
+    ({"field_term": "cubic"}, "differential.field_term = 'cubic'"),
+    ({"ensemble_iterations": 0}, "ensemble_iterations doit valoir au moins 1"),
+    ({"min_frame_fraction": 0.0}, "min_frame_fraction = 0 hors de"),
+    ({"min_frame_fraction": 1.5}, "min_frame_fraction = 1.5 hors de"),
+    ({"min_comparisons": 0}, "min_comparisons doit valoir au moins 1"),
+])
+def test_invalid_differential_settings(values, message):
+    from builders import make_settings
+    from varstar.domain.settings import SettingsError
+    with pytest.raises(SettingsError, match=message):
+        make_settings(differential=values)

@@ -137,9 +137,11 @@ site:                            # site de repli pour le BJD_TDB (issue #21), si
   lon: null                      # degrés, est positif (ex. 2.2658) ; sans site : géocentre, erreur ≤ 21 ms
   elev: 0                        # mètres (effet < 1 µs par 100 m)
 
-differential:
-  ensemble_iterations: 5
-  field_term: auto               # auto (actif en niveau C) | none | linear | quadratic
+differential:                    # SPEC §4.8 : magnitudes différentielles par filtre (DECISIONS D23)
+  ensemble_iterations: 5         # passes au plus : on retire les comparaisons à dispersion anormale, on recalcule
+  field_term: auto               # terme de champ du point zéro : auto (quadratique en niveau C) | none | linear | quadratic
+  min_frame_fraction: 0.8        # comparaison : mesurable (non marquée, SNR ≥ photometry.min_snr) dans 80 % des images du segment
+  min_comparisons: 10            # moins d'étoiles de comparaison sur une image → image rejetée
 
 detection:
   min_points: 10
