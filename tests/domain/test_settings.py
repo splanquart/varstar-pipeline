@@ -117,6 +117,30 @@ def test_invalid_differential_settings(values, message):
         make_settings(differential=values)
 
 
+# --------------------------------------------------------------------------- detection (issue #23)
+
+
+def test_detection_section_is_typed():
+    from builders import make_settings
+    d = make_settings().detection
+    assert (d.min_points, d.n_sigma_envelope, d.stetson_pair_max_dt_min, d.require_independent_confirmation,
+            d.lomb_scargle, d.vsx_match_radius_arcsec) == (10, 5.0, 15.0, True, True, 7.0)
+
+
+@pytest.mark.parametrize("values, message", [
+    ({"min_points": 2}, "detection.min_points doit valoir au moins 3"),
+    ({"n_sigma_envelope": 0}, "detection.n_sigma_envelope = 0 doit être positif"),
+    ({"stetson_pair_max_dt_min": -1}, "stetson_pair_max_dt_min = -1 doit être positif"),
+    ({"vsx_match_radius_arcsec": 0}, "vsx_match_radius_arcsec = 0 doit être positif"),
+    ({"require_independent_confirmation": "oui"}, "true ou false attendu"),
+])
+def test_invalid_detection_settings(values, message):
+    from builders import make_settings
+    from varstar.domain.settings import SettingsError
+    with pytest.raises(SettingsError, match=message):
+        make_settings(detection=values)
+
+
 @pytest.mark.parametrize("key,value,message", [("trail_neighbours", 0, "au moins 1"), ("trail_sigma", 0, "positif"),
                                                ("trail_min_length_px", -5, "positif"),
                                                ("trail_margin_fwhm", -1, "positif ou nul")])

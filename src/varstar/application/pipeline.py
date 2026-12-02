@@ -1,4 +1,4 @@
-"""Use case « run » : the steps in order, resumable with ``--from`` (steps after « differential » are not implemented).
+"""Use case « run » : the steps in order, resumable with ``--from`` (the « report » step is not implemented yet).
 
 The adapters are given by the composition root (``varstar.cli.bootstrap``) as ``PipelineServices``.
 """
@@ -15,6 +15,7 @@ from .astrometry import run_astrometry
 from .calibrate import run_calibrate
 from .catalog import run_catalog
 from .check import run_checks
+from .detect import run_detect
 from .differential import run_differential
 from .inventory import load_inventory, run_inventory
 from .masters import load_plan, run_masters
@@ -28,7 +29,7 @@ from .quality import run_quality
 STEPS = ["inventory", "check", "masters", "calibrate", "astrometry", "quality", "catalog", "photometry",
          "differential", "detect", "report"]
 IMPLEMENTED = ["inventory", "check", "masters", "calibrate", "astrometry", "quality", "catalog", "photometry",
-               "differential"]
+               "differential", "detect"]
 
 
 @dataclass
@@ -163,6 +164,11 @@ def run_pipeline(root: Path, cfg: Settings, svc: PipelineServices, from_step: st
                                                    qa_report=svc.qa_report, progress=say, force=force)
         summary["steps"].append("differential")
 
-    summary["not_implemented"] = [s for s in STEPS[max(start, STEPS.index("differential") + 1):]
+    if start <= STEPS.index("detect"):
+        svc.start_log("detect")
+        summary["detect"] = run_detect(cfg, store=svc.store, provenance=svc.provenance, progress=say, force=force)
+        summary["steps"].append("detect")
+
+    summary["not_implemented"] = [s for s in STEPS[max(start, STEPS.index("detect") + 1):]
                                   if s not in IMPLEMENTED]
     return summary

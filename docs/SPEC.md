@@ -118,17 +118,21 @@ Pour chaque image calibrée (étape `quality`, après l'astrométrie) : nombre d
 - **Sortie** : `photometry/lightcurves.parquet`, une ligne par mesure des images gardées (cibles marquées comprises) : groupe, session, filtre, **niveau**, segment, images, temps (`jd_utc`, `bjd_tdb`), identifiant Gaia, G, BP−RP, position, SNR, `mag_inst`/`mag_inst_err`, magnitude différentielle `mag` et son erreur `mag_err` = √(σ_inst² + σ_zp²), `zp`, `zp_err`, `zp_segment`, `comparison` (mesure d'une comparaison retenue dans l'ajustement de son image), marqueurs. Résumé `photometry/differential.json` : réglages, ensemble et itérations, étoiles retirées, points zéro par image et par segment (avec les coefficients du terme de champ), images rejetées, dispersion des comparaisons par tranche de G.
 
 ### 4.9 Détection de variabilité
+Étape `detect` (DECISIONS D25), sur `photometry/lightcurves.parquet`. Mesures valides : magnitude et erreur finies, sans marqueur `saturated`, `edge`, `bad_pixel`, `amp_glow` ni `trail` (`low_snr` et `contaminated` gardées : une éclipse peut faire passer l'étoile sous le seuil de SNR).
+
 Pour chaque étoile et chaque filtre (minimum `min_points` mesures valides) :
 - magnitude médiane, dispersion robuste (1,4826 × MAD), erreur médiane attendue ;
-- χ² réduit par rapport à une constante ;
-- indice **Stetson J** (paires de mesures proches dans le temps ; l'utilisateur alterne les filtres H/S ou O/S toutes les ~5 min, donc paires inter-filtres possibles) ;
+- χ² réduit par rapport à une constante (moyenne pondérée) ;
+- indice **Stetson J**, un par étoile, tous filtres ensemble : chaque mesure normalisée par rapport à la moyenne de son filtre ; paires chronologiques de mesures à moins de `stetson_pair_max_dt_min`, chaque mesure dans au plus une paire (l'utilisateur alterne les filtres H/S ou O/S toutes les ~5 min, donc paires inter-filtres) ; une mesure seule compte δ² − 1 (Stetson 1996) ;
 - rapport de von Neumann (1/η) — sensible aux variations lentes ;
-- amplitude intra-nuit et amplitude entre nuits, séparément.
+- amplitude intra-nuit (plus grand écart entre les centiles 95 et 5 d'une nuit) et amplitude entre nuits (plus grande médiane de nuit − plus petite), nuits d'au moins 5 mesures.
 
 Critère de candidature (configurable) :
-- dispersion robuste au-dessus de l'enveloppe « dispersion vs magnitude » : on ajuste la médiane glissante et sa dispersion, et une étoile est candidate si elle dépasse de `n_sigma_envelope` (défaut 5) ;
-- **et** variabilité confirmée par au moins un critère indépendant : plusieurs filtres, plusieurs nuits, ou Stetson J élevé.
-- Les variations visibles **uniquement entre sessions de niveau C** sont rétrogradées (« à confirmer »).
+- dispersion robuste au-dessus de l'enveloppe « dispersion vs magnitude » : médiane glissante sur les 50 étoiles voisines en magnitude et sa dispersion (1,4826 × MAD), en échelle linéaire, les dispersions de la fenêtre étant ramenées à la magnitude de l'étoile par les erreurs attendues ; une étoile est candidate si elle dépasse de `n_sigma_envelope` (défaut 5) ;
+- **et** variabilité confirmée par au moins un critère indépendant : un autre filtre à 3 σ au moins au-dessus de son enveloppe, deux nuits au moins à 3 σ au-dessus de l'enveloppe de la nuit, ou Stetson J ≥ 1.
+- Sont rétrogradées « à confirmer » (`to_confirm`) : les variations visibles **uniquement entre sessions de niveau C** (aucune nuit ne varie, et hors niveau C il reste moins de deux nuits ou leurs médianes s'accordent à 3 σ près) et les étoiles contaminées par une voisine dans l'ouverture pour plus de la moitié de leurs mesures.
+- Limite connue : une éclipse qui couvre moins d'environ un tiers des points change peu la dispersion robuste et n'est pas retenue ([#39](https://github.com/splanquart/varstar-pipeline/issues/39)).
+- Sorties : `results/variability.parquet` (toutes les étoiles × filtres, indices, enveloppe, statut), `results/candidates.csv` (candidates et étoiles à confirmer, une ligne par filtre, RA/Dec, raison en français), `results/detect.json` (réglages, enveloppes échantillonnées, compteurs).
 
 Pour chaque candidate : périodogramme de Lomb–Scargle (avertir sur les alias liés à l'échantillonnage nocturne et à la faible couverture), meilleure période si significative, courbe repliée.
 
@@ -146,6 +150,7 @@ Croisement **VSX** (VizieR `B/vsx/vsx`, rayon ~2 px ≈ 7″) : variable connue 
   masks/              BPM, amp glow
   photometry/raw_measurements.parquet   (une ligne par image et par étoile ; photometry.json, groups/ : cache par groupe)
   photometry/lightcurves.parquet         (toutes les étoiles, différentiel ; differential.json : ensemble, points zéro)
+  results/variability.parquet           (indices de toutes les étoiles × filtres ; detect.json : enveloppes, compteurs)
   results/candidates.csv
   results/known_variables.csv
   results/plots/      RMS-mag par filtre, qualité des images, courbes des candidates (brutes + repliées)

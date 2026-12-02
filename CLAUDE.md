@@ -50,12 +50,12 @@ Le reste à faire est découpé en issues GitHub, rangées par jalon (milestones
 - Tests par couche (`tests/domain`, `application`, `adapters`, `contracts`, `e2e`, `architecture`) ; couverture bloquante (domaine ≥ 90 %, application ≥ 85 %).
 
 ## Commandes
-Disponibles : `inventory`, `check`, `darks-todo`, `run` (étapes `inventory`, `check`, `masters`, `calibrate`, `astrometry`, `quality`, `catalog`, `photometry`, `differential`). Environnement : `.venv/` (installer avec `pip install -e .`). Tests Siril de bout en bout dans `tests/e2e/` (marqueur `siril`, sautés si `siril-cli` est absent).
+Disponibles : `inventory`, `check`, `darks-todo`, `run` (étapes `inventory`, `check`, `masters`, `calibrate`, `astrometry`, `quality`, `catalog`, `photometry`, `differential`, `detect`). Environnement : `.venv/` (installer avec `pip install -e .`). Tests Siril de bout en bout dans `tests/e2e/` (marqueur `siril`, sautés si `siril-cli` est absent).
 ```
 varstar inventory <dossier>            # inventaire + niveaux de calibration, sans rien calculer
 varstar check <dossier> [--headers-only] # contrôles qualité précoces (qa/qa.md), dès le lendemain d'une séance
 varstar run <dossier> [-c config.yaml] # pipeline complet
-varstar run <dossier> --from differential  # reprise à une étape
+varstar run <dossier> --from detect        # reprise à une étape
 varstar darks-todo <dossier>           # liste des darks manquants à refaire
 pytest                                  # tests unitaires + e2e « minisky » (mini-images synthétiques)
 pytest -m siril                         # seulement les tests qui appellent le vrai siril-cli (sautés s'il est absent)

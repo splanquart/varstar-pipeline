@@ -189,6 +189,16 @@ class DifferentialSettings:
 
 
 @dataclass(frozen=True)
+class DetectionSettings:
+    min_points: int                         # valid measures per star and filter
+    n_sigma_envelope: float                 # above the scatter–magnitude envelope by this many σ
+    stetson_pair_max_dt_min: float          # Stetson J: pairs of measures less than this apart (minutes)
+    require_independent_confirmation: bool  # other filter, several nights or high Stetson J
+    lomb_scargle: bool                      # periodogram of the candidates (issue #24)
+    vsx_match_radius_arcsec: float          # VSX cross-match (issue #24)
+
+
+@dataclass(frozen=True)
 class RuntimeSettings:
     processes: int
     log_level: str
@@ -198,7 +208,8 @@ TYPED_SECTIONS = {"paths": PathsSettings, "siril": SirilSettings, "inventory": I
                   "matching": MatchingSettings, "masters": MastersSettings, "masks": MasksSettings,
                   "qa": QASettings, "astrometry": AstrometrySettings, "quality": QualitySettings,
                   "catalog": CatalogSettings, "photometry": PhotometrySettings, "site": SiteSettings,
-                  "differential": DifferentialSettings, "runtime": RuntimeSettings}
+                  "differential": DifferentialSettings, "detection": DetectionSettings,
+                  "runtime": RuntimeSettings}
 
 
 @dataclass(frozen=True, eq=False)
@@ -216,6 +227,7 @@ class Settings:
     photometry: PhotometrySettings
     site: SiteSettings
     differential: DifferentialSettings
+    detection: DetectionSettings
     runtime: RuntimeSettings
     raw: Mapping[str, Any]                  # the merged configuration, as read (never modified)
 
@@ -274,6 +286,8 @@ def _section(name: str, cls: type, data: Mapping[str, Any]) -> Any:
         _check_site(values)
     if name == "differential":
         _check_differential(values)
+    if name == "detection":
+        _check_detection(values)
     if name == "quality":
         _check_quality(values)
     return cls(**values)
@@ -351,6 +365,14 @@ def _check_differential(v: dict[str, Any]) -> None:
                             "hors de ]0, 1]")
     if v["min_comparisons"] < 1:
         raise SettingsError("Configuration invalide : differential.min_comparisons doit valoir au moins 1")
+
+
+def _check_detection(v: dict[str, Any]) -> None:
+    if v["min_points"] < 3:
+        raise SettingsError("Configuration invalide : detection.min_points doit valoir au moins 3")
+    for key in ("n_sigma_envelope", "stetson_pair_max_dt_min", "vsx_match_radius_arcsec"):
+        if not v[key] > 0:
+            raise SettingsError(f"Configuration invalide : detection.{key} = {v[key]:g} doit être positif")
 
 
 ENGINES = ("internal",)
