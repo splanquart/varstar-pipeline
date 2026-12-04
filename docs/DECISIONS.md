@@ -291,6 +291,40 @@ Réglage sur les 170 images de 2021 (recherche seule, toutes les images résolue
 
 Résultat sur sept06 (29 images retenues, 25 s pour les étapes `quality` à `differential`) : traînées sur **2 images S sur 19** (02 h 36 et 03 h 51, jusqu'à 3 140 px), aucune en H. **79 mesures** marquées `trail` : 37 dans l'ouverture et 42 dans l'anneau seulement. Après un point zéro par image, les mesures touchées dans l'ouverture sont **plus brillantes de 0,041 mag** en médiane, contre 0,018 mag pour celles touchées dans l'anneau seulement. 8 % des mesures touchées dans l'ouverture dépassent 3 σ, contre 1,9 % des mesures non marquées. Les comparaisons passent de 1 007 à 1 005 en S et restent 886 en H : les mesures touchées ne servent plus au point zéro de leur image.
 
+**D25 — Détection de variabilité : enveloppe de la dispersion robuste, confirmation indépendante, contamination à confirmer (issue #23, 02/12/2026).**
+Choix validés par l'utilisateur avant de coder ([commentaire sur l'issue #23](https://github.com/splanquart/varstar-pipeline/issues/23#issuecomment-7338439723)) ; code dans `domain/detection.py`, étape `detect` (`application/detect.py`) :
+- **Mesures valides** : on écarte `saturated`, `edge`, `bad_pixel`, `amp_glow` et `trail`. On garde `low_snr`, parce qu'une éclipse peut faire passer l'étoile sous le seuil, et `contaminated`, qui est compté (voir plus bas).
+- **Indices par étoile et filtre** (au moins `detection.min_points` mesures valides) :
+  - magnitude médiane, dispersion robuste (1,4826 × MAD), erreur attendue (médiane des erreurs) ;
+  - χ² réduit (moyenne pondérée) et 1/η de von Neumann (ordre chronologique) ;
+  - amplitude intra-nuit : plus grand écart entre les centiles 95 et 5 d'une nuit ;
+  - amplitude entre nuits : plus grande médiane de nuit − plus petite ;
+  - nuits d'au moins 5 mesures.
+- **Stetson J** : un J par étoile, tous filtres ensemble. Chaque mesure est normalisée par rapport à la moyenne pondérée de son filtre. Les paires sont prises dans l'ordre chronologique, à au plus `stetson_pair_max_dt_min`, chaque mesure servant au plus une fois (les chaînes sont coupées en (1, 2), (3, 4)…). Une mesure seule compte δ² − 1 (Stetson 1996). Sur sept06, avec l'alternance H, S, S, presque toutes les paires sont inter-filtres ; le 99ᵉ centile des étoiles non contaminées est à 0,56. Mesuré par rapport à la moyenne de toutes les nuits, J grandit aussi avec un saut entre deux nuits : il confirme une variation mais ne prouve pas qu'elle est intra-nuit.
+- **Enveloppe** par filtre : médiane glissante de la dispersion robuste sur les 50 étoiles voisines en magnitude (fenêtre de rang, décalée aux extrémités pour garder sa taille), largeur 1,4826 × MAD dans la fenêtre, échelle linéaire. À 5 σ, l'échelle log ne gardait que 2 étoiles sur sept06, contre 24 en linéaire.
+  - Ajout en cours de route : dans la fenêtre, chaque dispersion est **ramenée à la magnitude de l'étoile** par les erreurs attendues (médiane et MAD de dispersion / erreur attendue, multipliées par l'erreur attendue de l'étoile). Sans cela, la fenêtre des étoiles les plus faibles ne contient que des étoiles plus brillantes, et sur une série simulée de 200 étoiles constantes, des étoiles de G ≈ 14 sortaient à plus de 5 σ. Avec la correction, plus aucune sur 10 séries simulées ; sur sept06, les compteurs ne bougent presque pas (H : 16 → 18 au-dessus, S : 26 → 24).
+- **Confirmation indépendante** (constantes du domaine, hors configuration) : un autre filtre à au moins 3 σ au-dessus de son enveloppe, ou au moins 3 σ au-dessus de l'enveloppe de la nuit (même règle, nuit par nuit) dans au moins deux nuits, ou Stetson J ≥ 1. Sans confirmation, l'étoile est `unconfirmed` et reste seulement dans `variability.parquet`.
+- **À confirmer** (`to_confirm`, avec la raison) :
+  - variation visible seulement entre sessions de niveau C : l'étoile a des mesures de niveau C, aucune nuit ne varie, et hors niveau C il reste moins de deux nuits ou leurs médianes s'accordent à 3 σ près (erreur d'une médiane : 1,2533 × max(dispersion, erreur) / √n) ;
+  - contaminée par une voisine **dans l'ouverture** pour plus de la moitié de ses mesures. La SPEC ne prévoyait « à confirmer » que pour le niveau C. Mais sur sept06, 15 des 24 étoiles au-dessus de l'enveloppe sont dans ce cas : ce sont des mélanges qui suivent le seeing, varient dans les deux filtres et ont un J élevé, donc ils passent les confirmations.
+- **Sorties** :
+  - `results/variability.parquet` : toutes les étoiles × filtres, indices, enveloppe, excès, statut, codes de confirmation et de doute, raison ;
+  - `results/candidates.csv` : candidates puis étoiles à confirmer, une ligne par filtre, RA/Dec de `catalog/stars.csv` ;
+  - `results/detect.json`.
+
+  Pas de cache par groupe : l'étape est refaite quand l'empreinte de `differential` ou un réglage change (environ 1 s pour une nuit).
+- `detection.lomb_scargle` et `detection.vsx_match_radius_arcsec` sont lues, mais ne serviront qu'avec #24.
+- **Limite connue** : une éclipse qui couvre moins d'environ un tiers des points d'une étoile change peu la MAD. Sur série simulée, 40 min sur 150 donnent 3 σ seulement, même à 0,3 mag de profondeur, alors que χ² ≈ 100 et J ≈ 8. Une éclipse de 54 min ou plus sort. Suite : [#39](https://github.com/splanquart/varstar-pipeline/issues/39).
+
+Résultat sur sept06 (177 598 mesures, dont 154 967 valides ; 3 470 étoiles en H et 5 625 en S avec au moins 10 points ; environ 1 s) :
+- au-dessus de l'enveloppe : 18 étoiles en H, 24 en S ;
+- **1 candidate**, Gaia DR3 219282377095134336 (G 11,9) : baisse lente d'environ 0,2 mag sur la nuit, dans les deux filtres, J = 2,06, sans lien avec le seeing ;
+- **17 à confirmer**, toutes contaminées dans l'ouverture ;
+- **13 sans confirmation** ;
+- étoiles constantes : dispersion / erreur attendue ≈ 1, J médian ≈ 0, 1/η médian ≈ 0,5, comme attendu pour un bruit blanc.
+
+Mesures écartées : 11 584 `amp_glow`, 9 641 `bad_pixel`, 1 736 `saturated`, 760 `edge`, 79 `trail` (une mesure peut en avoir plusieurs).
+
 ## Questions ouvertes (à confirmer par l'utilisateur ; défauts entre crochets)
 
 **Q3 — Flats de aout31 pris le 29/08.** Montage inchangé jusqu'au 01/09 ?

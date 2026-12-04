@@ -475,6 +475,15 @@ def test_run_differential(siril_run):
     assert load(wd / "provenance.json")["steps"]["differential"]["filters"]["H"]["n_rejected"] == 6
 
 
+@pytest.mark.siril
+def test_run_detect(siril_run):
+    """SPEC §4.9 on minisky: no light curve (every frame rejected by D1), the step says why and goes on."""
+    res, wd, _, _ = siril_run
+    assert "Détection de variabilité : non faite — courbes de lumière absentes ou vides" in res.output
+    assert not (wd / "results" / "candidates.csv").exists()
+    assert "Étapes suivantes pas encore disponibles : report" in res.output
+
+
 def differential_summary(wd: Path) -> dict:
     """differential.json without its fingerprint (a hash of floats)."""
     s = load(wd / "photometry" / "differential.json")

@@ -64,7 +64,7 @@ def run(source: Path = SourceArg, config: Optional[Path] = ConfigOpt, workdir: O
         filters: Optional[str] = typer.Option(None, "--filters", help="ex. H,S"),
         force: bool = typer.Option(False, "--force", help="Ignorer les caches de l'espace de travail")) -> None:
     """Pipeline complet (étapes disponibles : inventory, check, masters, calibrate, astrometry, quality, catalog,
-    photometry, differential)."""
+    photometry, differential, detect)."""
     cfg = settings(config)
     wd = bootstrap.resolve_workdir(source, cfg, workdir)
     split = lambda s: [x.strip() for x in s.split(",") if x.strip()] if s else None  # noqa: E731
@@ -127,6 +127,16 @@ def run(source: Path = SourceArg, config: Optional[Path] = ConfigOpt, workdir: O
                    f"comparaison {comps or '—'} → {wd / 'photometry' / 'lightcurves.parquet'}")
         if dif["known_variables"]["note"]:
             typer.echo(f"  Note : {dif['known_variables']['note']}")
+    det = summary.get("detect")
+    if det and det.get("error"):
+        typer.echo(f"Détection de variabilité : non faite — {det['error']}", err=True)
+    elif det:
+        above = ", ".join(f"{f} {r.get('n_above', 0)}/{r['n_stars']}" for f, r in det["filters"].items())
+        typer.echo(f"Détection de variabilité : {det['n_candidates']} candidate(s), {det['n_to_confirm']} à "
+                   f"confirmer, {det['n_unconfirmed']} sans confirmation ; au-dessus de l'enveloppe "
+                   f"{above or '—'} → {wd / 'results' / 'candidates.csv'}")
+        for note in det["notes"]:
+            typer.echo(f"  Note : {note}")
     for d in summary.get("qa", {}).get("header", []) + summary.get("qa", {}).get("raw", []) + (
             cal.get("qa", []) if cal else []) + (ast.get("qa", []) if ast else []) + (
             qual.get("qa", []) if qual else []) + (dif.get("qa", []) if dif else []):

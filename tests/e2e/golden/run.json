@@ -1936,6 +1936,7 @@
     "  différentiel S : 5 image(s), 10 étoile(s) …",
     "  variables connues VSX non exclues de l'ensemble (croisement VSX : issue #24) ; une variable qui varie dans les données en sort par sa dispersion anormale",
     "  0 mesure(s), 0/11 image(s) gardée(s) → photometry/lightcurves.parquet",
+    "  détection impossible : courbes de lumière absentes ou vides (photometry/lightcurves.parquet : relancer l'étape « differential »)",
     "Masters : 7 — rapport <TMP>/work_run/masters/masters.md",
     "Images calibrées : 12 (0 groupe(s) déjà à jour) → <TMP>/work_run/calibrated",
     "Astrométrie : 12/12 image(s) résolue(s) (catalogue fichier catalog.csv) — rapport <TMP>/work_run/astrometry/astrometry.md",
@@ -1944,6 +1945,7 @@
     "Photométrie : 110 mesure(s) sur 11 image(s), 1 image(s) exclue(s) ; marquées : 110 (saturées 0, bord 0, pixel défectueux 0, amp glow 0, contaminées 110, SNR faible 0, traînées 10) → <TMP>/work_run/photometry/raw_measurements.parquet",
     "Photométrie différentielle : 0 mesure(s), 0/11 image(s) gardée(s), étoiles de comparaison H 0, S 0 → <TMP>/work_run/photometry/lightcurves.parquet",
     "  Note : variables connues VSX non exclues de l'ensemble (croisement VSX : issue #24) ; une variable qui varie dans les données en sort par sa dispersion anormale",
+    "Détection de variabilité : non faite — courbes de lumière absentes ou vides (photometry/lightcurves.parquet : relancer l'étape « differential »)",
     "  Contrôle H1 : 1 fichier(s) rangé(s) dans un dossier qui contredit l'en-tête (l'en-tête fait foi)",
     "  Contrôle H2 : OFFSET absent de tous les en-têtes : impossible de vérifier que darks et lights ont le même offset (seul le contrôle P1 sur les pixels peut le voir)",
     "  Contrôle P9 : darks 300 s, nuit(s) du 09/09 (s2) : capteur à -5.0 °C contre -12.0 °C les autres nuits (ΔT = +7.0 °C) → niveau +12.5 ADU (518.5 contre 506.0 ADU), bruit 9.18 contre 5.97 ADU : courant d'obscurité plus fort (température), pas une fuite de lumière ni un saut d'offset. Ces darks ne sont appariés qu'à des lights à la même température",
@@ -1956,6 +1958,6 @@
     "Contrôles qualité : <TMP>/work_run/qa/qa.md",
     "  Avertissement : masque BPM, niveau local du flat : blocs de 16 px au lieu de 32 px (masks.flat_local_block_px) pour garder au moins 4 blocs par côté sur une image de 96×64 px",
     "  Avertissement : masque d'amp glow : blocs de 16 px au lieu de 64 px (masks.amp_glow_block_px) pour garder au moins 4 blocs par côté sur une image de 96×64 px",
-    "Étapes suivantes pas encore disponibles : detect, report"
+    "Étapes suivantes pas encore disponibles : report"
   ]
 }

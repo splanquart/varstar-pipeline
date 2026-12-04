@@ -282,3 +282,62 @@ def measurement_table(filters: dict[str, dict[str, Any]] | None = None) -> dict[
                     trail_zone=np.full(n, None, dtype=object), flagged=flagged)
         parts.append(cols)
     return {k: np.concatenate([p[k] for p in parts]) for k in parts[0]}
+
+
+# --------------------------------------------------------------------------- variability detection
+
+LC_JD0 = 2459464.45            # 2021-09-06 ≈ 22:48 UTC
+
+
+def simulate_lightcurves(n_stars: int = 200, nights: tuple[tuple[str, str, int], ...] = (("2021-09-06", "A", 30),),
+                         bands: tuple[str, ...] = ("H", "S", "S"), *, seed: int = 1, cadence_min: float = 5.0,
+                         signal: dict[int, Callable[[np.ndarray, np.ndarray, np.ndarray], np.ndarray]] | None = None,
+                         contaminated: tuple[int, ...] = (),
+                         flags: dict[str, Callable[[np.ndarray, np.ndarray], np.ndarray]] | None = None,
+                         ) -> dict[str, np.ndarray]:
+    """Columns of lightcurves.parquet (SPEC §4.8 output) for the « detect » step.
+
+    ``nights``: (session, calibration level, frames); one frame every ``cadence_min`` minutes, the
+    filters in turn (``bands``, e.g. H, S, S as the reference data). Stars 0–4 have G 11.0–11.4 (the
+    usual test variables), the others G 9–14 at random; error 3 mmag + 4 mmag × 10^(0.4 (G − 10)).
+    ``signal[s](t, night_index, band)``: variation of star s (mag); ``contaminated``: stars contaminated
+    in the aperture; ``flags[name](star, frame)``: other flags (boolean arrays).
+    """
+    rng = np.random.default_rng(seed)
+    g = rng.uniform(9.0, 14.0, n_stars)
+    g[:5] = 11.0 + 0.1 * np.arange(min(5, n_stars))
+    err = 0.003 + 0.004 * 10 ** (0.4 * (g - 10.0))
+    rows_star, rows_frame, rows_t, rows_band, rows_night, rows_session, rows_level = [], [], [], [], [], [], []
+    frame = 0
+    for k, (session, level, n) in enumerate(nights):
+        for i in range(n):
+            t = LC_JD0 + k + i * cadence_min / 1440.0
+            rows_star.append(np.arange(n_stars))
+            rows_frame.append(np.full(n_stars, frame))
+            rows_t.append(np.full(n_stars, t))
+            rows_band.append(np.full(n_stars, bands[i % len(bands)], dtype=object))
+            rows_night.append(np.full(n_stars, k))
+            rows_session.append(np.full(n_stars, session, dtype=object))
+            rows_level.append(np.full(n_stars, level, dtype=object))
+            frame += 1
+    star, fr, t = np.concatenate(rows_star), np.concatenate(rows_frame), np.concatenate(rows_t)
+    band, night = np.concatenate(rows_band), np.concatenate(rows_night)
+    mag = g[star] - 25.0 + rng.normal(0, err[star])          # instrumental scale: any constant
+    for s, f in (signal or {}).items():
+        sel = star == s
+        mag[sel] += f(t[sel], night[sel], band[sel])
+    n = star.size
+    cont = np.isin(star, list(contaminated))
+    cols = {"group": np.array([f"{s}_{b}_300s" for s, b in zip(np.concatenate(rows_session), band)], dtype=object),
+            "session": np.concatenate(rows_session), "filter": band, "level": np.concatenate(rows_level),
+            "segment_id": np.array([f"{s}/1" for s in np.concatenate(rows_session)], dtype=object),
+            "calibrated": np.array([f"/work/calibrated/{i:04d}.fits" for i in fr], dtype=object),
+            "source_id": np.array([str(1000 + s) for s in star], dtype=object), "g": g[star],
+            "bp_rp": np.full(n, 0.9), "jd_utc": t - 0.0008, "bjd_tdb": t, "mag": mag, "mag_err": err[star],
+            "snr": 1.0857 / err[star], "contaminated": cont,
+            "contamination_zone": np.array(["aperture" if c else None for c in cont], dtype=object)}
+    for name in ("saturated", "edge", "bad_pixel", "amp_glow", "low_snr", "trail"):
+        cols[name] = np.asarray(flags[name](star, fr), bool) if flags and name in flags else np.zeros(n, bool)
+    cols["flagged"] = cont | np.any([cols[f] for f in ("saturated", "edge", "bad_pixel", "amp_glow", "low_snr",
+                                                       "trail")], axis=0)
+    return cols

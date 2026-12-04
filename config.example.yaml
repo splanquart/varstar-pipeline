@@ -149,13 +149,13 @@ differential:                    # SPEC §4.8 : magnitudes différentielles par 
   min_frame_fraction: 0.8        # comparaison : mesurable (non marquée, SNR ≥ photometry.min_snr) dans 80 % des images du segment
   min_comparisons: 10            # moins d'étoiles de comparaison sur une image → image rejetée
 
-detection:
-  min_points: 10
-  n_sigma_envelope: 5.0
-  stetson_pair_max_dt_min: 15
-  require_independent_confirmation: true
-  lomb_scargle: true
-  vsx_match_radius_arcsec: 7.0
+detection:                       # SPEC §4.9 : indices de variabilité et candidates (DECISIONS D25)
+  min_points: 10                 # mesures valides au moins, par étoile et par filtre
+  n_sigma_envelope: 5.0          # candidate : dispersion au-dessus de l'enveloppe dispersion–magnitude de 5 σ…
+  stetson_pair_max_dt_min: 15    # Stetson J : paires de mesures à moins de 15 min (filtres différents possibles)
+  require_independent_confirmation: true   # … et confirmée : autre filtre, deux nuits ou Stetson J ≥ 1
+  lomb_scargle: true             # périodogramme des candidates (issue #24)
+  vsx_match_radius_arcsec: 7.0   # croisement VSX (issue #24)
 
 runtime:
   processes: 6
