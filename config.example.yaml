@@ -151,7 +151,7 @@ differential:                    # SPEC §4.8 : magnitudes différentielles par 
 
 detection:                       # SPEC §4.9 : indices de variabilité et candidates (DECISIONS D25)
   min_points: 10                 # mesures valides au moins, par étoile et par filtre
-  n_sigma_envelope: 5.0          # candidate : dispersion au-dessus de l'enveloppe dispersion–magnitude de 5 σ…
+  n_sigma_envelope: 5.0          # candidate : dispersion ou plage 5–95 % au-dessus de son enveloppe de 5 σ…
   stetson_pair_max_dt_min: 15    # Stetson J : paires de mesures à moins de 15 min (filtres différents possibles)
   require_independent_confirmation: true   # … et confirmée : autre filtre, deux nuits ou Stetson J ≥ 1
   lomb_scargle: true             # périodogramme des candidates (issue #24)

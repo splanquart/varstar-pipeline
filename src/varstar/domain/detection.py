@@ -14,15 +14,20 @@ Choices validated before coding (issue #23, DECISIONS D25):
 - **Stetson J** (Stetson 1996), one per star, every filter together: each measure is normalised
   against the weighted mean of its own filter, ``δ = √(n/(n−1)) (m − m̄)/σ``; in time order,
   consecutive measures less than ``pair_max_dt`` apart are paired (each measure in at most one pair,
-  pairs across filters allowed), ``P = δᵢ δⱼ``; a measure left alone gives ``P = δ² − 1``;
-  ``J = mean(sgn P √|P|)``.
+  pairs across filters allowed), ``P = δᵢ δⱼ``, ``J = mean(sgn P √|P|)`` over the pairs only (a
+  measure left alone is not counted, issue #39: alone, one bad point made J large).
 - **Envelope** per filter: robust scatter against median magnitude, running median over the
   ``ENVELOPE_WINDOW`` stars nearest in magnitude (rank window), width 1.4826 × MAD in the same
   window, linear scale; inside the window the scatters are brought to the magnitude of the star
-  through the expected errors (see ``envelope``). Excess = (scatter − median) / width; above the
-  envelope at ``n_sigma``.
-- **Independent confirmation**: another filter at least ``CONFIRM_SIGMA`` above its envelope; or at
-  least ``CONFIRM_SIGMA`` above the envelope of the night (same rule, night by night) in two nights
+  through the expected errors (see ``envelope``). Excess = (scatter − median) / width.
+- **Range** (issue #39): the robust scatter ignores a short eclipse (a quarter of the points hardly
+  moves the MAD). The range between the 5th and 95th percentiles of the measures gets the same
+  envelope; a star is above the envelope when its scatter **or** its range exceeds it by ``n_sigma``.
+  A single outlier also widens the range, but it is neither repeated in another filter nor
+  correlated in time: the independent confirmation keeps it out.
+- **Independent confirmation**: another filter at least ``CONFIRM_SIGMA`` above its envelope (scatter
+  or range; not for a star above the envelope through its range only, where a bad point in one filter
+  and noise in the other would be enough: issue #39); or at least ``CONFIRM_SIGMA`` above the envelopes of the night (scatter or range) (same rule, night by night) in two nights
   or more; or Stetson J ≥ ``HIGH_STETSON_J``.
 - **To confirm** (``to_confirm``) instead of ``candidate``:
   - variation seen only between sessions of level C: the star has level-C measures, no night shows
@@ -45,7 +50,7 @@ from numpy.lib.stride_tricks import sliding_window_view
 
 from .settings import DetectionSettings
 
-DETECTION_VERSION = 1
+DETECTION_VERSION = 2              # 2: range of the measures as a second index (issue #39)
 EXCLUDED_FLAGS = ("saturated", "edge", "bad_pixel", "amp_glow", "trail")
 ENVELOPE_WINDOW = 50              # stars nearest in magnitude
 MIN_ENVELOPE_STARS = 10           # fewer stars (filter or night): no envelope
@@ -162,12 +167,17 @@ def inverse_von_neumann(mag: np.ndarray, t: np.ndarray, gid: np.ndarray, n: int)
 
 def stetson_j(star: np.ndarray, band: np.ndarray, t: np.ndarray, mag: np.ndarray, err: np.ndarray,
               max_dt_days: float) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Stetson J per star (all bands together, pairs across bands allowed).
+    """Stetson J per star over the pairs of measures (all bands together, pairs across bands allowed).
 
     Returns the star ids (sorted), J and the number of pairs. Each measure is normalised against the
     weighted mean of its own band (a band with a single measure is left out). In time order, a
     measure is paired with the next one when they are less than ``max_dt_days`` apart and the
-    previous measure did not take it already (greedy, chains are split (0, 1), (2, 3) …)."""
+    previous measure did not take it already (greedy, chains are split (0, 1), (2, 3) …).
+    ``J = mean(sgn P √|P|)`` with ``P = δᵢ δⱼ`` over the pairs only; NaN without any pair.
+
+    Stetson (1996) also counts each measure left alone, as ``δ² − 1``: one bad point left alone
+    then makes J large by itself (issue #39, sept06). Over the pairs only, a single bad point is
+    multiplied by a normal neighbour and J stays small."""
     sb, nsb, _ = codes(star, band)
     counts = np.bincount(sb, minlength=nsb)
     keep = counts[sb] > 1
@@ -188,19 +198,13 @@ def stetson_j(star: np.ndarray, band: np.ndarray, t: np.ndarray, mag: np.ndarray
     k = np.arange(s.size) - run_start
     first = np.zeros(s.size, bool)
     first[:-1] = link & (k[:-1] % 2 == 0)
-    second = np.zeros(s.size, bool)
-    second[1:] = first[:-1]
-    single = ~first & ~second
     idx_first = np.flatnonzero(first)
-    p_pair = d[idx_first] * d[idx_first + 1]
-    p_single = d[single] ** 2 - 1.0
-    term_sid = np.concatenate([s[idx_first], s[single]])
-    p = np.concatenate([p_pair, p_single])
+    p = d[idx_first] * d[idx_first + 1]
     n_ids = ids.size
-    total = np.bincount(term_sid, weights=np.sign(p) * np.sqrt(np.abs(p)), minlength=n_ids)
-    n_terms = np.bincount(term_sid, minlength=n_ids)
+    total = np.bincount(s[idx_first], weights=np.sign(p) * np.sqrt(np.abs(p)), minlength=n_ids)
     pairs = np.bincount(s[idx_first], minlength=n_ids)
-    return ids, total / n_terms, pairs
+    with np.errstate(divide="ignore", invalid="ignore"):
+        return ids, np.where(pairs > 0, total / pairs, np.nan), pairs
 
 
 # =========================================================================== envelope
@@ -303,7 +307,8 @@ class LightCurves:
 
 VARIABILITY_COLUMNS = ("source_id", "filter", "g", "bp_rp", "n_points", "n_nights", "levels", "mag_median",
                        "scatter", "expected_err", "chi2_red", "inv_eta", "stetson_j", "stetson_pairs",
-                       "amp_intra", "amp_inter", "envelope", "envelope_width", "excess", "above_envelope",
+                       "amp_intra", "amp_inter", "envelope", "envelope_width", "excess", "spread", "spread_envelope",
+                       "spread_excess", "above_envelope",
                        "n_variable_nights", "contaminated_fraction", "status", "confirmations", "doubts", "reason")
 
 
@@ -330,7 +335,7 @@ class _Nights:
     median: np.ndarray
     median_err: np.ndarray
     amplitude: np.ndarray
-    excess: np.ndarray           # above the night envelope (NaN without one)
+    excess: np.ndarray           # above the night envelopes, scatter or range, the larger (NaN without one)
 
 
 def _night_stats(lc: LightCurves, sf: np.ndarray) -> _Nights:
@@ -349,8 +354,9 @@ def _night_stats(lc: LightCurves, sf: np.ndarray) -> _Nights:
         for night in np.unique(nights.night[band == b]):
             sel = (band == b) & (nights.night == night)
             env = envelope(nights.median[sel], scat[ok][sel], err[ok][sel])
-            if env is not None:
-                nights.excess[sel] = env.excess(scat[ok][sel])
+            spread = envelope(nights.median[sel], nights.amplitude[sel], err[ok][sel])
+            if env is not None and spread is not None:
+                nights.excess[sel] = np.fmax(env.excess(scat[ok][sel]), spread.excess(nights.amplitude[sel]))
     return nights
 
 
@@ -379,6 +385,8 @@ def detect(lc: LightCurves, c: DetectionCriteria) -> DetectionResult:
     star, band = lc.star[first], lc.band[first]
     counts = np.bincount(sf, minlength=n)
     med, scatter = group_robust_sigma(lc.mag, sf, n)
+    spread = (group_quantile(lc.mag, sf, n, AMPLITUDE_PERCENTILES[1])
+              - group_quantile(lc.mag, sf, n, AMPLITUDE_PERCENTILES[0]))
     expected = group_median(lc.err, sf, n)
     chi2 = reduced_chi2(lc.mag, lc.err, sf, n)
     ieta = inverse_von_neumann(lc.mag, lc.t, sf, n)
@@ -400,7 +408,7 @@ def detect(lc: LightCurves, c: DetectionCriteria) -> DetectionResult:
     n_var_nights = np.bincount(nights.sf, weights=(nights.excess >= CONFIRM_SIGMA).astype(float),
                                minlength=n).astype(int)
 
-    centre, width = np.full(n, np.nan), np.full(n, np.nan)
+    centre, width, spread_centre, spread_width = (np.full(n, np.nan) for _ in range(4))
     filters: dict[str, dict[str, Any]] = {}
     for b in sorted(set(band.tolist())):
         sel = band == b
@@ -410,10 +418,17 @@ def detect(lc: LightCurves, c: DetectionCriteria) -> DetectionResult:
                          f"(au moins {MIN_ENVELOPE_STARS})")
             filters[b] = {"n_stars": int(np.count_nonzero(sel)), "envelope": []}
             continue
+        env_spread = envelope(med[sel], spread[sel], expected[sel])    # same stars: never None here
         centre[sel], width[sel] = env.centre, env.width
-        filters[b] = {"n_stars": int(np.count_nonzero(sel)), "envelope": envelope_profile(med[sel], env)}
+        spread_centre[sel], spread_width[sel] = env_spread.centre, env_spread.width  # type: ignore[union-attr]
+        filters[b] = {"n_stars": int(np.count_nonzero(sel)), "envelope": envelope_profile(med[sel], env),
+                      "spread_envelope": envelope_profile(med[sel], env_spread)}  # type: ignore[arg-type]
     excess = (scatter - centre) / width
-    above = np.nan_to_num(excess, nan=-np.inf) >= c.n_sigma
+    spread_excess = (spread - spread_centre) / spread_width
+    best = np.fmax(excess, spread_excess)
+    index = np.where(np.nan_to_num(spread_excess, nan=-np.inf) > np.nan_to_num(excess, nan=-np.inf), "plage",
+                     "dispersion")
+    above = np.nan_to_num(best, nan=-np.inf) >= c.n_sigma
 
     status = np.full(n, NONE, dtype=object)
     confirmations = np.full(n, "", dtype=object)
@@ -421,8 +436,8 @@ def detect(lc: LightCurves, c: DetectionCriteria) -> DetectionResult:
     reason = np.full(n, "", dtype=object)
     for s in np.unique(star[above]):
         rows = np.flatnonzero(star == s)
-        st, conf, doubt, why = _decide(rows, band, excess, above, n_var_nights, stetson, contaminated, levels,
-                                       nights, c)
+        st, conf, doubt, why = _decide(rows, band, best, index, excess, above, n_var_nights, stetson,
+                                       contaminated, levels, nights, c)
         status[rows], confirmations[rows], doubts[rows], reason[rows] = st, conf, doubt, why
 
     for b, f in filters.items():
@@ -436,7 +451,8 @@ def detect(lc: LightCurves, c: DetectionCriteria) -> DetectionResult:
                 "n_points": counts, "n_nights": n_nights, "levels": levels, "mag_median": med, "scatter": scatter,
                 "expected_err": expected, "chi2_red": chi2, "inv_eta": ieta, "stetson_j": stetson,
                 "stetson_pairs": stetson_pairs, "amp_intra": amp_intra, "amp_inter": amp_inter, "envelope": centre,
-                "envelope_width": width, "excess": excess, "above_envelope": above,
+                "envelope_width": width, "excess": excess, "spread": spread, "spread_envelope": spread_centre,
+                "spread_excess": spread_excess, "above_envelope": above,
                 "n_variable_nights": n_var_nights, "contaminated_fraction": contaminated, "status": status,
                 "confirmations": confirmations, "doubts": doubts, "reason": reason}
     return DetectionResult(rows_out, filters, notes, len(lc), lc.n_rows)
@@ -451,15 +467,20 @@ def _levels(level: np.ndarray, sf: np.ndarray, n: int) -> np.ndarray:
     return np.array([",".join(sorted(f)) for f in found], dtype=object)
 
 
-def _decide(rows: np.ndarray, band: np.ndarray, excess: np.ndarray, above: np.ndarray, n_var_nights: np.ndarray,
-            stetson: np.ndarray, contaminated: np.ndarray, levels: np.ndarray, nights: _Nights,
-            c: DetectionCriteria) -> tuple[str, str, str, str]:
-    """Status, confirmations and doubts (codes), French reason of a star above the envelope in one filter or more."""
+def _decide(rows: np.ndarray, band: np.ndarray, excess: np.ndarray, index: np.ndarray, scatter_excess: np.ndarray,
+            above: np.ndarray, n_var_nights: np.ndarray, stetson: np.ndarray, contaminated: np.ndarray,
+            levels: np.ndarray, nights: _Nights, c: DetectionCriteria) -> tuple[str, str, str, str]:
+    """Status, confirmations and doubts (codes), French reason of a star above the envelope in one filter or more.
+
+    ``excess``: the larger of the scatter and range excesses, ``index``: which one (« dispersion », « plage »).
+    A star above the envelope through its range only is confirmed by Stetson J or several nights, not
+    by another filter (a single bad point widens the range of one filter)."""
     up = [r for r in rows if above[r]]
-    what = ", ".join(f"{band[r]} {excess[r]:.1f} σ" for r in up)
+    what = ", ".join(f"{band[r]} {excess[r]:.1f} σ ({index[r]})" for r in up)
+    range_only = not any(scatter_excess[r] >= c.n_sigma for r in rows)
     conf, details = [], []
     others = [r for r in rows if excess[r] >= CONFIRM_SIGMA and not above[r]]
-    if len(up) >= 2 or others:
+    if not range_only and (len(up) >= 2 or others):
         conf.append(CONFIRM_FILTERS)
         details.append("plusieurs filtres" + (" (" + ", ".join(f"{band[r]} {excess[r]:.1f} σ" for r in others) + ")"
                                               if others else ""))
@@ -473,7 +494,8 @@ def _decide(rows: np.ndarray, band: np.ndarray, excess: np.ndarray, above: np.nd
         details.append(f"Stetson J {j:.2f}")
     text = f"au-dessus de l'enveloppe : {what}"
     if not conf and c.require_confirmation:
-        return UNCONFIRMED, "", "", f"{text} ; sans confirmation indépendante"
+        need = " (plage seule : Stetson J ou plusieurs nuits exigés)" if range_only else ""
+        return UNCONFIRMED, "", "", f"{text} ; sans confirmation indépendante{need}"
     text += f" ; confirmée : {', '.join(details)}" if conf else " ; confirmation non exigée"
 
     doubts: dict[str, str] = {}
