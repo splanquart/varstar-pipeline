@@ -103,8 +103,9 @@ def test_reference_differential_sept06():
 @pytest.mark.skipif(not (WORKDIR / "photometry" / "lightcurves.parquet").exists(),
                     reason="photométrie différentielle sept06 pas encore faite")
 def test_reference_detect_sept06():
-    """M5 acceptance (#23): indices for every star with 10 valid points per filter; a handful of stars above
-    the envelope (≈ 0.5 %), the blends of the aperture set aside as « à confirmer »."""
+    """M5 acceptance (#23, #39): indices for every star with 10 valid points per filter; a handful of stars
+    above the envelope (≈ 1 %), the blends of the aperture set aside as « à confirmer », the stars above
+    through a single bad point (range only, no Stetson J) left unconfirmed."""
     import pandas as pd
     from varstar.cli.bootstrap import run_pipeline
     cfg = load_settings(CONFIG)
@@ -112,12 +113,13 @@ def test_reference_detect_sept06():
     det = summary["detect"]
     assert det["filters"]["H"]["n_stars"] > 3000 and det["filters"]["S"]["n_stars"] > 5000
     for f in det["filters"].values():
-        assert 0 < f["n_above"] < 0.01 * f["n_stars"]
+        assert 0 < f["n_above"] < 0.02 * f["n_stars"]                    # scatter or range (#39)
     assert det["n_candidates"] >= 1 and det["to_confirm_reasons"]["contamination"] == det["n_to_confirm"]
     v = pd.read_parquet(WORKDIR / "results" / "variability.parquet")
     assert len(v) == det["n_star_filters"] and (v["n_points"] >= 10).all()
     const = v[v["status"] == ""]
     assert 0.8 < (const["scatter"] / const["expected_err"]).median() < 1.3
     assert abs(const["stetson_j"].median()) < 0.05 and 0.4 < const["inv_eta"].median() < 0.6
+    assert det["n_candidates"] <= 3                                       # 1 on 2026-12-04
     c = pd.read_csv(WORKDIR / "results" / "candidates.csv")
     assert set(c["status"]) <= {"candidate", "to_confirm"} and c["ra"].notna().all()

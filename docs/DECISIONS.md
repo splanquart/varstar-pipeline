@@ -314,7 +314,7 @@ Choix validés par l'utilisateur avant de coder ([commentaire sur l'issue #23](h
 
   Pas de cache par groupe : l'étape est refaite quand l'empreinte de `differential` ou un réglage change (environ 1 s pour une nuit).
 - `detection.lomb_scargle` et `detection.vsx_match_radius_arcsec` sont lues, mais ne serviront qu'avec #24.
-- **Limite connue** : une éclipse qui couvre moins d'environ un tiers des points d'une étoile change peu la MAD. Sur série simulée, 40 min sur 150 donnent 3 σ seulement, même à 0,3 mag de profondeur, alors que χ² ≈ 100 et J ≈ 8. Une éclipse de 54 min ou plus sort. Suite : [#39](https://github.com/splanquart/varstar-pipeline/issues/39).
+- **Limite connue** : une éclipse qui couvre moins d'environ un tiers des points d'une étoile change peu la MAD. Sur série simulée, 40 min sur 150 donnent 3 σ seulement, même à 0,3 mag de profondeur, alors que χ² ≈ 100 et J ≈ 8. Une éclipse de 54 min ou plus sort. Corrigé par D26 ([#39](https://github.com/splanquart/varstar-pipeline/issues/39)).
 
 Résultat sur sept06 (177 598 mesures, dont 154 967 valides ; 3 470 étoiles en H et 5 625 en S avec au moins 10 points ; environ 1 s) :
 - au-dessus de l'enveloppe : 18 étoiles en H, 24 en S ;
@@ -324,6 +324,25 @@ Résultat sur sept06 (177 598 mesures, dont 154 967 valides ; 3 470 étoiles en 
 - étoiles constantes : dispersion / erreur attendue ≈ 1, J médian ≈ 0, 1/η médian ≈ 0,5, comme attendu pour un bruit blanc.
 
 Mesures écartées : 11 584 `amp_glow`, 9 641 `bad_pixel`, 1 736 `saturated`, 760 `edge`, 79 `trail` (une mesure peut en avoir plusieurs).
+
+**D26 — Détection : la plage des mesures comme seconde voie d'entrée, Stetson J sur les paires seulement (issue #39, 04/12/2026).**
+Choix validé par l'utilisateur ([commentaire sur l'issue #39](https://github.com/splanquart/varstar-pipeline/issues/39#issuecomment-7426046286)), complété en codant :
+- **Plage** : écart entre les centiles 5 et 95 des mesures, par étoile et par filtre. Elle a son enveloppe, calculée comme celle de la dispersion (D25). Une étoile est au-dessus de l'enveloppe si sa dispersion robuste **ou** sa plage dépasse `n_sigma_envelope`. Même chose nuit par nuit pour la confirmation « plusieurs nuits ».
+  - Simulation, une nuit de 30 images, éclipse de 20 à 40 min (0,1 à 0,3 mag) : la plage est à 8–35 σ, la dispersion à 2–3 σ.
+  - Le rapport dit quel indice dépasse (« H 11,6 σ (plage) »). Nouvelles colonnes : `spread`, `spread_envelope`, `spread_excess`. `DETECTION_VERSION` passe à 2.
+- Pourquoi pas Stetson J rapporté à son enveloppe : il n'y a qu'un J par étoile, il ne peut donc pas servir de confirmation par un autre filtre.
+- **Ajouts faits en codant, après examen des courbes de sept06.** La plage seule ajoutait 6 candidates, dont deux étaient manifestement **un seul mauvais point** (+0,21 mag sur une image H, +0,25 mag sur une image S), confirmés par des voies trop faciles :
+  - **Stetson J sur les paires seulement.** Chez Stetson (1996), une mesure sans voisine proche compte δ² − 1 : un point à 20 σ resté seul donnait J ≈ 1,9 à lui seul. Sur les paires seulement, le mauvais point est multiplié par une voisine normale, et J reste faible. Sur sept06, le 99ᵉ centile de J ne bouge pas (0,68 → 0,65) ; une étoile sans aucune paire n'a pas de J.
+  - **Entrée par la plage seule** (aucun filtre au-dessus par la dispersion) : la confirmation « autre filtre à 3 σ » ne compte plus. Seuls Stetson J ≥ 1 ou plusieurs nuits confirment. Un mauvais point élargit la plage d'un filtre, et l'autre filtre atteint 3 σ par hasard une fois sur quelques dizaines. La raison le dit : « plage seule : Stetson J ou plusieurs nuits exigés ».
+  - Une éclipse, elle, touche des mesures consécutives : J ≥ 1,3 dès 20 min à 0,1 mag en simulation.
+
+Résultat sur sept06 :
+- au-dessus de l'enveloppe : 35 étoiles en H (18 avant), 49 en S (24 avant) ;
+- **1 candidate**, la même qu'avant (Gaia DR3 219282377095134336) ;
+- **18 à confirmer**, toutes contaminées dans l'ouverture ;
+- **51 sans confirmation**, dont 39 entrées par la plage seule.
+
+Les 6 étoiles douteuses de la première version (un point isolé, ou des écarts de 0,05 à 0,09 mag sans cohérence dans le temps) sont rangées « sans confirmation ». Simulations : aucune candidate sur 10 tirages de 200 étoiles constantes ; un point isolé à 0,5 mag reste sans confirmation.
 
 ## Questions ouvertes (à confirmer par l'utilisateur ; défauts entre crochets)
 

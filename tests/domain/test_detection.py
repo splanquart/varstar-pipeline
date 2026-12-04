@@ -106,13 +106,46 @@ def test_eclipse_is_a_candidate():
     assert 0.27 < rows["S"]["amp_intra"] < 0.35
 
 
-def test_short_eclipse_is_missed_by_the_robust_scatter():
-    """https://github.com/splanquart/varstar-pipeline/issues/39: 40 min out of 150 (a quarter of the points)
-    hardly change the MAD; χ² and Stetson J see it. Pinned until the issue is decided."""
-    res = run(simulate_lightcurves(signal={1: eclipse(0.3, 0.5, 0.67)}))
+@pytest.mark.parametrize("minutes, depth", [(20, 0.1), (40, 0.1), (40, 0.3)])
+def test_short_eclipse_is_caught_by_the_range(minutes, depth):
+    """https://github.com/splanquart/varstar-pipeline/issues/39: a few points out of 30 hardly move the MAD;
+    the 5–95 % range sees them, and consecutive measures in the eclipse confirm it (Stetson J)."""
+    res = run(simulate_lightcurves(signal={1: eclipse(depth, 0.5, minutes / 60)}))
     rows = star_rows(res, 1)
-    assert status(res, 1) == NONE and not rows["H"]["above_envelope"] and not rows["S"]["above_envelope"]
-    assert rows["S"]["stetson_j"] > 5 and rows["S"]["chi2_red"] > 50 and rows["S"]["amp_intra"] > 0.25
+    assert status(res, 1) == CANDIDATE
+    assert rows["S"]["excess"] < 5 and rows["S"]["spread_excess"] > 5        # the robust scatter alone misses it
+    assert rows["S"]["confirmations"] == CONFIRM_STETSON and rows["S"]["stetson_j"] >= 1
+    assert "(plage)" in rows["S"]["reason"]
+    assert rows["S"]["spread"] == pytest.approx(rows["S"]["amp_intra"])      # one night: the same range
+
+
+def test_single_outlier_is_not_a_candidate():
+    # One H measure (frame 6 of H, S, S …) 0.5 mag off, e.g. an unflagged cosmic ray: with 10 points the
+    # range sees it, nothing confirms it (the other filter and the neighbours in time are normal).
+    one = lambda t, night, band: np.where(np.abs(t - LC_JD0 - 6 * 5 / 1440.0) < 1e-6, 0.5, 0.0)  # noqa: E731
+    res = run(simulate_lightcurves(signal={1: one}))
+    rows = star_rows(res, 1)
+    assert status(res, 1) == UNCONFIRMED and rows["H"]["spread_excess"] > 5
+    assert rows["H"]["stetson_j"] < 1 and rows["H"]["confirmations"] == ""
+    assert rows["H"]["reason"].endswith("(plage seule : Stetson J ou plusieurs nuits exigés)")
+
+
+def test_range_only_is_not_confirmed_by_another_filter():
+    # A bad point in H and noise at 3 σ in S do not make a variable: the other filter does not
+    # confirm a star above the envelope through its range only (sept06, issue #39).
+    one = lambda t, night, band: np.where(np.abs(t - LC_JD0 - 6 * 5 / 1440.0) < 1e-6, 0.5, 0.0)  # noqa: E731
+    noisy = white(0.03)
+    sig = {1: lambda t, night, band: one(t, night, band) + np.where(band == "S", noisy(t, night, band), 0.0)}
+    rows = star_rows(run(simulate_lightcurves(signal=sig)), 1)
+    assert rows["H"]["spread_excess"] > 5 and rows["S"]["excess"] >= 3 and rows["H"]["excess"] < 5
+    assert rows["H"]["status"] == UNCONFIRMED
+
+
+@pytest.mark.parametrize("seed", range(1, 11))
+def test_constant_stars_over_several_draws(seed):
+    res = run(simulate_lightcurves(seed=seed))
+    assert res.count(CANDIDATE) == 0 and res.count(TO_CONFIRM) == 0
+    assert res.count(UNCONFIRMED) <= 2                                   # never listed as candidates
 
 
 def test_low_snr_measures_are_kept():
@@ -210,14 +243,14 @@ def test_too_few_points_or_stars():
 
 
 def test_stetson_j_by_hand():
-    # One band, times 0, 1, 2, 10, 11 min, pairs within 5 min: (0, 1) and (3, 4) paired, 2 alone.
+    # One band, times 0, 1, 2, 10, 11 min, pairs within 5 min: (0, 1) and (3, 4) paired, 2 alone (not counted).
     t = np.array([0, 1, 2, 10, 11]) / 1440.0
     mag = np.array([0.1, 0.2, -0.1, -0.2, 0.0])
     err = np.full(5, 0.1)
     star, band = np.full(5, "a", dtype=object), np.full(5, "H", dtype=object)
     ids, j, pairs = stetson_j(star, band, t, mag, err, 5 / 1440.0)
     d = math.sqrt(5 / 4) * mag / 0.1                                      # mean 0
-    p = [d[0] * d[1], d[3] * d[4], d[2] ** 2 - 1]
+    p = [d[0] * d[1], d[3] * d[4]]
     assert list(ids) == ["a"] and pairs[0] == 2
     assert j[0] == pytest.approx(np.mean([math.copysign(math.sqrt(abs(x)), x) for x in p]))
 
@@ -230,6 +263,15 @@ def test_stetson_j_pairs_across_bands_each_normalised_by_its_band():
     mag = wave + np.where(band == "H", 10.0, 12.0)
     ids, j, pairs = stetson_j(np.full(12, "a", dtype=object), band, t, mag, np.full(12, 0.01), 6 / 1440.0)
     assert pairs[0] == 6 and j[0] > 5
+    # A bad point left alone does not make J large (Stetson 1996 counted it as δ² − 1); no pair: no J.
+    t2 = np.concatenate([[k * 20, k * 20 + 1] for k in range(10)] + [[5]]) / 1440.0      # 10 pairs, 1 alone
+    m2 = np.concatenate([[0.1, -0.1]] * 10 + [[1.0]])
+    ids, j, pairs = stetson_j(np.full(21, "a", dtype=object), np.full(21, "H", dtype=object), t2, m2,
+                              np.full(21, 0.1), 5 / 1440.0)
+    assert pairs[0] == 10 and abs(j[0]) < 1
+    ids, j, pairs = stetson_j(np.full(3, "a", dtype=object), np.full(3, "H", dtype=object), np.arange(3.0),
+                              np.array([0.0, 1.0, 0.0]), np.full(3, 0.1), 5 / 1440.0)
+    assert pairs[0] == 0 and np.isnan(j[0])
     # A band with a single measure is left out; a star with nothing left has no J.
     ids, j, pairs = stetson_j(np.array(["a", "b"], dtype=object), np.array(["H", "H"], dtype=object),
                               np.zeros(2), np.zeros(2), np.ones(2), 1.0)

@@ -42,6 +42,7 @@ REQUIRED = ("source_id", "filter", "session", "level", "bjd_tdb", "jd_utc", "mag
             "contaminated", "contamination_zone", "saturated", "edge", "bad_pixel", "amp_glow", "trail")
 CANDIDATE_COLUMNS = ("source_id", "ra", "dec", "g", "bp_rp", "status", "reason", "confirmations", "doubts", "filter",
                      "n_points", "n_nights", "levels", "mag_median", "scatter", "expected_err", "envelope", "excess",
+                     "spread", "spread_envelope", "spread_excess",
                      "chi2_red", "inv_eta", "stetson_j", "stetson_pairs", "amp_intra", "amp_inter",
                      "contaminated_fraction")
 STATUS_ORDER = {CANDIDATE: 0, TO_CONFIRM: 1}
@@ -127,13 +128,14 @@ def _value(v: Any) -> Any:
 
 
 def candidate_rows(res: DetectionResult, positions: dict[str, tuple[str, str]]) -> list[dict[str, Any]]:
-    """Rows of candidates.csv: candidates first, then the stars to confirm; strongest excess first."""
+    """Rows of candidates.csv: candidates first, then the stars to confirm; strongest excess first (scatter or
+    range)."""
     r = res.rows
     idx = [i for i, s in enumerate(r["status"]) if s in STATUS_ORDER]
     best: dict[str, float] = {}
     for i in idx:
-        best[r["source_id"][i]] = max(best.get(r["source_id"][i], -np.inf), float(np.nan_to_num(r["excess"][i],
-                                                                                                nan=-np.inf)))
+        ex = float(np.nan_to_num(np.fmax(r["excess"][i], r["spread_excess"][i]), nan=-np.inf))
+        best[r["source_id"][i]] = max(best.get(r["source_id"][i], -np.inf), ex)
     idx.sort(key=lambda i: (STATUS_ORDER[r["status"][i]], -best[r["source_id"][i]], r["source_id"][i], r["filter"][i]))
     out = []
     for i in idx:
