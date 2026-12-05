@@ -13,8 +13,10 @@ Choices validated before coding (issue #24):
   as an amplitude (``f_min``). In the VSX passband (G, V, CV…), not in H or S: an order of magnitude.
 - **Coherence**: a VSX variable « should come out » when its amplitude reaches the detection
   threshold of the range index (5–95 %) at its magnitude, in its most favourable filter, and its
-  period (when known) fits in the time covered. Each one that does not come out gets the probable
-  reason.
+  VSX period fits in the time covered. Each one that does not come out gets the probable reason.
+- **No VSX period** (irregular or untyped variables, added after the sept06 run): the VSX amplitude
+  was measured over years and says nothing of one night, so such a variable is « expected: unknown »
+  (``expected`` empty) instead of « expected », unless its amplitude is already below the threshold.
 """
 
 from __future__ import annotations
@@ -247,10 +249,11 @@ def known_variable_rows(known: Sequence[KnownVariable], detections: Mapping[str,
         amp_ok = (math.isfinite(k.amplitude) and math.isfinite(threshold) and k.amplitude >= threshold)
         period_ok = not math.isfinite(k.period) or (math.isfinite(span_days) and k.period <= span_days)
         expected: bool | None = None
-        if math.isfinite(k.amplitude) and math.isfinite(threshold):
-            expected = bool(amp_ok and period_ok)
-        elif math.isfinite(k.period) and not period_ok:
+        if math.isfinite(k.period) and not period_ok:
             expected = False
+        elif math.isfinite(k.amplitude) and math.isfinite(threshold):
+            # Without a VSX period, an amplitude above the threshold does not say the star varies in one night.
+            expected = False if not amp_ok else (True if math.isfinite(k.period) else None)
         outcome, reason = _outcome(k, best, n_meas, n_valid, threshold, span_days, min_points, amp_ok, period_ok,
                                    expected)
         rows.append({"vsx_name": k.name, "vsx_oid": k.oid, "vsx_type": k.var_type, "vsx_max": _num(k.max_mag),
@@ -263,7 +266,7 @@ def known_variable_rows(known: Sequence[KnownVariable], detections: Mapping[str,
                      "threshold_mag": _num(threshold), "span_days": _num(span_days, 4), "expected": expected,
                      "reason": reason})
     rows.sort(key=lambda r: ({DETECTED: 0, UNCONFIRMED_OUT: 1, BELOW: 2, TOO_FEW: 3, NOT_MEASURED: 4}[r["outcome"]],
-                             not r["expected"], r["vsx_name"]))
+                             {True: 0, None: 1, False: 2}[r["expected"]], r["vsx_name"]))
     return rows
 
 
@@ -294,6 +297,9 @@ def _outcome(k: KnownVariable, best: StarDetection | None, n_meas: int, n_valid:
         why.append("amplitude VSX inconnue")
     if not period_ok:
         why.append(f"période VSX {_fr(k.period, 3)} j plus longue que la durée couverte ({_fr(span, 3)} j)")
+    elif not math.isfinite(k.period) and amp_ok:
+        why.append("période VSX inconnue : amplitude VSX mesurée sur une durée inconnue, pas forcément atteinte "
+                   "dans la durée couverte")
     if marks:
         why.append(marks[3:])
     if expected and not marks:

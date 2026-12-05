@@ -124,3 +124,23 @@ def test_coherence_outcomes_and_reasons():
 def test_long_period_without_amplitude_is_not_expected():
     rows = known_variable_rows([known("1", amp="", period=50.0)], {"1": [det()]}, {"1": (30, 30)}, 0.1, 10)
     assert rows[0]["expected"] is False and "amplitude VSX inconnue" in rows[0]["reason"]
+
+
+def test_no_vsx_period_is_expected_unknown():
+    """Irregular or untyped variables: their VSX amplitude is measured over years, not over one night."""
+    ks = [known("1", name="L big", type="L", amp=0.5, period=""), known("2", name="L small", type="L", amp=0.02,
+                                                                      period=""),
+          known("3", name="EW big", amp=0.5), known("4", name="L detected", type="L", amp=0.5, period="")]
+    dets = {"1": [det()], "2": [det()], "3": [det()], "4": [det(status="candidate", excess=9.0)]}
+    measures = {s: (60, 60) for s in dets}
+    rows = known_variable_rows(ks, dets, measures, 0.5, 10)
+    by = {r["vsx_name"]: r for r in rows}
+    assert by["L big"]["expected"] is None and by["L big"]["outcome"] == BELOW
+    assert by["L big"]["reason"].startswith("période VSX inconnue : amplitude VSX mesurée sur une durée inconnue")
+    assert "à examiner" not in by["L big"]["reason"]
+    assert by["L small"]["expected"] is False and "sous le seuil" in by["L small"]["reason"]
+    assert "période VSX inconnue" not in by["L small"]["reason"]
+    assert by["EW big"]["expected"] is True and "à examiner" in by["EW big"]["reason"]
+    assert by["L detected"]["outcome"] == DETECTED and by["L detected"]["expected"] is None
+    # Among those below: expected first, then unknown, then not expected.
+    assert [r["vsx_name"] for r in rows] == ["L detected", "EW big", "L big", "L small"]
