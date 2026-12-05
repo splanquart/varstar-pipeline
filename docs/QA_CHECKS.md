@@ -65,6 +65,12 @@ Principes :
 |---|---|---|---|
 | D1 | Images rejetées : point zéro plus de `quality.zp_drop_max_mag` (0,7 mag) au-dessus de la meilleure image du groupe (nuit, filtre, pose), ou moins de `differential.min_comparisons` (10) étoiles de comparaison | nuages, buée, voile passager ; champ trop pauvre ou trop contaminé. Erreur si tout le groupe est rejeté | ✅ |
 
+## 6. Détection (étape `detect`, jalon M5)
+
+| # | Contrôle | Détecte | État |
+|---|---|---|---|
+| V1 | Variables connues VSX mesurées qui ne ressortent pas alors que leur amplitude VSX dépasse le seuil de détection à leur magnitude et que leur période VSX tient dans la durée couverte (sans période VSX : « attendue : inconnu », pas d'alerte) ; raison probable pour chacune (DECISIONS D27) | photométrie différentielle ou détection défaillante, mesures trop souvent marquées ; aussi les limites du critère (amplitude VSX dans une autre bande, variables irrégulières) | ✅ `results/known_variables.csv` (pas encore dans `qa.md` : rapport #25) |
+
 ## Mise en œuvre
 
 - Règles dans `src/varstar/domain/qa/` (`headers`, `raw`, `calibrated`, `astrometry`, `quality`, `differential`) ; paramètres dans la section `qa:` de la configuration (`astrometry:` pour A2 et A5, `quality:` pour P6).

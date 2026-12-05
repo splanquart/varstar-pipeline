@@ -23,6 +23,7 @@ from varstar.domain.photometry import ApertureSettings, FrameJob, FramePhotometr
 from varstar.domain.quality import ImageMeasure, MeasureSettings
 from varstar.domain.trails import Trail, TrailJob, TrailSearch, TrailSettings
 from varstar.domain.timing import Epoch, ObserverState, julian_date
+from varstar.domain.vsx import VsxStars
 
 
 class InMemoryFrameSource:
@@ -88,10 +89,11 @@ class InMemoryArtifactStore:
         self.images: dict[str, np.ndarray] = {}
         self.headers: dict[str, dict[str, Any]] = {}
         self.tables: dict[str, dict[str, np.ndarray]] = {}
+        self.blobs: dict[str, bytes] = {}
         self.writes: list[str] = []
 
     def exists(self, rel: str) -> bool:
-        return rel in self.files or rel in self.images or rel in self.tables
+        return rel in self.files or rel in self.images or rel in self.tables or rel in self.blobs
 
     def read_json(self, rel: str) -> Any | None:
         return json.loads(self.files[rel]) if rel in self.files else None
@@ -144,6 +146,10 @@ class InMemoryArtifactStore:
     def write_mask(self, rel: str, mask: np.ndarray, header: dict[str, Any] | None = None) -> None:
         self.images[rel] = np.asarray(mask, dtype=np.uint8).copy()
         self.headers[rel] = dict(header or {})
+        self.writes.append(rel)
+
+    def write_bytes(self, rel: str, data: bytes) -> None:
+        self.blobs[rel] = bytes(data)
         self.writes.append(rel)
 
 
@@ -404,6 +410,37 @@ class FakeStarCatalog:
         s = self.stars
         keep = (angular_sep_arcsec(s.ra, s.dec, ra, dec) / 3600 <= radius_deg) & (s.mag < mag_limit)
         return s.select(keep, self.describe()).sorted_by_mag()
+
+
+class FakeVariableCatalog:
+    """``VariableCatalog`` answering from fixed VSX entries (cone filter like the real adapters), or failing."""
+
+    def __init__(self, stars: VsxStars | None = None, error: str | None = None):
+        self.stars = stars if stars is not None else VsxStars.from_rows([])
+        self.error = error
+        self.calls: list[tuple[float, float, float]] = []
+
+    def describe(self) -> str:
+        return "VSX fake"
+
+    def cone(self, ra: float, dec: float, radius_deg: float) -> VsxStars:
+        from varstar.domain.astrometry import angular_sep_arcsec
+        self.calls.append((ra, dec, radius_deg))
+        if self.error:
+            raise PipelineError(self.error)
+        keep = angular_sep_arcsec(self.stars.ra, self.stars.dec, ra, dec) / 3600 <= radius_deg
+        return self.stars.select(keep, self.describe())
+
+
+class FakeCurvePlotter:
+    """``LightCurvePlotter`` drawing nothing: a PNG signature followed by the title; records the plots (spy)."""
+
+    def __init__(self):
+        self.plots: list[Any] = []
+
+    def png(self, plot) -> bytes:
+        self.plots.append(plot)
+        return b"\x89PNG\r\n\x1a\n" + plot.title.encode()
 
 
 class FakePlateSolver:

@@ -53,7 +53,7 @@ def test_outputs_per_filter_and_rejected_frame():
     assert set(np.unique(t["zp_segment"][t["filter"] == "S"]).round(9)) == {
         round(v["zp"], 9) for v in s["segments"].values()}
     assert s["scatter_comparisons_by_g"][0]["mag_min"] == 9.0
-    assert res["known_variables"] == {"excluded": [], "note": VSX_NOTE}
+    assert res["known_variables"] == {"excluded": [], "n_excluded": {"H": 0, "S": 0}, "note": VSX_NOTE}
     assert f"  {VSX_NOTE}" in env.reporter.lines
     assert env.reporter.lines[-1] == f"  {150 * 23} mesure(s), 23/24 image(s) gardée(s) → {LIGHTCURVES_REL}"
     # D1 in qa.json, with the table of rejected frames.
@@ -84,10 +84,20 @@ def test_unchanged_inputs_are_not_computed_again():
 
 def test_excluded_known_variables_are_listed():
     env = Env({"H": {}})
-    res = env.run(exclude=["1000", 1001])
-    assert res["known_variables"] == {"excluded": ["1000", "1001"], "note": ""}
+    res = env.run(exclude=["1000", 1001, "999999"])
+    assert res["known_variables"] == {"excluded": ["1000", "1001", "999999"], "n_excluded": {"H": 2}, "note": ""}
+    assert res["filters"]["H"]["n_known_excluded"] == 2         # 999999 is not in the field
     t = load_lightcurves(env.store)
     assert not t["comparison"][np.isin(t["source_id"], ["1000", "1001"])].any()
+
+
+def test_note_of_a_missing_vsx_list_is_kept_and_reruns():
+    env = Env({"H": {}})
+    res = env.run(exclude_note="liste VSX inaccessible (x)")
+    assert res["known_variables"]["note"] == "liste VSX inaccessible (x)"
+    assert "  liste VSX inaccessible (x)" in env.reporter.lines
+    assert env.run(exclude_note="liste VSX inaccessible (x)")["skipped"]
+    assert not env.run(exclude_note="liste VSX non consultée")["skipped"]      # the note changed: summary rewritten
 
 
 def test_no_measures():

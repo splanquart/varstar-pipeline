@@ -105,6 +105,13 @@ def run(source: Path = SourceArg, config: Optional[Path] = ConfigOpt, workdir: O
                    f"{wd / 'catalog' / 'stars.csv'}")
         for key, err in cat["errors"].items():
             typer.echo(f"  ÉCHEC {key} : {err}", err=True)
+        vsx = cat.get("vsx") or {}
+        if vsx.get("status") == "ok":
+            typer.echo(f"Variables connues : {vsx.get('n_stars', 0)} étoile(s) du catalogue dans VSX "
+                       f"({vsx.get('by_gaia_id', 0)} par identifiant Gaia, {vsx.get('by_position', 0)} par position ; "
+                       f"{vsx['n_entries']} entrée(s) dans le cône, {vsx['source']}) → {wd / 'catalog' / 'vsx.csv'}")
+        elif vsx:
+            typer.echo(f"Variables connues : liste VSX non lue — {vsx.get('reason', vsx.get('status'))}", err=True)
     pho = summary.get("photometry")
     if pho and pho.get("error"):
         typer.echo(f"Photométrie : non faite — {pho['error']}", err=True)
@@ -135,6 +142,16 @@ def run(source: Path = SourceArg, config: Optional[Path] = ConfigOpt, workdir: O
         typer.echo(f"Détection de variabilité : {det['n_candidates']} candidate(s), {det['n_to_confirm']} à "
                    f"confirmer, {det['n_unconfirmed']} sans confirmation ; au-dessus de l'enveloppe "
                    f"{above or '—'} → {wd / 'results' / 'candidates.csv'}")
+        v = det.get("vsx") or {}
+        if v.get("status") == "ok":
+            typer.echo(f"  VSX : {v['n_known_candidates']} variable(s) connue(s) et {v['n_new_candidates']} "
+                       f"nouvelle(s) parmi les candidates et à confirmer ; variables VSX mesurées : {v['n_detected']}/"
+                       f"{v['n_measured']} ressortent, {v['n_expected_missed']} attendue(s) manquée(s) sur "
+                       f"{v['n_expected']} → {wd / 'results' / 'known_variables.csv'}")
+        per = det.get("periods") or {}
+        if per.get("n_searched"):
+            typer.echo(f"  Périodes : {per['n_significant']}/{per['n_searched']} significative(s) (Lomb–Scargle)"
+                       + (f" ; courbes → {wd / 'results' / 'folded'}" if det.get("figures") else ""))
         for note in det["notes"]:
             typer.echo(f"  Note : {note}")
     for d in summary.get("qa", {}).get("header", []) + summary.get("qa", {}).get("raw", []) + (
