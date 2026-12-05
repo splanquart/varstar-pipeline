@@ -124,7 +124,9 @@ def test_detection_section_is_typed():
     from builders import make_settings
     d = make_settings().detection
     assert (d.min_points, d.n_sigma_envelope, d.stetson_pair_max_dt_min, d.require_independent_confirmation,
-            d.lomb_scargle, d.vsx_match_radius_arcsec) == (10, 5.0, 15.0, True, True, 7.0)
+            d.lomb_scargle, d.ls_fap_max, d.vsx_match_radius_arcsec) == (10, 5.0, 15.0, True, True, 0.01, 7.0)
+    c = make_settings().catalog
+    assert c.vsx_source == "vizier" and c.vsx_urls == ("https://vizier.cds.unistra.fr", "https://vizier.cfa.harvard.edu")
 
 
 @pytest.mark.parametrize("values, message", [
@@ -132,6 +134,8 @@ def test_detection_section_is_typed():
     ({"n_sigma_envelope": 0}, "detection.n_sigma_envelope = 0 doit être positif"),
     ({"stetson_pair_max_dt_min": -1}, "stetson_pair_max_dt_min = -1 doit être positif"),
     ({"vsx_match_radius_arcsec": 0}, "vsx_match_radius_arcsec = 0 doit être positif"),
+    ({"ls_fap_max": 0}, "detection.ls_fap_max = 0 doit être entre 0 et 1"),
+    ({"ls_fap_max": 1.5}, "detection.ls_fap_max = 1.5 doit être entre 0 et 1"),
     ({"require_independent_confirmation": "oui"}, "true ou false attendu"),
 ])
 def test_invalid_detection_settings(values, message):

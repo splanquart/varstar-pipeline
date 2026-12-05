@@ -11,6 +11,7 @@ from typing import Any
 from ..adapters.clock import AstropyClock
 from ..adapters.config_loader import load_settings, resolve_workdir  # noqa: F401  (used by cli.app)
 from ..adapters.console import ConsoleReporter, StepLog
+from ..adapters.curve_plot import MatplotlibCurvePlotter
 from ..adapters.discovery import FilesystemFrameSource
 from ..adapters.fits_io import FitsPixelReader
 from ..adapters.image_quality import InternalImageMeasurer
@@ -29,6 +30,7 @@ from ..adapters.siril import Siril, SirilError
 from ..adapters.siril_calibrator import SirilCalibrator
 from ..adapters.siril_masters import SirilMasterBuilder
 from ..adapters.star_catalog import CsvStarCatalog, GaiaTapCatalog
+from ..adapters.vsx_catalog import CsvVariableCatalog, VizierVsxCatalog
 from ..adapters.workspace import Workspace
 from ..application import check as check_use_case
 from ..application import inventory as inventory_use_case
@@ -95,6 +97,13 @@ def pipeline_services(source: Path, cfg: Settings, workdir: Path) -> PipelineSer
         return (GaiaTapCatalog(library.root / "catalogs", cfg.astrometry.tap_urls) if source == "gaia_dr3"
                 else CsvStarCatalog(Path(source)))
 
+    def variable_catalog():
+        source = cfg.catalog.vsx_source
+        if source == "none":
+            return None
+        return (VizierVsxCatalog(library.root / "catalogs", cfg.catalog.vsx_urls) if source == "vizier"
+                else CsvVariableCatalog(Path(source)))
+
     return PipelineServices(
         store=Workspace(workdir), provenance=ProvenanceStore(workdir), source=FilesystemFrameSource(),
         pixel_reader=FitsPixelReader(), pixel_stats=PixelStatsCache.from_config(workdir, cfg, reporter.progress),
@@ -105,7 +114,7 @@ def pipeline_services(source: Path, cfg: Settings, workdir: Path) -> PipelineSer
         astrometry_report=AstrometryReportAdapter(), image_measurer=InternalImageMeasurer(cfg.runtime.processes),
         trail_detector=InternalTrailDetector(cfg.runtime.processes), star_catalog=star_catalog,
         photometer=InternalPhotometer(cfg.runtime.processes),
-        clock=AstropyClock())
+        clock=AstropyClock(), variable_catalog=variable_catalog, plotter=MatplotlibCurvePlotter())
 
 
 def run_pipeline(source: Path, cfg: Settings, workdir: Path, from_step: str = "inventory",

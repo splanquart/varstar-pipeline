@@ -241,7 +241,7 @@ Choix validés par l'utilisateur avant de coder (commentaire sur l'issue #22) :
 
   La dispersion est d'environ 0,09 mag d'une étoile à l'autre. Une « pseudo-G » ne changerait pas les courbes (une constante par filtre), mais serait trompeuse étoile par étoile. La constante est choisie pour que le point zéro médian des images du filtre vaille 0 ; `g` et `bp_rp` restent dans la table pour se repérer.
 - **Comparaisons** : mesures non marquées, SNR ≥ `photometry.min_snr` (20) ; étoile retenue si elle en a dans ≥ 80 % des images du segment (`differential.min_frame_fraction`).
-- **VSX** : les trois services ne répondaient pas depuis la machine de développement (AAVSO 403, VizieR 404, TAPVizieR délai dépassé). L'étape accepte une liste d'identifiants à exclure, vide jusqu'au croisement VSX de #24 ; le résumé et la ligne de commande le disent. Une variable qui varie dans les données sort de l'ensemble par sa dispersion ; une variable qui ne varie pas ici ne gêne pas.
+- **VSX** : les trois services ne répondaient pas depuis la machine de développement (AAVSO 403, VizieR 404, TAPVizieR délai dépassé). L'étape accepte une liste d'identifiants à exclure, remplie depuis #24 (D27) ; sans liste, le résumé et la ligne de commande le disent. Une variable qui varie dans les données sort de l'ensemble par sa dispersion ; une variable qui ne varie pas ici ne gêne pas.
 - **Itérations** : moyenne pondérée 1/σ² avec un **plancher de 3 mmag** en quadrature (quelques étoiles brillantes ne font pas à elles seules le point zéro ; le plancher observé est de quelques mmag), écrêtage à 3 σ des résidus normalisés autour de leur médiane. Puis retrait des étoiles dont dispersion robuste / erreur prévue dépasse médiane + 3 σ (MAD), au plus `ensemble_iterations` passes.
 - **Terme de champ** : `auto` = quadratique en niveau C, aucun sinon ; par image et par segment ; abaissé s'il y a moins de 10 comparaisons par coefficient.
 - **Rejet** : point zéro > `quality.zp_drop_max_mag` au-dessus de la meilleure image du groupe (nuit, filtre, pose), ou moins de `differential.min_comparisons` (nouvelle clé, 10) comparaisons ; contrôle **D1**, image absente des courbes de lumière.
@@ -313,7 +313,7 @@ Choix validés par l'utilisateur avant de coder ([commentaire sur l'issue #23](h
   - `results/detect.json`.
 
   Pas de cache par groupe : l'étape est refaite quand l'empreinte de `differential` ou un réglage change (environ 1 s pour une nuit).
-- `detection.lomb_scargle` et `detection.vsx_match_radius_arcsec` sont lues, mais ne serviront qu'avec #24.
+- `detection.lomb_scargle` et `detection.vsx_match_radius_arcsec` sont lues, mais ne serviront qu'avec #24 (D27).
 - **Limite connue** : une éclipse qui couvre moins d'environ un tiers des points d'une étoile change peu la MAD. Sur série simulée, 40 min sur 150 donnent 3 σ seulement, même à 0,3 mag de profondeur, alors que χ² ≈ 100 et J ≈ 8. Une éclipse de 54 min ou plus sort. Corrigé par D26 ([#39](https://github.com/splanquart/varstar-pipeline/issues/39)).
 
 Résultat sur sept06 (177 598 mesures, dont 154 967 valides ; 3 470 étoiles en H et 5 625 en S avec au moins 10 points ; environ 1 s) :
@@ -343,6 +343,29 @@ Résultat sur sept06 :
 - **51 sans confirmation**, dont 39 entrées par la plage seule.
 
 Les 6 étoiles douteuses de la première version (un point isolé, ou des écarts de 0,05 à 0,09 mag sans cohérence dans le temps) sont rangées « sans confirmation ». Simulations : aucune candidate sur 10 tirages de 200 étoiles constantes ; un point isolé à 0,5 mag reste sans confirmation.
+
+**D27 — Variables connues (VSX) et périodes des candidates (issue #24, 05/12/2026).**
+Choix validés par l'utilisateur avant de coder ([commentaire sur l'issue #24](https://github.com/splanquart/varstar-pipeline/issues/24#issuecomment-7428284117)) ; code dans `domain/vsx.py`, `domain/periods.py`, `application/vsx.py`, `application/detect.py`, adaptateurs `adapters/vsx_catalog.py` et `adapters/curve_plot.py` :
+- **Source** : VizieR `B/vsx/vsx` par l'interface ASU (texte séparé par des tabulations), serveurs `catalog.vsx_urls` essayés dans l'ordre (Strasbourg, puis Harvard), cache dans `<library>/catalogs` comme Gaia ; ou un fichier CSV (`catalog.vsx_source`), ou `none`. Le 05/12/2026, AAVSO répondait 403, VizieR à Strasbourg 404, TAPVizieR ne répondait pas ; le miroir de Harvard répondait (3 359 entrées dans le champ de NGC 1499, en 1 s). Si rien ne répond et que rien n'est en cache, le pipeline continue et le dit : les candidates sont « VSX non consulté », jamais « nouvelles », et la liste est redemandée à l'exécution suivante.
+- **Appariement** : une entrée « Gaia DR3 n » (80 % des entrées du champ) est reconnue par son identifiant Gaia seulement ; si l'étoile n'est pas au catalogue (G > 14,5), l'entrée reste sans étoile, jamais attribuée à une voisine. Les autres entrées vont à l'étoile du catalogue la plus proche, à moins de `detection.vsx_match_radius_arcsec` (7″). Sur sept06, 11 entrées Gaia tombaient à moins de 7″ d'une autre étoile du catalogue.
+- **Ordre des étapes** : la liste est lue à la fin de l'étape `catalog` (`catalog/vsx.csv`, `catalog/vsx.json`) ; `differential` écarte de l'ensemble de comparaison **toutes** les variables reconnues, sans seuil d'amplitude ; `detect` étiquette les candidates.
+- **Amplitude VSX** : `min − max` dans la même bande, ou `min` quand VSX le donne comme une amplitude (`f_min`). Elle est dans la bande VSX (G, V, CV…), pas en H ni en S : c'est un ordre de grandeur.
+- **Contrôle de cohérence** (V1, `results/known_variables.csv`) : une variable VSX « devrait ressortir » si son amplitude atteint le seuil de la plage 5–95 % à sa magnitude (enveloppe + `n_sigma_envelope` × largeur, dans son meilleur filtre ; colonne `spread_width` ajoutée à `variability.parquet`, `DETECTION_VERSION` 3) et si sa période, quand elle est connue, tient dans la durée couverte.
+- **Lomb–Scargle** (`domain/periods.py`, sans astropy : mêmes valeurs que `astropy.timeseries.LombScargle` et que sa formule de Baluev, vérifié par les tests) : candidates et étoiles à confirmer, un périodogramme par étoile, tous filtres ensemble (chaque filtre ramené à sa médiane), généralisé (moyenne libre, poids 1/σ²). Périodes de 30 min à la durée couverte, pas de 1/(10 × durée). Période retenue si la probabilité de fausse alarme est sous `detection.ls_fap_max` (1 %). La formule suppose un bruit blanc : une tendance lente ou des résidus corrélés la rendent optimiste. Avertissements : moins de deux cycles couverts ; avec deux nuits ou plus, période proche de 1/k jour (k ≤ 4), et alias à ± 1 ou 2 cycles par jour d'au moins 80 % du pic (les trois plus forts sont listés).
+- **Figures** : `results/folded/<source_id>.png` pour chaque candidate et étoile à confirmer (port `LightCurvePlotter`, matplotlib) : courbe en fonction du temps ; si la période est retenue, courbe repliée sur deux cycles et périodogramme.
+
+Résultat sur sept06 (étapes `catalog` à `detect` en 17 s, dont environ 1 s pour VSX en cache) :
+- **480 étoiles du catalogue** sont des variables VSX : 366 reconnues par l'identifiant Gaia, 114 par position.
+- **Ensemble** : 820 comparaisons en H (886 avant), 931 en S (1 005 avant). La dispersion des comparaisons ne bouge presque pas : 0,0087 en H et 0,0078 en S pour G 9–10 (0,0085 et 0,0080 avant).
+- **Détection** :
+  - au-dessus de l'enveloppe : 33 étoiles en H (35 avant), 48 en S (49 avant) ;
+  - 1 candidate, 19 à confirmer (18 avant), 47 sans confirmation (51 avant).
+- **La seule candidate est connue** : Gaia DR3 219282377095134336 = ASASSN-V J035934.51+351618.8, binaire à éclipses EW, P = 0,392 j, amplitude 0,2 V. La « baisse lente » de D25 est le bas d'une éclipse : la nuit couvre 0,3 cycle, et la courbe remonte après un minimum vers 01 h UTC.
+- **Les 19 à confirmer** (toutes contaminées dans l'ouverture) : 2 sont connues (HAT-170-0028815, EW, P = 0,435 j ; Gaia DR3 219484412356591232, RS), et 17 sont absentes de VSX.
+- **Cohérence**, sur les 480 variables mesurées :
+  - 3 ressortent, 5 sont au-dessus de l'enveloppe sans confirmation, 45 ont trop peu de mesures valides, 427 restent sous l'enveloppe, presque toutes des variables Gaia de 0,02 à 0,05 mag ;
+  - 7 « devraient ressortir », 6 ne ressortent pas. Parmi ces 6, quatre sont des variables irrégulières sans période (3 de type L, de 0,38 à 0,48 V, et 1 YSO), et une est NSV 1413, sans type, avec une amplitude photographique de 1 mag : leur amplitude VSX vaut sur des années, pas sur une nuit de 2,8 h. La sixième, Gaia DR3 219409301968195584 (DSCT|GDOR|SXPHE, 0,11 G, P = 54 min, G 10,3), n'est qu'à 1,4 σ au-dessus de son enveloppe : l'amplitude Gaia est sans doute surestimée, à revoir sur plusieurs nuits (#26).
+- **Périodes** : 2 sur 20 sont retenues, les deux binaires EW connues, chacune à la durée de la nuit (2,78 h, un seul cycle, avec l'avertissement). Une seule nuit ne donne une vraie période que si elle est plus courte qu'environ 1,4 h.
 
 ## Questions ouvertes (à confirmer par l'utilisateur ; défauts entre crochets)
 

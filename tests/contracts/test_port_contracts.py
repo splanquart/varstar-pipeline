@@ -123,6 +123,13 @@ def test_artifact_store_writes_images_and_tolerates_dates(store):
     assert store.read_json("qa/x.json") == {"night": "2021-09-06"}
 
 
+def test_artifact_store_writes_bytes(store):
+    assert not store.exists("results/folded/1.png")
+    store.write_bytes("results/folded/1.png", b"\x89PNG")
+    store.write_bytes("results/folded/1.png", b"\x89PNG again")
+    assert store.exists("results/folded/1.png")
+
+
 # --------------------------------------------------------------------------- ProvenanceRecorder
 
 
@@ -400,6 +407,63 @@ def test_star_catalog_keeps_proper_motions_and_colours(moving_catalog):
     assert list(st.ids) == ["2", "1"]                     # brightest first: the columns follow
     assert np.isnan(st.pmra[0]) and np.isnan(st.pmdec[0]) and st.bp_rp[0] == 1.2
     assert (st.pmra[1], st.pmdec[1]) == (5.0, -2.0) and np.isnan(st.bp_rp[1])
+
+
+# --------------------------------------------------------------------------- VariableCatalog
+
+
+VSX_ROWS = [("Gaia DR3 1", 60.44, 36.11, "EW", 12.0, "V", 12.4, "V", "false", 0.35),
+            ("NSV 2", 60.50, 36.10, "SR", 10.0, "V", 0.8, "V", "true", ""),
+            ("NSV 3", 61.40, 36.11, "L", 9.0, "V", 9.5, "V", "false", "")]
+
+
+@pytest.fixture(params=["fake", "csv", "vizier-cache"])
+def variable_catalog(request, tmp_path):
+    from fakes import FakeVariableCatalog
+    from varstar.adapters.vsx_catalog import CsvVariableCatalog, VizierVsxCatalog
+    from varstar.domain.vsx import VsxStars
+    keys = ("vsx_name", "ra", "dec", "vsx_type", "vsx_max", "vsx_band", "vsx_min", "vsx_min_band",
+            "vsx_min_is_amplitude", "vsx_period")
+    rows = [dict(zip(keys, r), vsx_oid=str(i)) for i, r in enumerate(VSX_ROWS)]
+    if request.param == "fake":
+        return FakeVariableCatalog(VsxStars.from_rows(rows))
+    if request.param == "csv":
+        p = tmp_path / "vsx.csv"
+        p.write_text(",".join(["vsx_oid", *keys]) + "\n" + "".join(
+            ",".join(str(r[k]) for k in ["vsx_oid", *keys]) + "\n" for r in rows))
+        return CsvVariableCatalog(p)
+    flag = {"true": "Y", "false": " "}
+    answer = ("#Table\tB_vsx_vsx:\n\nOID\tName\tRAJ2000\tDEJ2000\tType\tmax\tn_max\tf_min\tmin\tn_min\tPeriod\n"
+              "units\n---\n" + "".join(f"{i}\t{n}\t{ra}\t{de}\t{t}\t{mx}\t{b}\t{flag[f]}\t{mn}\t{mb}\t{p}\n"
+                                       for i, (n, ra, de, t, mx, b, mn, mb, f, p) in enumerate(VSX_ROWS)))
+    return VizierVsxCatalog(tmp_path / "catalogs", ["https://vizier.example"], fetch=lambda *a: answer)
+
+
+def test_variable_catalog_contract(variable_catalog):
+    v = variable_catalog.cone(60.44, 36.11, 0.3)
+    assert sorted(v.name) == ["Gaia DR3 1", "NSV 2"] and v.source and variable_catalog.describe()
+    amp = dict(zip(v.name, v.amplitude()))
+    assert amp["Gaia DR3 1"] == pytest.approx(0.4) and amp["NSV 2"] == pytest.approx(0.8)
+    period = dict(zip(v.name, v.period))
+    assert period["Gaia DR3 1"] == 0.35 and np.isnan(period["NSV 2"])
+    assert variable_catalog.cone(62.0, 36.11, 0.1).n == 0
+
+
+# --------------------------------------------------------------------------- LightCurvePlotter
+
+
+@pytest.fixture(params=["fake", "real"])
+def plotter(request):
+    from fakes import FakeCurvePlotter
+    from varstar.adapters.curve_plot import MatplotlibCurvePlotter
+    return FakeCurvePlotter() if request.param == "fake" else MatplotlibCurvePlotter(dpi=40)
+
+
+def test_light_curve_plotter_contract(plotter):
+    from varstar.domain.periods import CurvePlot
+    t = np.linspace(0, 0.1, 20)
+    plot = CurvePlot("Gaia DR3 1", "", t, np.array(["H", "S"] * 10), np.sin(t * 60), np.full(20, 0.01), 0.05, 0.0)
+    assert plotter.png(plot).startswith(b"\x89PNG\r\n\x1a\n")
 
 
 # --------------------------------------------------------------------------- PlateSolver

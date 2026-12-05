@@ -6,14 +6,15 @@ import numpy as np
 import pytest
 
 from builders import make_frame_stats, make_settings, sept06_frames
-from fakes import (FakeClock, FakeCalibrator, FakeImageMeasurer, FakeMasterBuilder, FakePhotometer, FakePixelReader,
-                   FakePixelStats, FakePlateSolver,
-                   FakeProvenance, FakeStarCatalog, InMemoryArtifactStore, InMemoryFrameSource,
+from fakes import (FakeClock, FakeCalibrator, FakeCurvePlotter, FakeImageMeasurer, FakeMasterBuilder, FakePhotometer,
+                   FakePixelReader, FakePixelStats, FakePlateSolver,
+                   FakeProvenance, FakeStarCatalog, FakeVariableCatalog, InMemoryArtifactStore, InMemoryFrameSource,
                    InMemoryMasterRepository, RecordingAstrometryReport, RecordingInventoryReport,
                    RecordingMastersReport, RecordingQAReport, RecordingReporter)
 from varstar.application.pipeline import IMPLEMENTED, STEPS, PipelineServices, check_step, run_pipeline
 from varstar.domain.calibration import PipelineError
 from varstar.domain.model import LIGHT
+from varstar.domain.vsx import VsxStars
 
 ROOT = Path("/raw")
 
@@ -36,7 +37,10 @@ def svc():
         masters_report=RecordingMastersReport(), repo=repo, references=None, calibration_tools=calibration_tools,
         reporter=RecordingReporter(), start_log=logs.append,
         astrometry_tools=lambda: (FakePlateSolver(), FakeStarCatalog()), astrometry_report=RecordingAstrometryReport(),
-        image_measurer=FakeImageMeasurer(), star_catalog=lambda: FakeStarCatalog(), photometer=FakePhotometer(), clock=FakeClock())
+        image_measurer=FakeImageMeasurer(), star_catalog=lambda: FakeStarCatalog(), photometer=FakePhotometer(), clock=FakeClock(),
+        variable_catalog=lambda: FakeVariableCatalog(VsxStars.from_rows([{"vsx_name": "NSV 1", "ra": 60.44 + 1 / 3600,
+                                                                          "dec": 36.11, "vsx_type": "EW"}])),
+        plotter=FakeCurvePlotter())
     s.logs, s.tools = logs, tools
     return s
 
@@ -59,12 +63,20 @@ def test_full_run(svc):
     assert lines[first + 1] == "  qualité de 6 image(s) (2 groupe(s)) …"
     assert lines[first + 2].startswith("  catalogue : catalogue fake, cône de")
     assert lines[first + 3].startswith("  1 étoiles G < 14.5 sur 6 image(s)")
-    assert lines[first + 4] == "  photométrie de 6 image(s) (2 groupe(s), 1 étoiles au catalogue) …"
-    assert lines[first + 5].startswith("  6 mesure(s) sur 6 image(s), 0 exclue(s)")
-    assert lines[first + 6].startswith("  différentiel H : 3 image(s), 1 étoile(s)")
+    assert lines[first + 4].startswith("  variables connues : VSX fake, cône de")
+    assert lines[first + 5].startswith("  1 variable(s) connue(s) VSX parmi les étoiles du catalogue (1 entrée(s)")
+    assert lines[first + 6] == "  photométrie de 6 image(s) (2 groupe(s), 1 étoiles au catalogue) …"
+    assert lines[first + 7].startswith("  6 mesure(s) sur 6 image(s), 0 exclue(s)")
+    assert lines[first + 8].startswith("  différentiel H : 3 image(s), 1 étoile(s)")
     assert summary["astrometry"]["n_solved"] == 6
     assert summary["quality"]["n_ok"] == 6
     assert summary["catalog"]["n_stars"] == 1 and svc.store.exists("catalog/stars.csv")
+    # The known variable of the field (VSX) never serves as a comparison star.
+    vsx = summary["catalog"]["vsx"]
+    assert vsx["status"] == "ok" and vsx["by_position"] == 1
+    known = svc.store.read_csv("catalog/vsx.csv")[0]["source_id"]
+    assert summary["differential"]["known_variables"] == {"excluded": [known], "n_excluded": {"H": 1, "S": 1},
+                                                          "note": ""}
     assert summary["photometry"]["n_measures"] == 6 and svc.store.exists("photometry/raw_measurements.parquet")
     # One catalogue star: fewer comparison stars than differential.min_comparisons, every frame rejected (D1).
     assert summary["differential"]["n_frames"] == 6 and summary["differential"]["n_rejected"] == 6
