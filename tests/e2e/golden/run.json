@@ -308,6 +308,7 @@
         "n_comparisons": 0,
         "n_comparisons_per_frame": null,
         "n_frames": 6,
+        "n_known_excluded": 2,
         "n_rejected": 6,
         "n_removed": 0,
         "n_stars": 10,
@@ -444,6 +445,7 @@
         "n_comparisons": 0,
         "n_comparisons_per_frame": null,
         "n_frames": 5,
+        "n_known_excluded": 2,
         "n_rejected": 5,
         "n_removed": 0,
         "n_stars": 10,
@@ -478,8 +480,15 @@
       }
     },
     "known_variables": {
-      "excluded": [],
-      "note": "variables connues VSX non exclues de l'ensemble (croisement VSX : issue #24) ; une variable qui varie dans les données en sort par sa dispersion anormale"
+      "excluded": [
+        "1003",
+        "1004"
+      ],
+      "n_excluded": {
+        "H": 2,
+        "S": 2
+      },
+      "note": ""
     },
     "n_frames": 11,
     "n_measures": 0,
@@ -1930,11 +1939,12 @@
     "  traînées de satellites et d'avions sur 11 image(s) …",
     "  catalogue : fichier catalog.csv, cône de 0.09° autour de RA 60.440°, Dec +36.110° (G < 17, voisines comprises) …",
     "  10 étoiles G < 14.5 sur 11 image(s) (époque 2021.692), 10 contaminée(s) par une voisine",
+    "  variables connues : fichier vsx.csv, cône de 0.09° …",
+    "  2 variable(s) connue(s) VSX parmi les étoiles du catalogue (3 entrée(s) dans le cône) → catalog/vsx.csv",
     "  photométrie de 11 image(s) (4 groupe(s), 10 étoiles au catalogue) …",
     "  110 mesure(s) sur 11 image(s), 1 exclue(s) → photometry/raw_measurements.parquet",
     "  différentiel H : 6 image(s), 10 étoile(s) …",
     "  différentiel S : 5 image(s), 10 étoile(s) …",
-    "  variables connues VSX non exclues de l'ensemble (croisement VSX : issue #24) ; une variable qui varie dans les données en sort par sa dispersion anormale",
     "  0 mesure(s), 0/11 image(s) gardée(s) → photometry/lightcurves.parquet",
     "  détection impossible : courbes de lumière absentes ou vides (photometry/lightcurves.parquet : relancer l'étape « differential »)",
     "Masters : 7 — rapport <TMP>/work_run/masters/masters.md",
@@ -1942,9 +1952,9 @@
     "Astrométrie : 12/12 image(s) résolue(s) (catalogue fichier catalog.csv) — rapport <TMP>/work_run/astrometry/astrometry.md",
     "Qualité : 11/12 image(s) retenue(s), 1 écartée(s), 0 sans astrométrie, traînées sur 1 image(s) — détail <TMP>/work_run/qa/qa.md",
     "Catalogue : 10 étoile(s) G < 14.5 (fichier catalog.csv, époque 2021.69), 10 contaminée(s) par une voisine → <TMP>/work_run/catalog/stars.csv",
+    "Variables connues : 2 étoile(s) du catalogue dans VSX (1 par identifiant Gaia, 1 par position ; 3 entrée(s) dans le cône, fichier vsx.csv) → <TMP>/work_run/catalog/vsx.csv",
     "Photométrie : 110 mesure(s) sur 11 image(s), 1 image(s) exclue(s) ; marquées : 110 (saturées 0, bord 0, pixel défectueux 0, amp glow 0, contaminées 110, SNR faible 0, traînées 10) → <TMP>/work_run/photometry/raw_measurements.parquet",
     "Photométrie différentielle : 0 mesure(s), 0/11 image(s) gardée(s), étoiles de comparaison H 0, S 0 → <TMP>/work_run/photometry/lightcurves.parquet",
-    "  Note : variables connues VSX non exclues de l'ensemble (croisement VSX : issue #24) ; une variable qui varie dans les données en sort par sa dispersion anormale",
     "Détection de variabilité : non faite — courbes de lumière absentes ou vides (photometry/lightcurves.parquet : relancer l'étape « differential »)",
     "  Contrôle H1 : 1 fichier(s) rangé(s) dans un dossier qui contredit l'en-tête (l'en-tête fait foi)",
     "  Contrôle H2 : OFFSET absent de tous les en-têtes : impossible de vérifier que darks et lights ont le même offset (seul le contrôle P1 sur les pixels peut le voir)",
@@ -1959,5 +1969,16 @@
     "  Avertissement : masque BPM, niveau local du flat : blocs de 16 px au lieu de 32 px (masks.flat_local_block_px) pour garder au moins 4 blocs par côté sur une image de 96×64 px",
     "  Avertissement : masque d'amp glow : blocs de 16 px au lieu de 64 px (masks.amp_glow_block_px) pour garder au moins 4 blocs par côté sur une image de 96×64 px",
     "Étapes suivantes pas encore disponibles : report"
-  ]
+  ],
+  "vsx.json": {
+    "by_gaia_id": 1,
+    "by_position": 1,
+    "n_entries": 3,
+    "n_gaia_named": 1,
+    "n_matched": 2,
+    "n_stars": 2,
+    "radius_arcsec": 7.0,
+    "source": "fichier vsx.csv",
+    "status": "ok"
+  }
 }

@@ -126,6 +126,10 @@ catalog:                         # SPEC §4.6 : étoiles Gaia à mesurer (union 
   source: gaia_dr3               # gaia_dr3 (services astrometry.tap_urls, cache <library>/catalogs) ou chemin d'un CSV
   mag_limit_g: 14.5              # Q6 : G < 14,5 → SNR ≈ 5 par image de 300 s en H/S (mesuré sur sept06)
   contamination_delta_mag: 2.5   # voisine plus brillante que G + 2,5 à < 2 rayons d'ouverture ou dans l'anneau → contaminée
+  vsx_source: vizier             # variables connues : vizier (B/vsx/vsx, cache <library>/catalogs), none, ou chemin d'un CSV
+  vsx_urls:                      # serveurs VizieR, essayés dans l'ordre (le 05/12/2026, seul Harvard répondait)
+    - https://vizier.cds.unistra.fr
+    - https://vizier.cfa.harvard.edu
 
 photometry:
   k_aperture: 1.5                # × FWHM
@@ -154,8 +158,9 @@ detection:                       # SPEC §4.9 : indices de variabilité et candi
   n_sigma_envelope: 5.0          # candidate : dispersion ou plage 5–95 % au-dessus de son enveloppe de 5 σ…
   stetson_pair_max_dt_min: 15    # Stetson J : paires de mesures à moins de 15 min (filtres différents possibles)
   require_independent_confirmation: true   # … et confirmée : autre filtre, deux nuits ou Stetson J ≥ 1
-  lomb_scargle: true             # périodogramme des candidates (issue #24)
-  vsx_match_radius_arcsec: 7.0   # croisement VSX (issue #24)
+  lomb_scargle: true             # périodogramme des candidates et des étoiles à confirmer (DECISIONS D27)
+  ls_fap_max: 0.01               # période retenue si sa probabilité de fausse alarme est sous 1 %
+  vsx_match_radius_arcsec: 7.0   # croisement VSX par position (entrées « Gaia DR3 n » : par identifiant)
 
 runtime:
   processes: 6

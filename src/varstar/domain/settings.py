@@ -153,6 +153,8 @@ class CatalogSettings:
     source: str                             # gaia_dr3 (TAP, cached in <library>/catalogs) or a CSV path
     mag_limit_g: float                      # stars measured: G < mag_limit_g (Q6, DECISIONS D20)
     contamination_delta_mag: float          # neighbour brighter than G + Δ → contaminated
+    vsx_source: str                         # vizier (VizieR B/vsx/vsx, cached in <library>/catalogs), none, or a CSV
+    vsx_urls: tuple[str, ...]               # VizieR servers, tried in order (issue #24)
 
 
 @dataclass(frozen=True)
@@ -195,6 +197,7 @@ class DetectionSettings:
     stetson_pair_max_dt_min: float          # Stetson J: pairs of measures less than this apart (minutes)
     require_independent_confirmation: bool  # other filter, several nights or high Stetson J
     lomb_scargle: bool                      # periodogram of the candidates (issue #24)
+    ls_fap_max: float                       # period kept when its false-alarm probability is below
     vsx_match_radius_arcsec: float          # VSX cross-match (issue #24)
 
 
@@ -373,6 +376,9 @@ def _check_detection(v: dict[str, Any]) -> None:
     for key in ("n_sigma_envelope", "stetson_pair_max_dt_min", "vsx_match_radius_arcsec"):
         if not v[key] > 0:
             raise SettingsError(f"Configuration invalide : detection.{key} = {v[key]:g} doit être positif")
+    if not 0 < v["ls_fap_max"] < 1:
+        raise SettingsError(f"Configuration invalide : detection.ls_fap_max = {v['ls_fap_max']:g} doit être entre 0 "
+                            "et 1 (probabilité de fausse alarme, par exemple 0.01)")
 
 
 ENGINES = ("internal",)

@@ -363,6 +363,24 @@ def test_run_catalog(siril_run):
 
 
 @pytest.mark.siril
+def test_run_known_variables(siril_run):
+    """Issue #24: the VSX list of the field (local CSV here), matched to the catalogue stars."""
+    import csv
+    res, wd, _, _ = siril_run
+    summary = load(wd / "catalog" / "vsx.json")
+    assert summary["status"] == "ok" and summary["source"] == f"fichier {M.VSX_NAME}"
+    assert (summary["n_entries"], summary["by_gaia_id"], summary["by_position"]) == (3, 1, 1)
+    with open(wd / "catalog" / "vsx.csv", encoding="utf-8") as fh:
+        rows = {r["vsx_name"]: r for r in csv.DictReader(fh)}
+    assert rows["Gaia DR3 1003"]["source_id"] == "1003" and float(rows["Gaia DR3 1003"]["sep_arcsec"]) > 9
+    assert rows["NSV 99999"]["match"] == "position" and rows["NSV 88888"]["source_id"] == ""
+    assert "Variables connues : 2 étoile(s) du catalogue dans VSX (1 par identifiant Gaia, 1 par position" in res.output
+    dif = load(wd / "photometry" / "differential.json")["known_variables"]
+    assert dif["excluded"] == sorted([rows["Gaia DR3 1003"]["source_id"], rows["NSV 99999"]["source_id"]])
+    assert dif["note"] == "" and "variables connues VSX non exclues" not in res.output
+
+
+@pytest.mark.siril
 def test_run_photometry(siril_run):
     """SPEC §4.7: forced photometry of the planted stars on the 11 kept lights; the blurred one is excluded."""
     import pyarrow.parquet as pq
@@ -471,7 +489,6 @@ def test_run_differential(siril_run):
     qa = load(wd / "qa" / "qa.json")
     assert [(i["check"], i["severity"]) for i in qa["differential"]] == [("D1", "error")] * 4
     assert "Photométrie différentielle : 0 mesure(s), 0/11 image(s) gardée(s)" in res.output
-    assert "variables connues VSX non exclues" in res.output
     assert load(wd / "provenance.json")["steps"]["differential"]["filters"]["H"]["n_rejected"] == 6
 
 
@@ -516,6 +533,7 @@ def test_golden_run(siril_run, minisky, golden):
                          "calibrated": images, "catalog.json": {k: v for k, v in load(wd / "catalog" / "catalog.json").items()
                                           if k != "fingerprint"},        # a hash of floats: not portable
                          "photometry.json": photometry_summary(wd),
+                         "vsx.json": {k: v for k, v in load(wd / "catalog" / "vsx.json").items() if k != "fingerprint"},
                          "differential.json": differential_summary(wd)},
                   repl, aliases)
 

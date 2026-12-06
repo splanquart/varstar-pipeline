@@ -21,10 +21,11 @@ from .inventory import load_inventory, run_inventory
 from .masters import load_plan, run_masters
 from .photometry import run_photometry
 from .ports import (ArtifactStore, AstrometryReport, BarycentricClock, Calibrator, FrameSource, ImageMeasurer,
-                    InventoryReport, MasterBuilder, MasterRepository, MastersReport, Photometer, PixelReader,
-                    PixelStats, PlateSolver, ProvenanceRecorder, QAReport, ReferenceMasters, Reporter, StarCatalog,
-                    TrailDetector)
+                    InventoryReport, LightCurvePlotter, MasterBuilder, MasterRepository, MastersReport, Photometer,
+                    PixelReader, PixelStats, PlateSolver, ProvenanceRecorder, QAReport, ReferenceMasters, Reporter,
+                    StarCatalog, TrailDetector, VariableCatalog)
 from .quality import run_quality
+from .vsx import load_known_variables, run_vsx
 
 STEPS = ["inventory", "check", "masters", "calibrate", "astrometry", "quality", "catalog", "photometry",
          "differential", "detect", "report"]
@@ -56,6 +57,8 @@ class PipelineServices:
     star_catalog: Callable[[], StarCatalog] | None = None   # reference stars of the « catalog » step
     photometer: Photometer | None = None
     clock: BarycentricClock | None = None                     # time of the measures (BJD_TDB)
+    variable_catalog: Callable[[], VariableCatalog | None] | None = None   # known variables, VSX (None: not read)
+    plotter: LightCurvePlotter | None = None                  # folded light curves of the candidates
 
 
 def check_step(step: str) -> int:
@@ -145,6 +148,9 @@ def run_pipeline(root: Path, cfg: Settings, svc: PipelineServices, from_step: st
         svc.start_log("catalog")
         summary["catalog"] = run_catalog(plan, keys, cfg, inv, catalog=svc.star_catalog(), store=svc.store,
                                          provenance=svc.provenance, progress=say, force=force)
+        if not summary["catalog"].get("error"):
+            summary["catalog"]["vsx"] = run_vsx(cfg, catalog=svc.variable_catalog() if svc.variable_catalog else None,
+                                                store=svc.store, provenance=svc.provenance, progress=say, force=force)
         summary["steps"].append("catalog")
         failed_keys |= set(summary["catalog"]["errors"])
 
@@ -160,13 +166,16 @@ def run_pipeline(root: Path, cfg: Settings, svc: PipelineServices, from_step: st
 
     if start <= STEPS.index("differential"):
         svc.start_log("differential")
+        known = load_known_variables(svc.store)
         summary["differential"] = run_differential(cfg, store=svc.store, provenance=svc.provenance,
-                                                   qa_report=svc.qa_report, progress=say, force=force)
+                                                   qa_report=svc.qa_report, exclude=known.ids,
+                                                   exclude_note=known.note(), progress=say, force=force)
         summary["steps"].append("differential")
 
     if start <= STEPS.index("detect"):
         svc.start_log("detect")
-        summary["detect"] = run_detect(cfg, store=svc.store, provenance=svc.provenance, progress=say, force=force)
+        summary["detect"] = run_detect(cfg, store=svc.store, provenance=svc.provenance, plotter=svc.plotter,
+                                       progress=say, force=force)
         summary["steps"].append("detect")
 
     summary["not_implemented"] = [s for s in STEPS[max(start, STEPS.index("detect") + 1):]

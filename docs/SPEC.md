@@ -106,7 +106,7 @@ Pour chaque image calibrée (étape `quality`, après l'astrométrie) : nombre d
 ### 4.8 Photométrie différentielle (par filtre)
 Étape `differential` (DECISIONS D23), sur `photometry/raw_measurements.parquet` (tous les groupes déjà mesurés), ouverture principale.
 - Traitement **séparé par filtre**, toutes les nuits du filtre ensemble. L'étape est refaite en entier si les mesures ou ses réglages changent (moins d'une seconde pour une nuit), sans cache par groupe.
-- **Étoiles de comparaison** : mesures non marquées (aucun marqueur de `photometry`, contamination comprise) avec SNR ≥ `photometry.min_snr` ; une étoile entre dans l'ensemble d'un segment si elle a de telles mesures dans au moins `differential.min_frame_fraction` (80 %) des images du segment. Les variables connues VSX doivent en être exclues : en attendant le croisement VSX (#24), la liste est vide et le résumé le dit.
+- **Étoiles de comparaison** : mesures non marquées (aucun marqueur de `photometry`, contamination comprise) avec SNR ≥ `photometry.min_snr` ; une étoile entre dans l'ensemble d'un segment si elle a de telles mesures dans au moins `differential.min_frame_fraction` (80 %) des images du segment. Les variables connues VSX en sont exclues (`catalog/vsx.csv`, DECISIONS D27) ; sans la liste VSX (service muet, `catalog.vsx_source: none`), le résumé et la ligne de commande le disent.
 - **Modèle à deux niveaux** :
   1. dans un segment : magnitude instrumentale = niveau de l'étoile dans le segment + point zéro de l'image (+ terme de champ) ;
   2. entre segments : niveau de l'étoile dans le segment = magnitude moyenne de l'étoile + **point zéro du segment** (+ terme de champ).
@@ -133,9 +133,11 @@ Critère de candidature (configurable) :
 - Sont rétrogradées « à confirmer » (`to_confirm`) : les variations visibles **uniquement entre sessions de niveau C** (aucune nuit ne varie, et hors niveau C il reste moins de deux nuits ou leurs médianes s'accordent à 3 σ près) et les étoiles contaminées par une voisine dans l'ouverture pour plus de la moitié de leurs mesures.
 - Sorties : `results/variability.parquet` (toutes les étoiles × filtres, indices, enveloppe, statut), `results/candidates.csv` (candidates et étoiles à confirmer, une ligne par filtre, RA/Dec, raison en français), `results/detect.json` (réglages, enveloppes échantillonnées, compteurs).
 
-Pour chaque candidate : périodogramme de Lomb–Scargle (avertir sur les alias liés à l'échantillonnage nocturne et à la faible couverture), meilleure période si significative, courbe repliée.
+**Périodes** (DECISIONS D27), pour chaque candidate et chaque étoile à confirmer (`detection.lomb_scargle`) : périodogramme de Lomb–Scargle généralisé, un par étoile, tous filtres ensemble (chaque filtre ramené à sa médiane) ; périodes de 30 min à la durée couverte ; période retenue si sa probabilité de fausse alarme (Baluev) est sous `detection.ls_fap_max` (1 %). Avertissements : moins de deux cycles couverts ; avec deux nuits ou plus, période proche de 1/k jour (k ≤ 4) et alias journaliers (fréquence ± 1 ou 2 cycles par jour) presque aussi forts que le pic (≥ 80 %). Figure `results/folded/<source_id>.png` : courbe en fonction du temps, et, si la période est retenue, courbe repliée sur deux cycles et périodogramme.
 
-Croisement **VSX** (VizieR `B/vsx/vsx`, rayon ~2 px ≈ 7″) : variable connue (type, période, amplitude VSX) ou **nouvelle candidate**. Contrôle de cohérence : les variables VSX du champ assez brillantes doivent ressortir ; lister celles qui ne ressortent pas (amplitude trop faible ? étoile marquée ?).
+Croisement **VSX** (DECISIONS D27) : la liste des variables connues du champ est lue à la fin de l'étape `catalog` (pour que `differential` les écarte des comparaisons) : VizieR `B/vsx/vsx`, serveurs `catalog.vsx_urls` essayés dans l'ordre, cache dans `<library>/catalogs`, ou fichier CSV (`catalog.vsx_source`). Une entrée nommée « Gaia DR3 n » est reconnue par son identifiant Gaia seulement, les autres par position à moins de `detection.vsx_match_radius_arcsec` (7″). Sortie `catalog/vsx.csv` (toutes les entrées du cône, avec leur étoile) et `catalog/vsx.json` (statut, compteurs). Chaque candidate est **connue** (nom, type, période, amplitude VSX), **nouvelle**, ou « VSX non consulté » quand la liste n'a pas pu être lue (jamais « nouvelle » alors).
+
+**Contrôle de cohérence** (`results/known_variables.csv`) : chaque variable VSX mesurée, son statut et, si elle ne ressort pas, la raison probable. Elle « devrait ressortir » si son amplitude VSX atteint le seuil de détection de la plage 5–95 % à sa magnitude (dans son meilleur filtre) et si sa période VSX tient dans la durée couverte ; sans période VSX (irrégulière, sans type), elle est « attendue : inconnu » (colonne `expected` vide), sauf si son amplitude est déjà sous le seuil. Raisons : amplitude sous le seuil, période trop longue, trop peu de mesures valides, mesures marquées, au-dessus de l'enveloppe sans confirmation, ou « à examiner ».
 
 ### 4.10 Sorties
 ```
@@ -150,8 +152,10 @@ Croisement **VSX** (VizieR `B/vsx/vsx`, rayon ~2 px ≈ 7″) : variable connue 
   photometry/raw_measurements.parquet   (une ligne par image et par étoile ; photometry.json, groups/ : cache par groupe)
   photometry/lightcurves.parquet         (toutes les étoiles, différentiel ; differential.json : ensemble, points zéro)
   results/variability.parquet           (indices de toutes les étoiles × filtres ; detect.json : enveloppes, compteurs)
-  results/candidates.csv
-  results/known_variables.csv
+  catalog/vsx.csv, vsx.json              (variables connues VSX du champ, avec leur étoile du catalogue)
+  results/candidates.csv                (candidates et à confirmer : identification VSX, période)
+  results/known_variables.csv           (variables VSX mesurées : ressortent ou non, raison probable)
+  results/folded/<source_id>.png        (courbe de chaque candidate, repliée si la période est retenue)
   results/plots/      RMS-mag par filtre, qualité des images, courbes des candidates (brutes + repliées)
   report.html         rapport auto-contenu en français
   provenance.json

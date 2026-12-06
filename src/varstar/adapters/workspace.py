@@ -121,3 +121,8 @@ class Workspace:
         for key, value in (header or {}).items():
             hdr[key] = value
         images.write_mask(self.path(rel), mask, hdr if header else None)
+
+    def write_bytes(self, rel: str, data: bytes) -> None:
+        p = self.path(rel)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(data)

@@ -70,6 +70,7 @@ TRUE_ORIENTATION_DEG = 180.6
 TRUE_SCALE_ARCSEC = 3.4877
 HEADER_RADEC = (TRUE_CENTER[0] + 10 / 3600 / 0.8077, TRUE_CENTER[1] - 6 / 3600)
 CATALOG_NAME = "catalog.csv"
+VSX_NAME = "vsx.csv"
 # The first planted star moves (mas/yr): ≈ 0.4″ between 2016.0 and the observations. The plate solver still
 # uses the 2016 positions (residuals 0.02″ → 0.12″): https://github.com/splanquart/varstar-pipeline/issues/31
 MOVING_PM = (60.0, -40.0)
@@ -253,11 +254,29 @@ def make_minisky(root: Path) -> Path:
     return root
 
 
-def write_config(path: Path, library: Path, catalog: Path | None = None) -> Path:
+def write_vsx(path: Path) -> Path:
+    """Known variables (VSX-like CSV, issue #24): one named after a planted star (matched by its Gaia id even
+    though it sits 10″ away), one by position near another, one too far from every star."""
+    wcs = true_wcs()
+    head = "vsx_oid,vsx_name,ra,dec,vsx_type,vsx_max,vsx_band,vsx_min,vsx_min_band,vsx_min_is_amplitude,vsx_period"
+    rows = []
+    for oid, name, (x, y), extra in ((1, "Gaia DR3 1003", (48.0, 10.0), "EW,9.2,V,9.6,V,false,0.35"),
+                                     (2, "NSV 99999", (65.0, 12.0), "SR,9.8,V,0.4,V,true,"),
+                                     (3, "NSV 88888", (5.0, 60.0), "L,10.0,V,10.3,V,false,")):
+        dy = 10 / TRUE_SCALE_ARCSEC if name.startswith("Gaia") else 0.5      # 10″ off, or 1.7″ off
+        ra, dec = wcs.pixel_to_world(x, y + dy)
+        rows.append(f"{oid},{name},{float(ra):.7f},{float(dec):.7f},{extra}")
+    path.write_text("\n".join([head, *rows]) + "\n", encoding="utf-8")
+    return path
+
+
+def write_config(path: Path, library: Path, catalog: Path | None = None, vsx: Path | None = None) -> Path:
     cfg = {**CONFIG, "paths": {**CONFIG["paths"], "library": str(library)}}
     if catalog is not None:
         cfg["astrometry"] = {**CONFIG["astrometry"], "catalog": str(catalog)}
         cfg["catalog"] = {**CONFIG.get("catalog", {}), "source": str(catalog)}
+    # Never the network in the end-to-end tests: a local list, or none.
+    cfg["catalog"] = {**cfg.get("catalog", {}), "vsx_source": str(vsx) if vsx is not None else "none"}
     path.write_text(yaml.safe_dump(cfg, sort_keys=False), encoding="utf-8")
     return path
 

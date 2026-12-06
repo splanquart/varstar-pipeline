@@ -13,12 +13,14 @@ import numpy as np
 from ..domain.astrometry import CatalogStars, SolveJob, SolveResult, SolveSettings
 from ..domain.calibration import CalibrationSensor, FileStat, MasterRecord, Rejection
 from ..domain.model import Frame, Inventory, SourceScan
+from ..domain.periods import CurvePlot
 from ..domain.photometry import ApertureSettings, FrameJob, FramePhotometry
 from ..domain.plan import GroupPlan
 from ..domain.quality import ImageMeasure, MeasureSettings
 from ..domain.settings import Settings
 from ..domain.timing import Epoch, ObserverState
 from ..domain.trails import TrailJob, TrailSearch, TrailSettings
+from ..domain.vsx import VsxStars
 
 
 class FrameSource(Protocol):
@@ -100,6 +102,9 @@ class ArtifactStore(Protocol):
 
     def write_mask(self, rel: str, mask: np.ndarray, header: dict[str, Any] | None = None) -> None:
         """FITS mask (uint8) with optional header keywords."""
+
+    def write_bytes(self, rel: str, data: bytes) -> None:
+        """Binary file as is, e.g. a PNG figure."""
 
 
 class ProvenanceRecorder(Protocol):
@@ -201,6 +206,25 @@ class StarCatalog(Protocol):
 
         Raises ``PipelineError`` (French message) when no source can answer.
         """
+
+
+class VariableCatalog(Protocol):
+    """Known variable stars (AAVSO VSX through VizieR with a disk cache, or a local file)."""
+
+    def describe(self) -> str:
+        """Short French description for the reports, e.g. « VSX (VizieR B/vsx/vsx) »."""
+
+    def cone(self, ra: float, dec: float, radius_deg: float) -> VsxStars:
+        """Every entry within ``radius_deg`` of (ra, dec).
+
+        Raises ``PipelineError`` (French message) when no source can answer.
+        """
+
+
+class LightCurvePlotter(Protocol):
+    """Figures of the light curves (folded at the period of the Lomb–Scargle periodogram)."""
+
+    def png(self, plot: CurvePlot) -> bytes: ...
 
 
 class PlateSolver(Protocol):

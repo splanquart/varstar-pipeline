@@ -50,7 +50,7 @@ from numpy.lib.stride_tricks import sliding_window_view
 
 from .settings import DetectionSettings
 
-DETECTION_VERSION = 2              # 2: range of the measures as a second index (issue #39)
+DETECTION_VERSION = 3              # 2: range of the measures (issue #39); 3: VSX, periods, spread_width (issue #24)
 EXCLUDED_FLAGS = ("saturated", "edge", "bad_pixel", "amp_glow", "trail")
 ENVELOPE_WINDOW = 50              # stars nearest in magnitude
 MIN_ENVELOPE_STARS = 10           # fewer stars (filter or night): no envelope
@@ -308,7 +308,7 @@ class LightCurves:
 VARIABILITY_COLUMNS = ("source_id", "filter", "g", "bp_rp", "n_points", "n_nights", "levels", "mag_median",
                        "scatter", "expected_err", "chi2_red", "inv_eta", "stetson_j", "stetson_pairs",
                        "amp_intra", "amp_inter", "envelope", "envelope_width", "excess", "spread", "spread_envelope",
-                       "spread_excess", "above_envelope",
+                       "spread_width", "spread_excess", "above_envelope",
                        "n_variable_nights", "contaminated_fraction", "status", "confirmations", "doubts", "reason")
 
 
@@ -452,7 +452,7 @@ def detect(lc: LightCurves, c: DetectionCriteria) -> DetectionResult:
                 "expected_err": expected, "chi2_red": chi2, "inv_eta": ieta, "stetson_j": stetson,
                 "stetson_pairs": stetson_pairs, "amp_intra": amp_intra, "amp_inter": amp_inter, "envelope": centre,
                 "envelope_width": width, "excess": excess, "spread": spread, "spread_envelope": spread_centre,
-                "spread_excess": spread_excess, "above_envelope": above,
+                "spread_width": spread_width, "spread_excess": spread_excess, "above_envelope": above,
                 "n_variable_nights": n_var_nights, "contaminated_fraction": contaminated, "status": status,
                 "confirmations": confirmations, "doubts": doubts, "reason": reason}
     return DetectionResult(rows_out, filters, notes, len(lc), lc.n_rows)

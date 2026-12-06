@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 
 from compare_outputs import diff, normalize, normalize_text
-from minisky import CATALOG_NAME, file_state, make_minisky, write_catalog, write_config
+from minisky import CATALOG_NAME, VSX_NAME, file_state, make_minisky, write_catalog, write_config, write_vsx
 
 GOLDEN_DIR = Path(__file__).parent / "golden"
 
@@ -40,7 +40,8 @@ def minisky(tmp_path_factory) -> Minisky:
     base = tmp_path_factory.mktemp("minisky")
     root = make_minisky(base / "raw")
     catalog = write_catalog(base / CATALOG_NAME)
-    return Minisky(base, root, base / "lib", write_config(base / "config.yaml", base / "lib", catalog),
+    vsx = write_vsx(base / VSX_NAME)
+    return Minisky(base, root, base / "lib", write_config(base / "config.yaml", base / "lib", catalog, vsx),
                    file_state(root))
 
 
