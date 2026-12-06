@@ -1968,7 +1968,8 @@
     "Contrôles qualité : <TMP>/work_run/qa/qa.md",
     "  Avertissement : masque BPM, niveau local du flat : blocs de 16 px au lieu de 32 px (masks.flat_local_block_px) pour garder au moins 4 blocs par côté sur une image de 96×64 px",
     "  Avertissement : masque d'amp glow : blocs de 16 px au lieu de 64 px (masks.amp_glow_block_px) pour garder au moins 4 blocs par côté sur une image de 96×64 px",
-    "Étapes suivantes pas encore disponibles : report"
+    "Rapport : 3 figure(s), 0 vignette(s) → <TMP>/work_run/report.html",
+    "  Sections incomplètes (données absentes) : Dispersion des étoiles en fonction de la magnitude, Candidates, Variables connues (VSX) — étape(s) à relancer : detect"
   ],
   "vsx.json": {
     "by_gaia_id": 1,

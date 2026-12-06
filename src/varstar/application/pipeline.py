@@ -1,4 +1,4 @@
-"""Use case « run » : the steps in order, resumable with ``--from`` (the « report » step is not implemented yet).
+"""Use case « run » : the steps in order, resumable with ``--from``.
 
 The adapters are given by the composition root (``varstar.cli.bootstrap``) as ``PipelineServices``.
 """
@@ -23,14 +23,13 @@ from .photometry import run_photometry
 from .ports import (ArtifactStore, AstrometryReport, BarycentricClock, Calibrator, FrameSource, ImageMeasurer,
                     InventoryReport, LightCurvePlotter, MasterBuilder, MasterRepository, MastersReport, Photometer,
                     PixelReader, PixelStats, PlateSolver, ProvenanceRecorder, QAReport, ReferenceMasters, Reporter,
-                    StarCatalog, TrailDetector, VariableCatalog)
+                    ReportPlotter, ReportRenderer, StarCatalog, TrailDetector, VariableCatalog)
 from .quality import run_quality
+from .report import run_report
 from .vsx import load_known_variables, run_vsx
 
 STEPS = ["inventory", "check", "masters", "calibrate", "astrometry", "quality", "catalog", "photometry",
          "differential", "detect", "report"]
-IMPLEMENTED = ["inventory", "check", "masters", "calibrate", "astrometry", "quality", "catalog", "photometry",
-               "differential", "detect"]
 
 
 @dataclass
@@ -59,6 +58,8 @@ class PipelineServices:
     clock: BarycentricClock | None = None                     # time of the measures (BJD_TDB)
     variable_catalog: Callable[[], VariableCatalog | None] | None = None   # known variables, VSX (None: not read)
     plotter: LightCurvePlotter | None = None                  # folded light curves of the candidates
+    report_plotter: ReportPlotter | None = None               # figures of report.html
+    report_renderer: ReportRenderer | None = None             # layout of report.html
 
 
 def check_step(step: str) -> int:
@@ -178,6 +179,11 @@ def run_pipeline(root: Path, cfg: Settings, svc: PipelineServices, from_step: st
                                        progress=say, force=force)
         summary["steps"].append("detect")
 
-    summary["not_implemented"] = [s for s in STEPS[max(start, STEPS.index("detect") + 1):]
-                                  if s not in IMPLEMENTED]
+    if start <= STEPS.index("report"):
+        if svc.report_plotter is None or svc.report_renderer is None:
+            raise PipelineError("rapport non configuré")
+        svc.start_log("report")
+        summary["report"] = run_report(cfg, store=svc.store, pixels=svc.pixel_stats, plotter=svc.report_plotter,
+                                       renderer=svc.report_renderer, provenance=svc.provenance, progress=say)
+        summary["steps"].append("report")
     return summary

@@ -155,13 +155,13 @@ Croisement **VSX** (DECISIONS D27) : la liste des variables connues du champ est
   catalog/vsx.csv, vsx.json              (variables connues VSX du champ, avec leur étoile du catalogue)
   results/candidates.csv                (candidates et à confirmer : identification VSX, période)
   results/known_variables.csv           (variables VSX mesurées : ressortent ou non, raison probable)
-  results/folded/<source_id>.png        (courbe de chaque candidate, repliée si la période est retenue)
-  results/plots/      RMS-mag par filtre, qualité des images, courbes des candidates (brutes + repliées)
-  report.html         rapport auto-contenu en français
+  results/folded/<source_id>.png        (courbe de chaque candidate, brute + repliée si la période est retenue)
+  results/plots/      rms_mag_<filtre>.png, quality_<nuit>.png, cutouts/<source_id>.png (vignettes)
+  report.html         rapport auto-contenu en français (figures intégrées ; `varstar report <workdir>` le régénère)
   provenance.json
   logs/
 ```
-Le rapport contient : résumé, inventaire et niveau par session, images rejetées et pourquoi, qualité (FWHM, fond, point zéro au fil du temps), diagrammes RMS-magnitude, tableau des candidates (Gaia ID, RA/Dec, mag médiane, amplitude, indices, période, statut VSX), vignettes et courbes de lumière.
+Le rapport contient : résumé, inventaire et niveau par session, images rejetées et pourquoi, qualité (FWHM, fond, point zéro au fil du temps), diagrammes RMS-magnitude, tableau des candidates (Gaia ID, RA/Dec, mag médiane, amplitude, indices, période, statut VSX), vignettes et courbes de lumière. Une section dont les données manquent le dit et nomme l'étape à relancer (DECISIONS D28).
 
 ## 5. Configuration
 Voir `config.example.yaml`. Toute valeur a un défaut raisonnable ; la config effective est copiée dans le dossier de travail.
@@ -170,7 +170,7 @@ Voir `config.example.yaml`. Toute valeur a un défaut raisonnable ; la config ef
 - `varstar inventory <dossier>` — inventaire seul.
 - `varstar run <dossier> [-c config] [--workdir chemin] [--from étape] [--sessions s1,s2] [--filters H,S]`.
 - `varstar darks-todo <dossier>`.
-- `varstar report <workdir>` — régénère le rapport.
+- `varstar report <workdir>` — régénère le rapport à partir des sorties déjà écrites, sans rien recalculer.
 Étapes nommées : `inventory`, `masters`, `calibrate`, `astrometry`, `quality`, `catalog`, `photometry`, `differential`, `detect`, `report`.
 
 ## 7. Robustesse

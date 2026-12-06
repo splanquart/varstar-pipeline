@@ -498,7 +498,17 @@ def test_run_detect(siril_run):
     res, wd, _, _ = siril_run
     assert "Détection de variabilité : non faite — courbes de lumière absentes ou vides" in res.output
     assert not (wd / "results" / "candidates.csv").exists()
-    assert "Étapes suivantes pas encore disponibles : report" in res.output
+
+
+@pytest.mark.siril
+def test_run_report(siril_run):
+    """SPEC §4.10 on minisky: the report is written even without light curves, and says what is missing."""
+    res, wd, _, _ = siril_run
+    html = (wd / "report.html").read_text(encoding="utf-8")
+    assert f"Rapport : 3 figure(s), 0 vignette(s) → {wd / 'report.html'}" in res.output
+    assert "étape(s) à relancer : detect" in res.output
+    assert html.count("data:image/png;base64,") == 3          # quality of the 3 nights, embedded
+    assert "Relancer l'étape « detect »" in html and "s3 / S" in html
 
 
 def differential_summary(wd: Path) -> dict:

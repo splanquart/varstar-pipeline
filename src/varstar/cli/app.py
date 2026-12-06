@@ -63,8 +63,8 @@ def run(source: Path = SourceArg, config: Optional[Path] = ConfigOpt, workdir: O
         sessions: Optional[str] = typer.Option(None, "--sessions", help="ex. sept06,2021-09-12"),
         filters: Optional[str] = typer.Option(None, "--filters", help="ex. H,S"),
         force: bool = typer.Option(False, "--force", help="Ignorer les caches de l'espace de travail")) -> None:
-    """Pipeline complet (étapes disponibles : inventory, check, masters, calibrate, astrometry, quality, catalog,
-    photometry, differential, detect)."""
+    """Pipeline complet (étapes : inventory, check, masters, calibrate, astrometry, quality, catalog, photometry,
+    differential, detect, report)."""
     cfg = settings(config)
     wd = bootstrap.resolve_workdir(source, cfg, workdir)
     split = lambda s: [x.strip() for x in s.split(",") if x.strip()] if s else None  # noqa: E731
@@ -163,10 +163,32 @@ def run(source: Path = SourceArg, config: Optional[Path] = ConfigOpt, workdir: O
         typer.echo(f"Contrôles qualité : {wd / 'qa' / 'qa.md'}")
     for w in plan.get("warnings", []):
         typer.echo(f"  Avertissement : {w}")
-    if summary["not_implemented"]:
-        typer.echo("Étapes suivantes pas encore disponibles : " + ", ".join(summary["not_implemented"]))
+    rep = summary.get("report")
+    if rep:
+        report_lines(rep, wd)
     if cal and cal["errors"]:
         raise typer.Exit(2)
+
+
+def report_lines(rep: dict, wd: Path) -> None:
+    typer.echo(f"Rapport : {rep['n_figures']} figure(s), {rep['n_cutouts']} vignette(s) → {wd / rep['path']}")
+    if rep["missing_sections"]:
+        typer.echo("  Sections incomplètes (données absentes) : " + ", ".join(rep["missing_sections"])
+                   + (f" — étape(s) à relancer : {', '.join(rep['missing_steps'])}" if rep["missing_steps"] else ""))
+    for sid, why in sorted(rep["cutout_notes"].items()):
+        typer.echo(f"  Vignette absente pour Gaia DR3 {sid} : {why}")
+
+
+@app.command()
+def report(workdir: Path = typer.Argument(..., exists=True, file_okay=False, dir_okay=True,
+                                          help="Dossier de travail d'une exécution de « varstar run »")) -> None:
+    """Rapport HTML (report.html) régénéré à partir des résultats déjà écrits, sans rien recalculer."""
+    try:
+        rep = bootstrap.run_report(workdir.resolve())
+    except (*bootstrap.USER_ERRORS, SettingsError) as exc:
+        typer.echo(f"ERREUR : {exc}", err=True)
+        raise typer.Exit(1)
+    report_lines(rep, workdir.resolve())
 
 
 @app.command()

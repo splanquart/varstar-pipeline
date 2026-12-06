@@ -60,7 +60,7 @@ Repères pratiques :
 | `FrameSource` | fichiers FITS d'une source, en-têtes, empreinte d'un fichier | `FilesystemFrameSource` | `InMemoryFrameSource` |
 | `PixelReader` | facteur ADU d'une image brute | `FitsPixelReader` | `FakePixelReader` |
 | `PixelStats` | statistiques rapides, flats binnés, lecture d'images (avec cache) | `PixelStatsCache` | `FakePixelStats` |
-| `ArtifactStore` | dossier de travail : JSON, texte, YAML, tables CSV et Parquet (en colonnes), images, masques, fichiers binaires (PNG) | `Workspace` | `InMemoryArtifactStore` |
+| `ArtifactStore` | dossier de travail : JSON, texte, YAML, tables CSV et Parquet (en colonnes), images, masques, fichiers binaires (PNG, écrits et relus) | `Workspace` | `InMemoryArtifactStore` |
 | `ProvenanceRecorder` | empreintes (cache), manifestes, `provenance.json` | `ProvenanceStore` | `FakeProvenance` |
 | `MasterRepository` | bibliothèque de masters partagée | `DiskMasterRepository` | `InMemoryMasterRepository` |
 | `MasterBuilder` | construction des masters | `SirilMasterBuilder` | `FakeMasterBuilder` |
@@ -71,6 +71,8 @@ Repères pratiques :
 | `StarCatalog` | étoiles de référence : Gaia DR3 par TAP avec cache disque, ou CSV local ; mouvements propres et BP−RP quand la source les a (astrométrie, étape `catalog`) | `GaiaTapCatalog`, `CsvStarCatalog` | `FakeStarCatalog` |
 | `VariableCatalog` | variables connues : VSX par les serveurs VizieR (`B/vsx/vsx`) avec cache disque, ou CSV local (fin de l'étape `catalog`) | `VizierVsxCatalog`, `CsvVariableCatalog` | `FakeVariableCatalog` |
 | `LightCurvePlotter` | figures PNG des courbes de lumière des candidates (repliées sur leur période) | `MatplotlibCurvePlotter` | `FakeCurvePlotter` |
+| `ReportPlotter` | figures PNG du rapport : qualité par nuit, dispersion–magnitude par filtre, vignettes des candidates | `MatplotlibReportPlotter` | `FakeReportPlotter` |
+| `ReportRenderer` | `report.html` auto-contenu (mise en page de `domain.report.Report`, figures intégrées) | `HtmlReportAdapter` | `RecordingReportRenderer` |
 | `PlateSolver` | WCS des images calibrées (séries en parallèle) | `InternalPlateSolver` | `FakePlateSolver` |
 | `AstrometryReport` | `astrometry.md` | `AstrometryReportAdapter` | `RecordingAstrometryReport` |
 | `ImageMeasurer` | qualité des images calibrées : étoiles, FWHM, ellipticité, fond (en parallèle) | `InternalImageMeasurer` | `FakeImageMeasurer` |
@@ -106,7 +108,7 @@ Nos classes mélangent ces genres. Par exemple :
 - `FakeImageMeasurer` ne lit aucun pixel : il renvoie des mesures préparées (une par défaut, d'autres pour certains fichiers). C'est un stub et un spy.
 - `FakeTrailDetector` ne lit aucun pixel : il renvoie des traînées préparées pour certaines images, ou des échecs. C'est un stub et un spy (`jobs`).
 - `FakePhotometer` ne lit aucun pixel non plus : chaque étoile reçoit le même flux, à sa position WCS, avec des marqueurs ou des échecs préparés pour certaines images. C'est un stub et un spy (`calls`, `jobs`).
-- `FakeVariableCatalog` filtre des entrées VSX fixes comme le vrai catalogue (cône) : fake et spy (`calls`). `FakeCurvePlotter` ne dessine rien et renvoie une signature PNG : stub et spy (`plots`).
+- `FakeVariableCatalog` filtre des entrées VSX fixes comme le vrai catalogue (cône) : fake et spy (`calls`). `FakeCurvePlotter` et `FakeReportPlotter` ne dessinent rien et renvoient une signature PNG : stubs et spies (`plots`, `figures`).
 - `FakeClock` n'a pas d'éphéméride : TDB = UTC + 69,184 s, Terre sur une orbite circulaire. C'est un stub et un spy (`calls`). Le test de contrat vérifie qu'il reste à quelques secondes-lumière de la vraie position.
 - Les `Recording*` sont des spies : ils notent ce qu'on leur demande d'écrire.
 
