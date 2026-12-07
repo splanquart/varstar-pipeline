@@ -17,7 +17,7 @@ siril:
 
 inventory:
   ignore_dirs: [removed, output, "*.pxiproject"]
-  include_removed: false
+  include_removed: true          # Q4 (D29) : lights du dossier removed/ mesurés, l'étape quality décide
   extensions: [.fits, .fit, .fts]
   session_day_offset_hours: -12   # une nuit = une session
   set_gap_hours: 3                # écart qui sépare deux séries de calibration (darks, flats)

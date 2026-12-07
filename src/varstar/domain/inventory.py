@@ -444,6 +444,14 @@ def build_inventory(scan: SourceScan, cfg: Settings,
     if scan.empty_dirs:
         anomalies.append(Anomaly("info", "empty_dirs", f"{len(scan.empty_dirs)} dossier(s) vide(s)",
                                  scan.empty_dirs))
+    if cfg.inventory.include_removed:
+        # Lights the user once set aside (e.g. in PixInsight): measured again, the quality step decides.
+        removed = sorted(f.rel_path for f in usable if f.imagetyp == LIGHT
+                         and any(part.lower() == "removed" for part in Path(f.rel_path).parts[:-1]))
+        if removed:
+            anomalies.append(Anomaly("info", "removed_included",
+                                     f"{len(removed)} light(s) du dossier removed/ réintégré(s) (rejet esthétique "
+                                     "antérieur ; l'étape quality décide de leur usage photométrique)", removed))
     if scan.ignored_dirs:
         anomalies.append(Anomaly("info", "ignored_dirs", f"{len(scan.ignored_dirs)} dossier(s) ignoré(s)",
                                  scan.ignored_dirs))

@@ -35,7 +35,8 @@ FILES = [  # (relative path, type, filter)
     ("light/H/SESSION_s1/2021-09-06_23-00-00_NGC 1499_H.fits", LIGHT, "H"),
     ("light/H/SESSION_s1/2021-09-06_23-10-00_NGC 1499_H.fits", LIGHT, "H"),
     ("dark/300s/2021-09-07_02-00-00_Dark.fits", DARK, "Dark"),   # N.I.N.A. writes FILTER = Dark
-    ("removed/2021-09-06_23-20-00_NGC 1499_H.fits", LIGHT, "H"),       # ignored folder
+    ("removed/2021-09-06_23-20-00_NGC 1499_H.fits", LIGHT, "H"),       # read by default (Q4, issue #27)
+    ("output/2021-09-06_23-30-00_NGC 1499_H.fits", LIGHT, "H"),        # ignored folder
     ("work/calibrated/x.fits", LIGHT, "H"),                            # excluded (work directory)
 ]
 
@@ -61,6 +62,8 @@ def frame_source(request, tmp_path):
 def test_frame_source_files_skip_ignored_and_excluded(frame_source):
     source, root = frame_source
     files = source.files(root, make_settings(), exclude=[root / "work"])
+    assert sorted(str(p.relative_to(root)) for p in files) == sorted(r for r, _, _ in FILES[:4])
+    files = source.files(root, make_settings(inventory={"include_removed": False}), exclude=[root / "work"])
     assert sorted(str(p.relative_to(root)) for p in files) == sorted(r for r, _, _ in FILES[:3])
 
 
@@ -69,9 +72,9 @@ def test_frame_source_scan_matches_files(frame_source):
     cfg = make_settings()
     scan = source.scan(root, cfg, exclude=[root / "work"])
     assert scan.root == root
-    assert [f.rel_path for f in scan.frames] == sorted(r for r, _, _ in FILES[:3])
+    assert [f.rel_path for f in scan.frames] == sorted(r for r, _, _ in FILES[:4])
     assert {f.rel_path: (f.imagetyp, f.filter, f.folder_label) for f in scan.frames} == {
-        r: (k, flt, folder_label_from_path(r)) for r, k, flt in FILES[:3]}
+        r: (k, flt, folder_label_from_path(r)) for r, k, flt in FILES[:4]}
     assert scan.unreadable == []
 
 

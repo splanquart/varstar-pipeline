@@ -15,7 +15,7 @@ L'utilisateur continue à traiter ses « belles images » dans PixInsight. Ce pi
 
 ## 3. Entrées
 - Un dossier racine (ex. `NGC1499/YEAR_2021`) exploré récursivement.
-- Seuls les `*.fits` / `*.fit` / `*.fts` sont considérés. Ignorés par défaut (configurable) : dossiers `removed/`, `output/`, `*.pxiproject/`, fichiers `.xisf`, `.tif`, `.jpg`.
+- Seuls les `*.fits` / `*.fit` / `*.fts` sont considérés. Ignorés par défaut (configurable) : dossiers `output/`, `*.pxiproject/`, fichiers `.xisf`, `.tif`, `.jpg`. Le dossier `removed/` est lu par défaut (`inventory.include_removed`, D29).
 - Classification **par en-têtes** :
   - `IMAGETYP` (LIGHT / DARK / FLAT / BIAS ; tolérer les variantes « Light Frame », « Dark Frame »…),
   - `EXPTIME` (ou `EXPOSURE`), `GAIN`, `OFFSET` (souvent absent → considéré constant, avertissement unique), `XBINNING`/`YBINNING`, `NAXIS1/2`, `CCD-TEMP`, `SET-TEMP`, `FILTER`, `DATE-OBS` (UTC), `OBJECT`, `RA`/`DEC`, `FOCALLEN`, `XPIXSZ`, `EGAIN`, `SITELAT`/`SITELONG`/`SITEELEV`, `AIRMASS`, `INSTRUME`, `TELESCOP`.

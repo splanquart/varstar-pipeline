@@ -15,12 +15,13 @@ def test_discovery_ignores(tmp_path, cfg):
     write_frame(tmp_path / "light/._a.fits", "LIGHT", 300, "2021-09-06T23:00:00", filt="H")
     (tmp_path / "light/img.xisf").write_text("x")
     (tmp_path / "bias/SESSION_1").mkdir(parents=True)
-    res = discover(tmp_path, cfg)
+    without_removed = replace(cfg, inventory={"include_removed": False})
+    res = discover(tmp_path, without_removed)
     assert [p.name for p in res.fits_files] == ["a.fits"]
     assert "bias/SESSION_1" in res.empty_dirs
     assert res.other_extensions[".xisf"] == 1
-    with_removed = replace(cfg, inventory={"include_removed": True})
-    assert sorted(p.name for p in discover(tmp_path, with_removed).fits_files) == ["a.fits", "b.fits", "c.fits"]
+    # Default (Q4, https://github.com/splanquart/varstar-pipeline/issues/27): removed/ is read.
+    assert sorted(p.name for p in discover(tmp_path, cfg).fits_files) == ["a.fits", "b.fits", "c.fits"]
 
 
 def test_frame_source_scan(tmp_path, cfg):
