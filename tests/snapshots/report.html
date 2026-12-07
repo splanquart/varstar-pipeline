@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Étoiles variables — NGC1499</title>
+<style>
+body { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; margin: 0 auto; max-width: 1180px;
+       padding: 0 1.2em 2em; color: #1d1d1f; line-height: 1.45; }
+header { border-bottom: 2px solid #ddd; margin-bottom: 1em; }
+h1 { margin: 0.6em 0 0.1em; font-size: 1.7em; }
+h2 { margin-top: 1.8em; border-bottom: 1px solid #e3e3e3; padding-bottom: 0.2em; }
+h3 { margin: 0 0 0.4em; font-size: 1.05em; }
+.sub { color: #666; margin: 0 0 0.6em; }
+nav ol { columns: 2; margin: 0.4em 0 1em; }
+p.missing { background: #fff4e5; border-left: 4px solid #f0a020; padding: 0.4em 0.7em; }
+p.note { color: #555; font-style: italic; }
+code { background: #f3f3f3; padding: 0 0.2em; border-radius: 3px; font-size: 0.92em; }
+.table-wrap { overflow-x: auto; margin: 0.6em 0 1em; }
+table { border-collapse: collapse; font-size: 0.85em; }
+caption { caption-side: bottom; text-align: left; color: #666; padding-top: 0.3em; }
+th, td { border: 1px solid #ddd; padding: 0.25em 0.5em; vertical-align: top; text-align: left; }
+th { background: #f5f5f7; }
+td.num { text-align: right; white-space: nowrap; }
+tbody tr:nth-child(even) { background: #fafafa; }
+figure { margin: 0.8em 0; }
+figure img { max-width: 100%; height: auto; border: 1px solid #eee; }
+figure.small img { width: 260px; }
+figcaption { color: #666; font-size: 0.85em; }
+ul.checks { list-style: none; padding-left: 0; }
+ul.checks li { border-left: 4px solid #999; padding: 0.3em 0.7em; margin: 0.4em 0; background: #fafafa; }
+ul.checks li.error { border-color: #d0302a; }
+ul.checks li.warning { border-color: #f0a020; }
+ul.checks li.info { border-color: #4a90d9; }
+ul.checks .more { color: #555; font-size: 0.9em; }
+article.star { border: 1px solid #ddd; border-left: 5px solid #f0a020; border-radius: 4px; padding: 0.7em 1em;
+               margin: 1em 0; }
+article.star.candidate { border-left-color: #d0302a; }
+.card-body { display: flex; flex-wrap: wrap; gap: 1em; }
+.card-body .facts { flex: 1 1 320px; font-size: 0.9em; }
+.card-body .figs { flex: 2 1 560px; display: flex; flex-wrap: wrap; gap: 0.8em; align-items: flex-start; }
+.card-body .figs figure { margin: 0; }
+footer { margin-top: 2.5em; border-top: 1px solid #ddd; color: #666; font-size: 0.85em; }
+</style>
+</head>
+<body>
+<header>
+<h1>Étoiles variables — NGC1499</h1>
+<p class="sub">Rapport du pipeline varstar, 06/12/2026 12:00</p>
+<nav><ol>
+<li><a href="#resume">Résumé</a></li>
+<li><a href="#inventaire">Inventaire et niveaux de calibration</a></li>
+<li><a href="#controles">Contrôles qualité</a></li>
+<li><a href="#images">Images écartées et images signalées</a></li>
+<li><a href="#qualite">Qualité au fil du temps</a></li>
+<li><a href="#rms-mag">Dispersion des étoiles en fonction de la magnitude</a></li>
+<li><a href="#candidates">Candidates</a></li>
+<li><a href="#vsx">Variables connues (VSX)</a></li>
+</ol></nav>
+</header>
+<section id="resume">
+<h2>Résumé</h2>
+<ul>
+<li>Données : 2 nuit(s) du 06/09/2021 au 12/09/2021, filtres H, O, S, 6 light(s).</li>
+<li>Traité : 2 groupe(s) nuit × filtre (sept06) ; niveaux de calibration A × 2.</li>
+<li>Images : 3/6 gardées pour la photométrie (1 écartée(s) par la qualité, 1 sans astrométrie, 1 par la photométrie différentielle).</li>
+<li>Étoiles mesurées : H 5, S 5 ; 40 mesure(s) différentielle(s).</li>
+<li>Précision des étoiles de comparaison les plus brillantes (dispersion robuste) : H 12,3 mmag (G 10–11).</li>
+<li>Détection : 1 candidate(s), 2 à confirmer ; parmi elles : 1 variable(s) connue(s) et 2 absente(s) de VSX ; 3 étoile(s) au-dessus du seuil sans confirmation.</li>
+<li>Contrôles qualité : 1 erreur(s), 1 avertissement(s), 1 info(s).</li>
+</ul>
+<p class="note">Note : une note de la détection</p>
+</section>
+<section id="inventaire">
+<h2>Inventaire et niveaux de calibration</h2>
+<p>Niveau A : darks de la même nuit et flats du même montage ; B : repli signalé (darks d'une autre nuit, flats d'une autre session) ; C : composant manquant (pas de flat, par exemple). Les variations entre sessions de niveau C sont rétrogradées par la détection.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Session</th><th>Nuit</th><th>Filtre</th><th>Lights</th><th>Pose</th><th>T capteur (°C)</th><th>Niveau</th><th>Traité</th><th>Raisons</th></tr></thead>
+<tbody>
+<tr><td>sept06</td><td>06/09/2021</td><td>H</td><td class="num">3</td><td class="num">300 s</td><td class="num">-12,0</td><td>A</td><td>oui</td><td>—</td></tr>
+<tr><td>sept06</td><td>06/09/2021</td><td>S</td><td class="num">3</td><td class="num">300 s</td><td class="num">-12,1</td><td>A</td><td>oui</td><td>—</td></tr>
+<tr><td>sept12</td><td>12/09/2021</td><td>O</td><td class="num">2</td><td class="num">300 s</td><td class="num">—</td><td>B</td><td>non</td><td>darks d'une autre nuit</td></tr>
+</tbody>
+</table></div>
+<p>Darks à refaire : 1 (liste : <code>varstar darks-todo</code>).</p>
+</section>
+<section id="controles">
+<h2>Contrôles qualité</h2>
+<p>1 erreur(s), 1 avertissement(s), 1 info(s). Méthode : docs/QA_CHECKS.md ; détail complet : qa/qa.md.</p>
+<ul class="checks">
+<li class="error"><strong>P6 — Qualité des lights (images à écarter)</strong> (erreur) : image floue
+<div class="more">Fichiers : <code>H_2.fits</code></div>
+</li>
+<li class="warning"><strong>H1 — Dossiers incohérents avec les en-têtes</strong> (avertissement) : 2 fichier(s) mal rangé(s) &lt;dossier&gt;
+<div class="more">Impact : aucun</div>
+<div class="more">Conseil pour la prochaine séance : ranger</div>
+<div class="more">Fichiers : <code>0.fits</code>, <code>1.fits</code>, <code>2.fits</code> (+2)</div>
+</li>
+</ul>
+<details><summary>1 information(s)</summary>
+<ul class="checks">
+<li class="info"><strong>H11 — Site d'observation (temps BJD_TDB)</strong> (info) : site lu dans l'en-tête
+</li>
+</ul>
+</details>
+</section>
+<section id="images">
+<h2>Images écartées et images signalées</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Groupe</th><th>Image</th><th>Heure UTC</th><th>Étape</th><th>Raison</th></tr></thead>
+<tbody>
+<tr><td>sept06 / H</td><td>H_2.fits</td><td>23:20</td><td>qualité</td><td>FWHM 3.50 px &gt; 1.5 × la médiane</td></tr>
+<tr><td>sept06 / S</td><td>S_0.fits</td><td>23:30</td><td>photométrie différentielle</td><td>chute du point zéro (D1)</td></tr>
+<tr><td>sept06 / S</td><td>S_1.fits</td><td>23:40</td><td>astrométrie</td><td>image non résolue (A1)</td></tr>
+</tbody>
+</table></div>
+<p>1 image(s) signalée(s) mais gardée(s) (DECISIONS D19, D24) :</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Groupe</th><th>Image</th><th>Heure UTC</th><th>Signalement</th></tr></thead>
+<tbody>
+<tr><td>sept06 / S</td><td>S_0.fits</td><td>23:30</td><td>étoiles allongées ; 1 traînée(s) de satellite ou d'avion : mesures touchées marquées</td></tr>
+</tbody>
+</table></div>
+</section>
+<section id="qualite">
+<h2>Qualité au fil du temps</h2>
+<p>Par nuit : FWHM des étoiles, fond de ciel et point zéro de chaque image en fonction de l'heure UTC, une couleur par filtre ; les croix sont les images écartées. Le point zéro est relatif (médiane des images du filtre = 0) : vers le haut, l'image a perdu du flux (nuages, brume, hauteur plus faible).</p>
+<figure>
+<img src="data:image/png;base64,UQ==" alt="Nuit du 06/09/2021 (sept06) : 6 image(s).">
+<figcaption>Nuit du 06/09/2021 (sept06) : 6 image(s). <code>results/plots/quality_2021-09-06.png</code></figcaption>
+</figure>
+</section>
+<section id="rms-mag">
+<h2>Dispersion des étoiles en fonction de la magnitude</h2>
+<p>Pour chaque filtre, à gauche la dispersion robuste de chaque étoile, à droite la plage de ses mesures (5–95 %), en fonction de sa magnitude instrumentale médiane. La courbe noire est le comportement typique des étoiles constantes (enveloppe) ; une étoile est au-dessus du seuil à 5 fois la largeur de l'enveloppe. Les deux courbes sont des valeurs typiques : le seuil de chaque étoile dépend aussi de sa propre erreur attendue. Rouge : candidates ; orange : à confirmer ; points bleus : variables connues (VSX), cerclées de noir parmi les candidates et à confirmer.</p>
+<figure>
+<img src="data:image/png;base64,SA==" alt="Filtre H : 30 étoile(s).">
+<figcaption>Filtre H : 30 étoile(s). <code>results/plots/rms_mag_H.png</code></figcaption>
+</figure>
+<figure>
+<img src="data:image/png;base64,Uw==" alt="Filtre S : 30 étoile(s).">
+<figcaption>Filtre S : 30 étoile(s). <code>results/plots/rms_mag_S.png</code></figcaption>
+</figure>
+<div class="table-wrap"><table>
+<caption>Étoiles de comparaison par tranche de magnitude G : dispersion robuste mesurée et erreur attendue (photon, fond, lecture).</caption>
+<thead><tr><th>Filtre</th><th>G</th><th>Étoiles</th><th>Dispersion mesurée</th><th>Erreur attendue</th></tr></thead>
+<tbody>
+<tr><td>H</td><td>9–10</td><td class="num">0</td><td class="num">—</td><td class="num">—</td></tr>
+<tr><td>H</td><td>10–11</td><td class="num">3</td><td class="num">12,3 mmag</td><td class="num">11,0 mmag</td></tr>
+</tbody>
+</table></div>
+</section>
+<section id="candidates">
+<h2>Candidates</h2>
+<p>1 candidate(s) et 2 étoile(s) à confirmer ; 3 étoile(s) au-dessus du seuil sans confirmation indépendante ne sont que comptées (results/variability.parquet). Une candidate est au-dessus du seuil et confirmée (autre filtre, autre nuit ou mesures successives cohérentes) ; « à confirmer » : même chose, mais avec un doute (contamination par une voisine, niveau de calibration C). Amplitude : plage 5–95 % des mesures ; excès : écart au seuil en largeurs d'enveloppe.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Gaia DR3</th><th>Filtre</th><th>Statut</th><th>RA</th><th>Dec</th><th>G</th><th>Mag. méd.</th><th>Amplitude</th><th>Dispersion</th><th>Excès (σ)</th><th>χ² réduit</th><th>1/η</th><th>Stetson J</th><th>Période</th><th>VSX</th></tr></thead>
+<tbody>
+<tr><td><a href="#etoile-1000">1000</a></td><td>S</td><td>candidate</td><td>04:00:24.00</td><td>+36:12:00.0</td><td class="num">11,00</td><td class="num">-14,000</td><td class="num">0,200</td><td class="num">0,050</td><td class="num">8,1</td><td class="num">9,0</td><td class="num">2,10</td><td class="num">1,50</td><td>2,782 h (fausse alarme 2e-07) ⚠</td><td>V0001 Per (EW, 9,360 h)</td></tr>
+<tr><td><a href="#etoile-1000">1000</a></td><td>H</td><td>candidate</td><td>04:00:24.00</td><td>+36:12:00.0</td><td class="num">11,00</td><td class="num">-14,000</td><td class="num">0,200</td><td class="num">0,050</td><td class="num">7,5</td><td class="num">9,0</td><td class="num">2,10</td><td class="num">1,50</td><td>2,782 h (fausse alarme 2e-07) ⚠</td><td>V0001 Per (EW, 9,360 h)</td></tr>
+<tr><td><a href="#etoile-1003">1003</a></td><td>S</td><td>à confirmer</td><td>04:00:24.00</td><td>+36:12:00.0</td><td class="num">11,00</td><td class="num">-14,000</td><td class="num">0,200</td><td class="num">0,050</td><td class="num">7,5</td><td class="num">9,0</td><td class="num">2,10</td><td class="num">1,50</td><td>—</td><td>nouvelle</td></tr>
+<tr><td><a href="#etoile-1004">1004</a></td><td>H</td><td>à confirmer</td><td>—</td><td>—</td><td class="num">11,00</td><td class="num">-14,000</td><td class="num">0,200</td><td class="num">0,050</td><td class="num">7,5</td><td class="num">9,0</td><td class="num">2,10</td><td class="num">1,50</td><td>—</td><td>VSX non consulté</td></tr>
+</tbody>
+</table></div>
+<article class="star candidate" id="etoile-1000">
+<h3>Gaia DR3 1000 — candidate</h3>
+<div class="card-body">
+<div class="facts"><ul>
+<li>Position : 04:00:24.00 +36:12:00.0 ; G = 11,00, BP−RP = 0,90.</li>
+<li>Identification : variable connue VSX V0001 Per, type EW, période 9,360 h, amplitude 0,20 V.</li>
+<li>Période Lomb–Scargle : 2,782 h (fausse alarme 2e-07) — moins de deux cycles.</li>
+<li>S (candidate, 12 mesures, 1 nuit(s)) : au-dessus de l'enveloppe : S 7.5 σ</li>
+<li>H (candidate, 12 mesures, 1 nuit(s)) : au-dessus de l'enveloppe : H 5.1 σ</li>
+</ul></div>
+<div class="figs">
+<figure class="small">
+<img src="data:image/png;base64,Qw==" alt="Vignette : ouverture de mesure (cercle plein) et anneau du fond (tirets) ; croix : autres étoiles du catalogue.">
+<figcaption>Vignette : ouverture de mesure (cercle plein) et anneau du fond (tirets) ; croix : autres étoiles du catalogue. <code>results/plots/cutouts/1000.png</code></figcaption>
+</figure>
+<figure>
+<img src="data:image/png;base64,Rg==" alt="Courbe de lumière (en haut) ; repliée sur la période et périodogramme quand une période est retenue.">
+<figcaption>Courbe de lumière (en haut) ; repliée sur la période et périodogramme quand une période est retenue. <code>results/folded/1000.png</code></figcaption>
+</figure>
+</div>
+</div>
+</article>
+<article class="star to_confirm" id="etoile-1003">
+<h3>Gaia DR3 1003 — à confirmer</h3>
+<div class="card-body">
+<div class="facts"><ul>
+<li>Position : 04:00:24.00 +36:12:00.0 ; G = 11,00, BP−RP = 0,90.</li>
+<li>Identification : nouvelle.</li>
+<li>Pas de période significative (meilleure fausse alarme 0.4).</li>
+<li>S (à confirmer, 12 mesures, 1 nuit(s)) : contaminée</li>
+<li>Courbe de lumière absente (results/folded/1003.png) : relancer l'étape « detect ».</li>
+</ul></div>
+<div class="figs">
+</div>
+</div>
+</article>
+<article class="star to_confirm" id="etoile-1004">
+<h3>Gaia DR3 1004 — à confirmer</h3>
+<div class="card-body">
+<div class="facts"><ul>
+<li>Position : — — ; G = 11,00, BP−RP = 0,90.</li>
+<li>Identification : VSX non consulté.</li>
+<li>H (à confirmer, 12 mesures, 1 nuit(s)) : à confirmer</li>
+</ul></div>
+<div class="figs">
+</div>
+</div>
+</article>
+</section>
+<section id="vsx">
+<h2>Variables connues (VSX)</h2>
+<p>2 étoile(s) du catalogue sont des variables connues (VSX fake) ; 2 mesurée(s), 1 ressortent. Attendues d'après l'amplitude et la période VSX : 1, dont 1 manquée(s). Répartition : sous le seuil 1, ressort 1.</p>
+<div class="table-wrap"><table>
+<caption>Variables connues qui ressortent, au-dessus du seuil sans confirmation, ou attendues mais manquées (contrôle V1). Liste complète : results/known_variables.csv.</caption>
+<thead><tr><th>Nom VSX</th><th>Type</th><th>Période</th><th>Amplitude</th><th>Gaia DR3</th><th>G</th><th>Résultat</th><th>Attendue</th><th>Raison</th></tr></thead>
+<tbody>
+<tr><td>V0001 Per</td><td>EW</td><td>9,360 h</td><td>0,20 V</td><td>1000</td><td class="num">11,00</td><td>ressort</td><td>inconnu</td><td>ressort</td></tr>
+<tr><td>V0002 Per</td><td>DSCT</td><td>0,960 h</td><td>0,10 G</td><td>1005</td><td class="num">10,30</td><td>sous le seuil</td><td>oui</td><td>à examiner</td></tr>
+</tbody>
+</table></div>
+</section>
+<footer>
+<p>Rapport généré le 06/12/2026 12:00 par varstar 0.1.0.</p>
+<p>Dossier de travail : /work.</p>
+<p>Provenance (configuration, versions, masters et images) : provenance.json ; configuration : config.used.yaml.</p>
+<p>Logiciels : varstar 0.1.0, python 3.13.</p>
+</footer>
+</body>
+</html>

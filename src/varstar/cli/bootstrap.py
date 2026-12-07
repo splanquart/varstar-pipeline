@@ -25,7 +25,9 @@ from ..adapters.plate_solver import InternalPlateSolver
 from ..adapters.reporting.astrometry_markdown import AstrometryReportAdapter
 from ..adapters.reporting.inventory_report import InventoryReportAdapter
 from ..adapters.reporting.masters_markdown import MastersReportAdapter
+from ..adapters.reporting.html_report import HtmlReportAdapter
 from ..adapters.reporting.qa_markdown import QAReportAdapter
+from ..adapters.report_plots import MatplotlibReportPlotter
 from ..adapters.siril import Siril, SirilError
 from ..adapters.siril_calibrator import SirilCalibrator
 from ..adapters.siril_masters import SirilMasterBuilder
@@ -35,6 +37,7 @@ from ..adapters.workspace import Workspace
 from ..application import check as check_use_case
 from ..application import inventory as inventory_use_case
 from ..application import pipeline as pipeline_use_case
+from ..application import report as report_use_case
 from ..application.inventory import InventoryResult
 from ..application.pipeline import PipelineServices
 from ..domain.calibration import PipelineError
@@ -114,7 +117,8 @@ def pipeline_services(source: Path, cfg: Settings, workdir: Path) -> PipelineSer
         astrometry_report=AstrometryReportAdapter(), image_measurer=InternalImageMeasurer(cfg.runtime.processes),
         trail_detector=InternalTrailDetector(cfg.runtime.processes), star_catalog=star_catalog,
         photometer=InternalPhotometer(cfg.runtime.processes),
-        clock=AstropyClock(), variable_catalog=variable_catalog, plotter=MatplotlibCurvePlotter())
+        clock=AstropyClock(), variable_catalog=variable_catalog, plotter=MatplotlibCurvePlotter(),
+        report_plotter=MatplotlibReportPlotter(), report_renderer=HtmlReportAdapter())
 
 
 def run_pipeline(source: Path, cfg: Settings, workdir: Path, from_step: str = "inventory",
@@ -125,3 +129,23 @@ def run_pipeline(source: Path, cfg: Settings, workdir: Path, from_step: str = "i
     workdir.mkdir(parents=True, exist_ok=True)
     return pipeline_use_case.run_pipeline(source, cfg, pipeline_services(source, cfg, workdir), from_step,
                                           sessions, filters, force)
+
+
+def report_settings(workdir: Path) -> Settings:
+    """Configuration of a work directory: its config.used.yaml (written by the step « inventory »), else the
+    defaults."""
+    used = workdir / "config.used.yaml"
+    return load_settings(used if used.exists() else None)
+
+
+def run_report(workdir: Path) -> dict[str, Any]:
+    """« varstar report »: report.html again from the outputs already written, nothing recomputed."""
+    if not (workdir / "inventory.json").exists() and not (workdir / "provenance.json").exists():
+        raise PipelineError(f"{workdir} n'est pas un dossier de travail de varstar (ni inventory.json ni "
+                            "provenance.json)")
+    cfg = report_settings(workdir)
+    step_log(workdir, cfg).start("report")
+    reporter = ConsoleReporter()
+    return report_use_case.run_report(cfg, store=Workspace(workdir), pixels=PixelStatsCache.from_config(
+        workdir, cfg, reporter.progress), plotter=MatplotlibReportPlotter(), renderer=HtmlReportAdapter(),
+        provenance=ProvenanceStore(workdir), progress=reporter.progress)

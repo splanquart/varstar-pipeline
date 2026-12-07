@@ -152,6 +152,9 @@ class InMemoryArtifactStore:
         self.blobs[rel] = bytes(data)
         self.writes.append(rel)
 
+    def read_bytes(self, rel: str) -> bytes | None:
+        return self.blobs.get(rel)
+
 
 class FakeProvenance:
     """``ProvenanceRecorder`` with controllable fingerprints; records everything in memory."""
@@ -441,6 +444,41 @@ class FakeCurvePlotter:
     def png(self, plot) -> bytes:
         self.plots.append(plot)
         return b"\x89PNG\r\n\x1a\n" + plot.title.encode()
+
+
+class FakeReportPlotter:
+    """``ReportPlotter`` drawing nothing: a PNG signature followed by the kind and the figure path; records the
+    figures (spy)."""
+
+    def __init__(self):
+        self.figures: list[tuple[str, Any]] = []
+
+    def _png(self, kind: str, fig) -> bytes:
+        self.figures.append((kind, fig))
+        return b"\x89PNG\r\n\x1a\n" + f"{kind} {fig.rel}".encode()
+
+    def quality_png(self, night) -> bytes:
+        return self._png("quality", night)
+
+    def rms_mag_png(self, plot) -> bytes:
+        return self._png("rms_mag", plot)
+
+    def cutout_png(self, cutout) -> bytes:
+        return self._png("cutout", cutout)
+
+
+class RecordingReportRenderer:
+    """``ReportRenderer`` writing a plain text outline (section titles, figure paths); records what it was given
+    (spy)."""
+
+    def __init__(self):
+        self.reports: list[Any] = []
+        self.images: list[dict[str, bytes]] = []
+
+    def html(self, report, images) -> str:
+        self.reports.append(report)
+        self.images.append(dict(images))
+        return "\n".join([report.title, *(s.title for s in report.sections), *sorted(images)])
 
 
 class FakePlateSolver:

@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 
 from builders import make_frame_stats, make_settings, sept06_frames
+from fakes import FakeReportPlotter, RecordingReportRenderer
 from fakes import (FakeClock, FakePhotometer, GOOD_MEASURE, FakeCalibrator, FakeImageMeasurer, FakeMasterBuilder, FakePixelReader,
                    FakePixelStats, FakePlateSolver, FakeProvenance, FakeStarCatalog, InMemoryArtifactStore,
                    InMemoryFrameSource, InMemoryMasterRepository, RecordingAstrometryReport,
@@ -56,7 +57,8 @@ class Run:
             reporter=RecordingReporter(), start_log=lambda step: None,
             astrometry_tools=lambda: (solver or FakePlateSolver(), FakeStarCatalog()),
             astrometry_report=RecordingAstrometryReport(), image_measurer=measurer or FakeImageMeasurer(),
-            star_catalog=lambda: FakeStarCatalog(), photometer=FakePhotometer(), clock=FakeClock())
+            star_catalog=lambda: FakeStarCatalog(), photometer=FakePhotometer(), clock=FakeClock(),
+            report_plotter=FakeReportPlotter(), report_renderer=RecordingReportRenderer())
         self.summary = run_pipeline(ROOT, self.cfg, svc)
         for rel in [r for r in self.store.files if r.startswith(("catalog/", "manifests/catalog"))]:
             del self.store.files[rel]

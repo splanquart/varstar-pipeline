@@ -8,10 +8,10 @@ import pytest
 from builders import make_frame_stats, make_settings, sept06_frames
 from fakes import (FakeClock, FakeCalibrator, FakeCurvePlotter, FakeImageMeasurer, FakeMasterBuilder, FakePhotometer,
                    FakePixelReader, FakePixelStats, FakePlateSolver,
-                   FakeProvenance, FakeStarCatalog, FakeVariableCatalog, InMemoryArtifactStore, InMemoryFrameSource,
+                   FakeProvenance, FakeReportPlotter, FakeStarCatalog, FakeVariableCatalog, InMemoryArtifactStore, InMemoryFrameSource,
                    InMemoryMasterRepository, RecordingAstrometryReport, RecordingInventoryReport,
-                   RecordingMastersReport, RecordingQAReport, RecordingReporter)
-from varstar.application.pipeline import IMPLEMENTED, STEPS, PipelineServices, check_step, run_pipeline
+                   RecordingMastersReport, RecordingQAReport, RecordingReporter, RecordingReportRenderer)
+from varstar.application.pipeline import STEPS, PipelineServices, check_step, run_pipeline
 from varstar.domain.calibration import PipelineError
 from varstar.domain.model import LIGHT
 from varstar.domain.vsx import VsxStars
@@ -40,19 +40,18 @@ def svc():
         image_measurer=FakeImageMeasurer(), star_catalog=lambda: FakeStarCatalog(), photometer=FakePhotometer(), clock=FakeClock(),
         variable_catalog=lambda: FakeVariableCatalog(VsxStars.from_rows([{"vsx_name": "NSV 1", "ra": 60.44 + 1 / 3600,
                                                                           "dec": 36.11, "vsx_type": "EW"}])),
-        plotter=FakeCurvePlotter())
+        plotter=FakeCurvePlotter(), report_plotter=FakeReportPlotter(), report_renderer=RecordingReportRenderer())
     s.logs, s.tools = logs, tools
     return s
 
 
 def test_full_run(svc):
     summary = run_pipeline(ROOT, make_settings(), svc)
-    assert summary["steps"] == ["inventory", "check", "masters", "calibrate", "astrometry", "quality", "catalog",
-                                "photometry", "differential", "detect"]
+    assert summary["steps"] == STEPS
     assert summary["groups"] == ["2021-09-06_H_300s", "2021-09-06_S_300s"]
     assert svc.logs == ["inventory", "masters", "calibrate", "astrometry", "quality", "catalog", "photometry",
-                        "differential", "detect"]
-    assert summary["not_implemented"] == [s for s in STEPS if s not in IMPLEMENTED]
+                        "differential", "detect", "report"]
+    assert summary["report"]["path"] == "report.html" and svc.store.exists("report.html")
     assert set(summary["calibrate"]["results"]) == set(summary["groups"])
     assert summary["plan"] == svc.store.read_json("masters/plan.json")
     assert {"inventory.json", "qa/qa.json", "masters/plan.json"} <= set(svc.store.files)
@@ -88,8 +87,8 @@ def test_resume_from_calibrate_uses_the_saved_plan(svc, cfg):
     run_pipeline(ROOT, cfg, svc)
     svc.logs.clear()
     again = run_pipeline(ROOT, cfg, svc, "calibrate")
-    assert again["steps"] == ["calibrate", "astrometry", "quality", "catalog", "photometry", "differential", "detect"]
-    assert svc.logs == ["calibrate", "astrometry", "quality", "catalog", "photometry", "differential", "detect"]
+    assert again["steps"] == ["calibrate", "astrometry", "quality", "catalog", "photometry", "differential", "detect", "report"]
+    assert svc.logs == ["calibrate", "astrometry", "quality", "catalog", "photometry", "differential", "detect", "report"]
     assert again["differential"]["skipped"]                # same measures, same settings
     assert again["catalog"]["skipped"]                     # same images, same WCS, same settings
     assert all(g["skipped"] for g in again["photometry"]["groups"].values())
@@ -119,7 +118,7 @@ def test_unknown_step(svc, cfg):
 def test_resume_from_quality(svc, cfg):
     run_pipeline(ROOT, cfg, svc)
     again = run_pipeline(ROOT, cfg, svc, "quality")
-    assert again["steps"] == ["quality", "catalog", "photometry", "differential", "detect"] and again["quality"]["n_ok"] == 6
+    assert again["steps"] == ["quality", "catalog", "photometry", "differential", "detect", "report"] and again["quality"]["n_ok"] == 6
     assert all(g["skipped"] for g in again["quality"]["groups"].values())   # measures taken from the cache
     svc.image_measurer = None
     with pytest.raises(PipelineError, match="qualité des images non configurée"):
@@ -129,7 +128,7 @@ def test_resume_from_quality(svc, cfg):
 def test_resume_from_catalog(svc, cfg):
     run_pipeline(ROOT, cfg, svc)
     again = run_pipeline(ROOT, cfg, svc, "catalog", force=True)
-    assert again["steps"] == ["catalog", "photometry", "differential", "detect"] and not again["catalog"]["skipped"] and again["catalog"]["n_stars"] == 1
+    assert again["steps"] == ["catalog", "photometry", "differential", "detect", "report"] and not again["catalog"]["skipped"] and again["catalog"]["n_stars"] == 1
     svc.star_catalog = None
     with pytest.raises(PipelineError, match="catalogue de référence non configuré"):
         run_pipeline(ROOT, cfg, svc, "catalog")
@@ -138,7 +137,7 @@ def test_resume_from_catalog(svc, cfg):
 def test_resume_from_photometry(svc, cfg):
     run_pipeline(ROOT, cfg, svc)
     again = run_pipeline(ROOT, cfg, svc, "photometry")
-    assert again["steps"] == ["photometry", "differential", "detect"] and again["photometry"]["n_measures"] == 6
+    assert again["steps"] == ["photometry", "differential", "detect", "report"] and again["photometry"]["n_measures"] == 6
     svc.photometer = None
     with pytest.raises(PipelineError, match="photométrie non configurée"):
         run_pipeline(ROOT, cfg, svc, "photometry")
@@ -147,14 +146,23 @@ def test_resume_from_photometry(svc, cfg):
 def test_resume_from_differential(svc, cfg):
     run_pipeline(ROOT, cfg, svc)
     again = run_pipeline(ROOT, cfg, svc, "differential", force=True)
-    assert again["steps"] == ["differential", "detect"] and not again["differential"]["skipped"]
+    assert again["steps"] == ["differential", "detect", "report"] and not again["differential"]["skipped"]
     assert svc.store.exists("photometry/lightcurves.parquet")
 
 
-def test_later_steps_are_listed_as_not_implemented(svc, cfg):
+def test_resume_from_report(svc, cfg):
+    """``--from report``: the report alone, from the outputs already written."""
     run_pipeline(ROOT, cfg, svc)
+    svc.logs.clear()
     summary = run_pipeline(ROOT, cfg, svc, "report")
-    assert summary["steps"] == [] and summary["not_implemented"] == ["report"]
+    assert summary["steps"] == ["report"] and svc.logs == ["report"]
+    assert len(svc.report_renderer.reports) == 2
+
+
+def test_report_not_configured(svc, cfg):
+    svc.report_plotter = None
+    with pytest.raises(PipelineError, match="rapport non configuré"):
+        run_pipeline(ROOT, cfg, svc)
 
 
 def test_no_light_no_group(svc, cfg):

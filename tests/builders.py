@@ -341,3 +341,167 @@ def simulate_lightcurves(n_stars: int = 200, nights: tuple[tuple[str, str, int],
     cols["flagged"] = cont | np.any([cols[f] for f in ("saturated", "edge", "bad_pixel", "amp_glow", "low_snr",
                                                        "trail")], axis=0)
     return cols
+
+
+# =========================================================================== outputs read by the report
+
+REPORT_RAW = "/raw/light/{band}/SESSION_sept06/{band}_{i}.fits"
+REPORT_CAL = "/work/calibrated/2021-09-06_sept06/{band}/{band}_{i}.fits"
+REPORT_PNG = b"\x89PNG\r\n\x1a\nfolded 1000"
+CANDIDATE_CSV_COLUMNS = ("source_id", "ra", "dec", "g", "bp_rp", "status", "identification", "vsx_name", "vsx_type",
+                         "vsx_period", "vsx_amplitude", "vsx_band", "period_days", "period_fap", "period_significant",
+                         "period_warnings", "figure", "reason", "filter", "n_points", "n_nights", "mag_median",
+                         "scatter", "excess", "spread", "spread_excess", "chi2_red", "inv_eta", "stetson_j")
+KNOWN_CSV_COLUMNS = ("vsx_name", "vsx_type", "vsx_amplitude", "vsx_band", "vsx_period", "source_id", "g", "outcome",
+                     "expected", "reason")
+
+
+def _report_image(i: int, status: str = "ok", fwhm: float = 1.6, **kw: Any) -> dict[str, Any]:
+    return {"time": f"2021-09-06T23:{10 * i:02d}:00", "status": status, "fwhm_px": fwhm,
+            "fwhm_arcsec": None if fwhm is None else fwhm * 3.49,
+            "background_adu": 1000.0 + 50 * i, "reasons": kw.get("reasons", []),
+            "trail_search": {"trails": kw.get("trails", [])}, "calibrated": kw.get("calibrated", "")}
+
+
+def report_files() -> dict[str, Any]:
+    """Outputs of a small run (night sept06, H and S), as the steps write them: rel path → JSON data, CSV
+    (columns, rows), table (dict of columns) or PNG bytes. Groups: H has 3 images (the third rejected by the
+    quality, the second the sharpest), S has 3 (one without astrometry, one crossed by a trail and rejected by
+    the differential photometry). Star 1000 is a known candidate (H and S), 1003 to confirm (S, no light-curve
+    figure), 1004 to confirm but measured on no kept image (no vignette)."""
+    cal = lambda b, i: REPORT_CAL.format(band=b, i=i)  # noqa: E731
+    raw = lambda b, i: REPORT_RAW.format(band=b, i=i)  # noqa: E731
+    files: dict[str, Any] = {}
+    files["inventory.json"] = {
+        "root": "/raw/NGC1499", "counts": {"LIGHT": 6, "DARK": 10},
+        "light_groups": [
+            {"session": "2021-09-06", "label": "sept06", "filter": "H", "n": 3, "exptime": 300.0, "mean_ccd_temp": -12.0,
+             "level": "A", "dark": {"level": "A", "reasons": []}, "flat": {"level": "A", "reasons": []}},
+            {"session": "2021-09-06", "label": "sept06", "filter": "S", "n": 3, "exptime": 300.0, "mean_ccd_temp": -12.1,
+             "level": "A", "dark": {"level": "A", "reasons": []}},
+            {"session": "2021-09-12", "label": "sept12", "filter": "O", "n": 2, "exptime": 300.0, "mean_ccd_temp": None,
+             "level": "B", "dark": {"level": "B", "reasons": ["darks d'une autre nuit"]},
+             "flat": {"level": "A", "reasons": ["ignorée car niveau A"]}}],
+        "darks_todo": [{"exptime": 300}]}
+    files["qa/qa.json"] = {
+        "header": [{"check": "H1", "severity": "warning", "message": "2 fichier(s) mal rangé(s) <dossier>",
+                    "files": [f"/raw/x/{i}.fits" for i in range(5)], "impact": "aucun", "advice": "ranger"},
+                   {"check": "H11", "severity": "info", "message": "site lu dans l'en-tête"}],
+        "quality": [{"check": "P6", "severity": "error", "message": "image floue", "files": [raw("H", 2)]}]}
+    files["masters/plan.json"] = {"groups": {
+        "2021-09-06_H_300s": {"session": "2021-09-06", "label": "sept06", "filter": "H", "level": "A"},
+        "2021-09-06_S_300s": {"session": "2021-09-06", "label": "sept06", "filter": "S", "level": "A"}}}
+    files["quality/2021-09-06_H_300s.json"] = {"n": 3, "n_ok": 2, "n_rejected": 1, "n_unsolved": 0, "images": {
+        raw("H", 0): _report_image(0, calibrated=cal("H", 0)),
+        raw("H", 1): _report_image(1, fwhm=1.4, calibrated=cal("H", 1)),
+        raw("H", 2): _report_image(2, "rejected", fwhm=3.5, reasons=["FWHM 3.50 px > 1.5 × la médiane"],
+                                   calibrated=cal("H", 2))}}
+    files["quality/2021-09-06_S_300s.json"] = {"n": 3, "n_ok": 2, "n_rejected": 0, "n_unsolved": 1, "images": {
+        raw("S", 0): _report_image(3, calibrated=cal("S", 0), trails=[{"length_px": 900}],
+                                   reasons=["étoiles allongées"]),
+        raw("S", 1): _report_image(4, "unsolved", fwhm=None),
+        raw("S", 2): _report_image(5, fwhm=1.5, calibrated=cal("S", 2))}}
+    files["photometry/photometry.json"] = {"settings": {"k_aperture": 1.5, "annulus_in": 4.0, "annulus_out": 7.0}}
+    frames = lambda b, rows: {raw(b, i): {"zp": zp, "status": st, "reason": why} for i, zp, st, why in rows}  # noqa
+    files["photometry/differential.json"] = {
+        "n_measures": 40, "filters": {
+            "H": {"n_stars": 5, "frames": frames("H", [(0, 0.02, "ok", ""), (1, -0.01, "ok", "")]),
+                  "scatter_comparisons_by_g": [{"mag_min": 9.0, "mag_max": 10.0, "n_stars": 0},
+                                               {"mag_min": 10.0, "mag_max": 11.0, "n_stars": 3, "scatter_mag": 0.0123,
+                                                "expected_mag": 0.011}]},
+            "S": {"n_stars": 5, "frames": frames("S", [(0, 0.5, "rejected", "chute du point zéro (D1)"),
+                                                     (2, 0.0, "ok", "")])}}}
+    lc_rows = [(cal(b, i), sid, 20.0 + 3 * k, 25.0 + 2 * k) for b, i in (("H", 0), ("H", 1), ("S", 0), ("S", 2))
+               for k, sid in enumerate(("1000", "1001", "1002", "1003"))]
+    files["photometry/lightcurves.parquet"] = {
+        "calibrated": np.array([r[0] for r in lc_rows], dtype=object),
+        "source_id": np.array([r[1] for r in lc_rows], dtype=object),
+        "x": np.array([r[2] for r in lc_rows]), "y": np.array([r[3] for r in lc_rows])}
+    files["results/detect.json"] = {
+        "n_candidates": 1, "n_to_confirm": 2, "n_unconfirmed": 3, "settings": {"n_sigma": 5.0},
+        "notes": ["une note de la détection"],
+        "vsx": {"status": "ok", "source": "VSX fake", "n_known": 2, "n_measured": 2, "n_detected": 1,
+                "n_expected": 1, "n_expected_missed": 1, "n_known_candidates": 1, "n_new_candidates": 2,
+                "outcomes": {"detected": 1, "below": 1}}}
+    base = {"ra": "60.1", "dec": "36.2", "g": "11.0", "bp_rp": "0.9", "n_points": "12", "n_nights": "1",
+            "mag_median": "-14.0", "scatter": "0.05", "excess": "7.5", "spread": "0.2", "spread_excess": "",
+            "chi2_red": "9.0", "inv_eta": "2.1", "stetson_j": "1.5", "period_days": "", "period_fap": "",
+            "period_warnings": "", "vsx_name": "", "vsx_type": "", "vsx_period": "", "vsx_amplitude": "",
+            "vsx_band": ""}
+    known = {"identification": "known", "vsx_name": "V0001 Per", "vsx_type": "EW", "vsx_period": "0.39",
+             "vsx_amplitude": "0.2", "vsx_band": "V", "period_days": "0.1159", "period_fap": "2e-07",
+             "period_warnings": "moins de deux cycles"}
+    files["results/candidates.csv"] = (CANDIDATE_CSV_COLUMNS, [
+        {**base, **known, "source_id": "1000", "status": "candidate", "filter": "S", "figure": "results/folded/1000.png",
+         "reason": "au-dessus de l'enveloppe : S 7.5 σ", "excess": "7.5", "spread_excess": "8.1"},
+        {**base, **known, "source_id": "1000", "status": "candidate", "filter": "H", "figure": "results/folded/1000.png",
+         "reason": "au-dessus de l'enveloppe : H 5.1 σ"},
+        {**base, "source_id": "1003", "status": "to_confirm", "identification": "new", "filter": "S",
+         "figure": "results/folded/1003.png", "period_fap": "0.4", "reason": "contaminée"},
+        {**base, "source_id": "1004", "ra": "", "dec": "", "status": "to_confirm", "identification": "unchecked",
+         "filter": "H", "figure": "", "reason": "à confirmer"}])
+    files["results/folded/1000.png"] = REPORT_PNG
+    files["results/known_variables.csv"] = (KNOWN_CSV_COLUMNS, [
+        {"vsx_name": "V0001 Per", "vsx_type": "EW", "vsx_amplitude": "0.2", "vsx_band": "V", "vsx_period": "0.39",
+         "source_id": "1000", "g": "11.0", "outcome": "detected", "expected": "", "reason": "ressort"},
+        {"vsx_name": "V0002 Per", "vsx_type": "DSCT", "vsx_amplitude": "0.1", "vsx_band": "G", "vsx_period": "0.04",
+         "source_id": "1005", "g": "10.3", "outcome": "below", "expected": "true", "reason": "à examiner"},
+        {"vsx_name": "V0003 Per", "vsx_type": "L", "vsx_amplitude": "", "vsx_band": "", "vsx_period": "",
+         "source_id": "1006", "g": "12.0", "outcome": "below", "expected": "false", "reason": "sous le seuil"}])
+    rng = np.random.default_rng(3)
+    n = 60
+    mag = np.tile(np.linspace(-15, -10, n // 2), 2)
+    env = 0.005 * 10 ** (0.2 * (mag + 15))
+    status = np.array([""] * n, dtype=object)
+    status[[5, 35]], status[40] = "candidate", "to_confirm"
+    sid = np.array([str(1000 + i % 30) for i in range(n)], dtype=object)
+    files["results/variability.parquet"] = {
+        "source_id": sid, "filter": np.array(["H"] * (n // 2) + ["S"] * (n // 2), dtype=object),
+        "mag_median": mag, "scatter": env * rng.uniform(0.7, 1.3, n), "spread": 4 * env * rng.uniform(0.7, 1.3, n),
+        "envelope": env, "envelope_width": 0.2 * env, "spread_envelope": 4 * env, "spread_width": 0.8 * env,
+        "status": status, "identification": np.array(["known" if i % 30 == 0 else "new" for i in range(n)],
+                                                       dtype=object)}
+    files["provenance.json"] = {"software": {"varstar": "0.1.0", "python": "3.13", "platform": "macOS"}}
+    return files
+
+
+def report_images() -> dict[str, np.ndarray]:
+    """Calibrated images of ``report_files`` (the sharpest kept image of each filter)."""
+    img = np.full((60, 80), 100.0, dtype=np.float32)
+    img[25, 20] = 5000.0
+    return {REPORT_CAL.format(band="H", i=1): img, REPORT_CAL.format(band="S", i=2): img}
+
+
+def write_report_files(store: Any, files: dict[str, Any] | None = None) -> None:
+    """``report_files`` written through an ``ArtifactStore``."""
+    for rel, data in (report_files() if files is None else files).items():
+        if rel.endswith(".json"):
+            store.write_json(rel, data)
+        elif rel.endswith(".csv"):
+            store.write_csv(rel, *data)
+        elif rel.endswith(".parquet"):
+            store.write_table(rel, data)
+        else:
+            store.write_bytes(rel, data)
+
+
+def report_inputs(files: dict[str, Any] | None = None, **kw: Any):
+    """``ReportInputs`` of ``report_files`` (CSV rows as text, like ``read_csv``)."""
+    from varstar.domain.report import ReportInputs
+    f = report_files() if files is None else files
+
+    def rows(rel: str):
+        if rel not in f:
+            return None
+        cols, rs = f[rel]
+        return [{c: "" if r.get(c) is None else str(r.get(c)) for c in cols} for r in rs]
+
+    plan = f.get("masters/plan.json")
+    quality = {k: f[f"quality/{k}.json"] for k in (plan or {}).get("groups", {}) if f"quality/{k}.json" in f}
+    args = dict(workdir="/work", generated="06/12/2026 12:00", inventory=f.get("inventory.json"), qa=f.get("qa/qa.json"),
+                plan=plan, quality=quality, photometry=f.get("photometry/photometry.json"),
+                differential=f.get("photometry/differential.json"), detect=f.get("results/detect.json"),
+                candidates=rows("results/candidates.csv"), known=rows("results/known_variables.csv"),
+                variability=f.get("results/variability.parquet"), provenance=f.get("provenance.json"))
+    args.update(kw)
+    return ReportInputs(**args)

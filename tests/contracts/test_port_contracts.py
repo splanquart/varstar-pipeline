@@ -124,10 +124,10 @@ def test_artifact_store_writes_images_and_tolerates_dates(store):
 
 
 def test_artifact_store_writes_bytes(store):
-    assert not store.exists("results/folded/1.png")
+    assert not store.exists("results/folded/1.png") and store.read_bytes("results/folded/1.png") is None
     store.write_bytes("results/folded/1.png", b"\x89PNG")
     store.write_bytes("results/folded/1.png", b"\x89PNG again")
-    assert store.exists("results/folded/1.png")
+    assert store.exists("results/folded/1.png") and store.read_bytes("results/folded/1.png") == b"\x89PNG again"
 
 
 # --------------------------------------------------------------------------- ProvenanceRecorder
@@ -447,6 +447,44 @@ def test_variable_catalog_contract(variable_catalog):
     period = dict(zip(v.name, v.period))
     assert period["Gaia DR3 1"] == 0.35 and np.isnan(period["NSV 2"])
     assert variable_catalog.cone(62.0, 36.11, 0.1).n == 0
+
+
+# --------------------------------------------------------------------------- ReportPlotter, ReportRenderer
+
+
+@pytest.fixture(params=["fake", "real"])
+def report_plotter(request):
+    from fakes import FakeReportPlotter
+    from varstar.adapters.report_plots import MatplotlibReportPlotter
+    return FakeReportPlotter() if request.param == "fake" else MatplotlibReportPlotter(dpi=30)
+
+
+def test_report_plotter_contract(report_plotter):
+    from builders import report_inputs
+    from varstar.domain.report import cutout_frames, make_cutout, night_quality, rms_mag_plots
+    inp = report_inputs()
+    cut = make_cutout("1", cutout_frames(inp)["H"], np.ones((70, 70)), 30, 30, np.empty(0), np.empty(0), {})
+    for png in (report_plotter.quality_png(night_quality(inp)[0]),
+                report_plotter.rms_mag_png(rms_mag_plots(inp.variability, 5.0)[0]), report_plotter.cutout_png(cut)):
+        assert isinstance(png, bytes) and png.startswith(b"\x89PNG\r\n\x1a\n")
+
+
+@pytest.fixture(params=["fake", "real"])
+def report_renderer(request):
+    from fakes import RecordingReportRenderer
+    from varstar.adapters.reporting.html_report import HtmlReportAdapter
+    return RecordingReportRenderer() if request.param == "fake" else HtmlReportAdapter()
+
+
+def test_report_renderer_contract(report_renderer):
+    """The document names every section and uses every figure it is given."""
+    from builders import report_inputs
+    from varstar.domain.report import build_report
+    figures = {"results/folded/1000.png": b"\x89PNG folded"}
+    report = build_report(report_inputs(figures=frozenset(figures)))
+    doc = report_renderer.html(report, figures)
+    assert isinstance(doc, str) and all(s.title in doc for s in report.sections)
+    assert report.figures() == list(figures)
 
 
 # --------------------------------------------------------------------------- LightCurvePlotter

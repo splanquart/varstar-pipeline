@@ -17,6 +17,7 @@ from ..domain.periods import CurvePlot
 from ..domain.photometry import ApertureSettings, FrameJob, FramePhotometry
 from ..domain.plan import GroupPlan
 from ..domain.quality import ImageMeasure, MeasureSettings
+from ..domain.report import Cutout, NightQuality, Report, RmsMagPlot
 from ..domain.settings import Settings
 from ..domain.timing import Epoch, ObserverState
 from ..domain.trails import TrailJob, TrailSearch, TrailSettings
@@ -105,6 +106,9 @@ class ArtifactStore(Protocol):
 
     def write_bytes(self, rel: str, data: bytes) -> None:
         """Binary file as is, e.g. a PNG figure."""
+
+    def read_bytes(self, rel: str) -> bytes | None:
+        """Binary file written by ``write_bytes`` (e.g. a figure), or None when absent."""
 
 
 class ProvenanceRecorder(Protocol):
@@ -225,6 +229,26 @@ class LightCurvePlotter(Protocol):
     """Figures of the light curves (folded at the period of the Lomb–Scargle periodogram)."""
 
     def png(self, plot: CurvePlot) -> bytes: ...
+
+
+class ReportPlotter(Protocol):
+    """Figures of the final report (PNG)."""
+
+    def quality_png(self, night: NightQuality) -> bytes:
+        """FWHM, sky background and zero point of the images of one night against time."""
+
+    def rms_mag_png(self, plot: RmsMagPlot) -> bytes:
+        """Scatter and range of every star of one filter against its magnitude, with the envelope."""
+
+    def cutout_png(self, cutout: Cutout) -> bytes:
+        """Vignette of a star with its aperture and sky annulus."""
+
+
+class ReportRenderer(Protocol):
+    """Layout of the final report: one self-contained document (report.html)."""
+
+    def html(self, report: Report, images: Mapping[str, bytes]) -> str:
+        """The document; ``images`` maps the path of each figure of ``report`` to its PNG bytes (embedded)."""
 
 
 class PlateSolver(Protocol):

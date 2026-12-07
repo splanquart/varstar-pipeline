@@ -126,3 +126,7 @@ class Workspace:
         p = self.path(rel)
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_bytes(data)
+
+    def read_bytes(self, rel: str) -> bytes | None:
+        p = self.path(rel)
+        return p.read_bytes() if p.exists() else None

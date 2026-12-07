@@ -63,3 +63,46 @@ def test_invalid_config_is_explained(complete_session, tmp_path):
         res = runner.invoke(app, [cmd, str(complete_session), "-c", str(bad)])
         assert res.exit_code == 1, cmd
         assert "ERREUR : Configuration invalide : matching.temp_tolerance_c = 'chaud' (nombre attendu)" in res.output
+
+
+def test_report_command(tmp_path):
+    """« varstar report » rewrites report.html from the outputs already in the work directory."""
+    from astropy.io import fits
+
+    from builders import report_files, report_images, write_report_files
+    from varstar.adapters.workspace import Workspace
+
+    wd = tmp_path / "work"
+    files = report_files()
+    images = report_images()
+    # The calibrated images of the outputs live under /work: point them to the temporary work directory.
+    text = json.dumps(files["quality/2021-09-06_H_300s.json"]).replace("/work/", f"{wd}/")
+    files["quality/2021-09-06_H_300s.json"] = json.loads(text)
+    files["photometry/lightcurves.parquet"]["calibrated"] = [c.replace("/work/", f"{wd}/")
+                                                            for c in files["photometry/lightcurves.parquet"]["calibrated"]]
+    write_report_files(Workspace(wd), files)
+    for path, img in images.items():
+        p = wd / path.removeprefix("/work/")
+        p.parent.mkdir(parents=True, exist_ok=True)
+        fits.writeto(p, img)
+    res = runner.invoke(app, ["report", str(wd)])
+    assert res.exit_code == 0, res.output
+    assert f"Rapport : 6 figure(s), 2 vignette(s) → {wd / 'report.html'}" in res.output
+    assert "Vignette absente pour Gaia DR3 1004 : étoile non mesurée sur l'image H retenue" in res.output
+    html = (wd / "report.html").read_text(encoding="utf-8")
+    assert html.startswith("<!DOCTYPE html>") and "Gaia DR3 1000 — candidate" in html
+    assert (wd / "results" / "plots" / "cutouts" / "1000.png").exists()
+    assert (wd / "logs" / "report.log").exists()
+
+
+def test_report_command_on_a_partial_or_wrong_folder(tmp_path):
+    res = runner.invoke(app, ["report", str(tmp_path)])
+    assert res.exit_code == 1 and "n'est pas un dossier de travail de varstar" in res.output
+    (tmp_path / "inventory.json").write_text('{"root": "/raw/x", "light_groups": []}', encoding="utf-8")
+    res = runner.invoke(app, ["report", str(tmp_path)])
+    assert res.exit_code == 0, res.output
+    assert "Sections incomplètes (données absentes) : " in res.output
+    assert "étape(s) à relancer : check, detect, differential, quality" in res.output
+    (tmp_path / "config.used.yaml").write_text("matching:\n  temp_tolerance_c: chaud\n", encoding="utf-8")
+    res = runner.invoke(app, ["report", str(tmp_path)])
+    assert res.exit_code == 1 and "ERREUR : Configuration invalide" in res.output
