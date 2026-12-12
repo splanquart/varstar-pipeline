@@ -188,6 +188,8 @@ class DifferentialSettings:
     field_term: str                         # auto (quadratic for level C) | none | linear | quadratic
     min_frame_fraction: float               # comparison star: usable in this fraction of its segment's frames
     min_comparisons: int                    # fewer comparison stars on a frame → frame rejected
+    best_aperture: bool = True              # best aperture radius per G bin (issue #36); false: main aperture only
+    aperture_bins_g: tuple[float, ...] = (6.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0)   # edges of the G bins
 
 
 @dataclass(frozen=True)
@@ -368,6 +370,10 @@ def _check_differential(v: dict[str, Any]) -> None:
                             "hors de ]0, 1]")
     if v["min_comparisons"] < 1:
         raise SettingsError("Configuration invalide : differential.min_comparisons doit valoir au moins 1")
+    edges = v["aperture_bins_g"]
+    if len(edges) < 2 or any(b <= a for a, b in zip(edges, edges[1:])):
+        raise SettingsError("Configuration invalide : differential.aperture_bins_g doit donner au moins deux bornes "
+                            "croissantes")
 
 
 def _check_detection(v: dict[str, Any]) -> None:

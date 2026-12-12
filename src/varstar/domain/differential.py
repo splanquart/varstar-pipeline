@@ -34,7 +34,7 @@ import numpy as np
 
 from .settings import DifferentialSettings
 
-DIFFERENTIAL_VERSION = 1
+DIFFERENTIAL_VERSION = 2               # 2: best aperture per bin of G (issue #36)
 FIELD_ORDERS = {"none": 0, "linear": 1, "quadratic": 2}
 ORDER_NAMES = {v: k for k, v in FIELD_ORDERS.items()}
 ERROR_FLOOR_MAG = 0.003          # added in quadrature to the weights: a few bright stars do not rule the zero point
@@ -533,8 +533,12 @@ def _ensemble(m: FilterMeasures, ix: _Index, frame_ok: np.ndarray, star_ok: np.n
     raise AssertionError("unreachable")  # pragma: no cover
 
 
-def solve_filter(m: FilterMeasures, s: EnsembleSettings, exclude: Iterable[str] = ()) -> EnsembleResult:
-    """Ensemble, zero points and differential magnitudes of the measures of one filter."""
+def solve_filter(m: FilterMeasures, s: EnsembleSettings, exclude: Iterable[str] = (),
+                 rejected: Mapping[str, str] | None = None) -> EnsembleResult:
+    """Ensemble, zero points and differential magnitudes of the measures of one filter.
+
+    ``rejected`` (frame → reason): the frames rejected beforehand, and no other (the other apertures follow
+    the rejections of the main one, issue #36); None: the frames are rejected here (clouds, too few stars)."""
     ix = _Index(m)
     excluded = sorted(set(map(str, exclude)) & set(ix.stars.tolist()))
     star_ok = ~np.isin(ix.stars, excluded)
@@ -542,8 +546,13 @@ def solve_filter(m: FilterMeasures, s: EnsembleSettings, exclude: Iterable[str] 
     frame_ok = np.ones(ix.frames.size, bool)
     reasons: dict[int, str] = {}
     notes: list[str] = []
+    for f, name in enumerate(ix.frames):
+        if rejected is not None and str(name) in rejected:
+            frame_ok[f], reasons[f] = False, rejected[str(name)]
     while True:
         fit, rows, active, removed, history = _ensemble(m, ix, frame_ok, star_ok, orders, s)
+        if rejected is not None:
+            break
         total = fit.z + fit.seg_z[ix.frame_segment]
         new: dict[int, str] = {}
         for f in np.flatnonzero(frame_ok):

@@ -13,6 +13,7 @@ from typing import Any, Callable
 import numpy as np
 
 from varstar.adapters.config_loader import load_settings
+from varstar.domain.photometry import aperture_tag
 from varstar.domain.model import (DARK, FLAT, LIGHT, Frame, FrameSet, Inventory, LightGroup, Match, SensorInfo,
                                   SensorKey)
 
@@ -210,12 +211,17 @@ def simulate_measures(n_stars: int = 150, frames: dict[str, int] | None = None, 
              star_offset: Callable[[int, str], float] | None = None,
              variable: Callable[[int, int], float] | None = None,
              field: Callable[[int, np.ndarray, np.ndarray], np.ndarray] | None = None,
-             flagged: Callable[[int, int], bool] | None = None) -> dict[str, np.ndarray]:
+             flagged: Callable[[int, int], bool] | None = None,
+             apertures: dict[float, float] | None = None) -> dict[str, np.ndarray]:
     """Columns of raw_measurements for one filter (differential photometry, SPEC §4.8).
 
     ``frames``: segment → number of frames (segments « night/n », one group per night). ``zp(i, seg)``:
     zero point of frame i; ``star_offset(s, seg)``: level of star s in a segment (flat residual);
     ``variable(s, i)``: intrinsic variation; ``field(i, u, v)``: zero point pattern over the frame.
+
+    ``apertures`` (k → jitter in mag, the main aperture 1.5 among them; issue #36): columns ``flux_<tag>``
+    of the extra apertures. In aperture k the sky noise is ``err`` × k / 1.5 (stated error) and an
+    unstated jitter (seeing, recentring) adds its own noise, larger in small apertures.
     """
     rng = np.random.default_rng(seed)
     frames = frames or {"2021-09-06/1": 12}
@@ -223,9 +229,11 @@ def simulate_measures(n_stars: int = 150, frames: dict[str, int] | None = None, 
     mags[:5] = 9.2 + 0.1 * np.arange(min(5, n_stars))           # stars 0–4 are bright
     err = 0.002 + 0.003 * 10 ** (0.4 * (mags - 9.0))          # 0.005 at G 9, 0.12 at G 13
     xs, ys = rng.uniform(50, SIM_WIDTH - 50, n_stars), rng.uniform(50, SIM_HEIGHT - 50, n_stars)
+    extra = {k: aperture_tag(k) for k in (apertures or {}) if k != 1.5}
     cols: dict[str, list] = {c: [] for c in ("calibrated", "raw", "group", "session", "filter", "level",
                                             "segment_id", "source_id", "g", "mag", "mag_err", "snr", "x", "y",
-                                            "flagged")}
+                                            "flagged", *(f"{p}_{t}" for t in extra.values()
+                                                         for p in ("flux", "flux_err")))}
     i = 0
     for seg, n in frames.items():
         night = seg.split("/")[0]
@@ -233,13 +241,22 @@ def simulate_measures(n_stars: int = 150, frames: dict[str, int] | None = None, 
             x = xs + rng.normal(0, 2, n_stars)
             y = ys + rng.normal(0, 2, n_stars)
             u, v = 2 * x / SIM_WIDTH - 1, 2 * y / SIM_HEIGHT - 1
-            m = mags + (zp(i, seg) if zp else 0.0) + rng.normal(0, err)
+            base = mags + (zp(i, seg) if zp else 0.0)
+            noise = rng.normal(0, err)
             if star_offset:
-                m = m + np.array([star_offset(s, seg) for s in range(n_stars)])
+                base = base + np.array([star_offset(s, seg) for s in range(n_stars)])
             if variable:
-                m = m + np.array([variable(s, i) for s in range(n_stars)])
+                base = base + np.array([variable(s, i) for s in range(n_stars)])
             if field:
-                m = m + field(i, u, v)
+                base = base + field(i, u, v)
+            m = base + noise
+            fluxes = {}
+            if apertures:
+                m = m + rng.normal(0, apertures.get(1.5, 0.0), n_stars)
+                for k, tag in extra.items():
+                    e = err * k / 1.5
+                    mk = base + rng.normal(0, np.hypot(e, apertures[k]))
+                    fluxes[tag] = (10 ** (-0.4 * mk), 10 ** (-0.4 * mk) * e / 1.0857)
             for s in range(n_stars):
                 cols["calibrated"].append(f"/work/calibrated/{seg}/{i:03d}.fits")
                 cols["raw"].append(f"/raw/{seg}/{i:03d}.fits")
@@ -256,6 +273,9 @@ def simulate_measures(n_stars: int = 150, frames: dict[str, int] | None = None, 
                 cols["x"].append(x[s])
                 cols["y"].append(y[s])
                 cols["flagged"].append(bool(flagged(s, i)) if flagged else False)
+                for tag, (fl, fe) in fluxes.items():
+                    cols[f"flux_{tag}"].append(fl[s])
+                    cols[f"flux_err_{tag}"].append(fe[s])
             i += 1
     return {k: np.array(v, dtype=object if isinstance(v[0], str) else None) for k, v in cols.items()}
 
