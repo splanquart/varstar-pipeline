@@ -182,6 +182,16 @@ def test_scan_facts_become_anomalies():
     assert inv.other_extensions == {".xisf": 2}
 
 
+def test_lights_from_removed_are_reported_when_included():
+    # Q4 (https://github.com/splanquart/varstar-pipeline/issues/27): set-aside lights are measured again, and said so.
+    back = make_frame(LIGHT, dt.datetime(2021, 9, 6, 23, 50), filter="H", rel_path="removed/r.fits")
+    (a,) = [a for a in inventory(sept06_frames() + [back]).anomalies if a.code == "removed_included"]
+    assert a.severity == "info" and a.files == ["removed/r.fits"] and "quality" in a.message
+    off = make_settings(inventory={"include_removed": False})
+    assert not [a for a in inventory(sept06_frames() + [back], off).anomalies if a.code == "removed_included"]
+    assert not [a for a in inventory(sept06_frames()).anomalies if a.code == "removed_included"]
+
+
 def test_lights_without_filter_get_question_mark():
     frames = sept06_frames() + [make_frame(LIGHT, dt.datetime(2021, 9, 6, 23, 50), filter=None,
                                            rel_path="light/x.fits")]

@@ -200,10 +200,19 @@ class GroupReference:
         return asdict(self)
 
 
-def group_reference(measures: Sequence[ImageMeasure]) -> GroupReference:
+def group_reference(measures: Sequence[ImageMeasure], solved: Sequence[bool] | None = None) -> GroupReference:
+    """Median FWHM and background over every measured image; best star count over the solved ones.
+
+    A WCS proves that the detections are stars (they match the catalogue). An unsolved image can
+    count thousands of artefacts (fog, high background, trailed stars) and would raise the bar of
+    every other image (sept23 / O with the lights of ``removed/``,
+    https://github.com/splanquart/varstar-pipeline/issues/27). No solved image: every image counts.
+    """
     ok = [m for m in measures if m.ok]
     fwhm = [m.fwhm_px for m in ok if m.fwhm_px is not None]
-    return GroupReference(float(np.median(fwhm)) if fwhm else None, max((m.n_stars for m in ok), default=0),
+    flags = list(solved) if solved is not None else [True] * len(measures)
+    proven = [m for m, s in zip(measures, flags) if m.ok and s] or ok
+    return GroupReference(float(np.median(fwhm)) if fwhm else None, max((m.n_stars for m in proven), default=0),
                           float(np.median([m.background_adu for m in ok])) if ok else None)
 
 
@@ -249,10 +258,11 @@ def judge_image(m: ImageMeasure, solved: bool, ref: GroupReference, q: QualitySe
 def judge_group(images: Mapping[str, Mapping[str, Any]], q: QualitySettings) -> dict[str, Any]:
     """``images``: raw path → {``measure`` (``ImageMeasure``), ``solved``, …}; returns the judged group.
 
-    The reference of the group is taken over every measured image, WCS or not: an image the
+    The median FWHM and background are taken over every measured image, WCS or not: an image the
     astrometry could not solve is often the worst one, it must not lower the bar of the others.
+    The best star count is taken over the solved images only (see ``group_reference``).
     """
-    ref = group_reference([i["measure"] for i in images.values()])
+    ref = group_reference([i["measure"] for i in images.values()], [bool(i.get("solved")) for i in images.values()])
     rows: dict[str, dict[str, Any]] = {}
     for raw, i in images.items():
         m: ImageMeasure = i["measure"]

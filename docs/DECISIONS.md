@@ -101,7 +101,7 @@ Pour 2021 : `whole_train_rotation_nights: {2021-09-02: true}` dans `config.yaml`
 **D19 — Qualité des images : référence par groupe, deux critères de rejet, les autres signalés (issue #18, 29/11/2026).**
 Choix faits à l'étape `quality` (SPEC §4.5) :
 - **Mesures** sur l'image calibrée, sans la modifier : étoiles détectées comme pour l'astrométrie (`domain/stars.py`), puis profil gaussien elliptique plus un fond constant, ajusté sur les 100 étoiles isolées et non saturées les plus brillantes (`quality.shape_stars`). FWHM = moyenne géométrique des deux axes ; ellipticité = 1 − petit axe / grand axe. Les étoiles ne sont pas réenregistrées : on les redétecte (≈ 0,8 s par image, en parallèle).
-- **Référence = le groupe** (nuit, filtre) plutôt que la nuit tous filtres confondus : la mise au point et le nombre d'étoiles changent d'un filtre à l'autre. Elle est prise sur toutes les images mesurées, y compris celles sans WCS : la pire image ne doit pas abaisser la barre des autres.
+- **Référence = le groupe** (nuit, filtre) plutôt que la nuit tous filtres confondus : la mise au point et le nombre d'étoiles changent d'un filtre à l'autre. Elle est prise sur toutes les images mesurées, y compris celles sans WCS : la pire image ne doit pas abaisser la barre des autres. Exception, le nombre d'étoiles de la « meilleure image » : il est pris parmi les images résolues seulement (D29), car une image sans WCS peut compter des milliers d'artefacts (brouillard, fond très élevé) et relever la barre de toutes les autres ; s'il n'y a aucune image résolue, toutes comptent.
 - **Rejet** seulement sur la FWHM et le nombre d'étoiles (`quality.reject_on: [fwhm, stars]`), les deux critères de la configuration d'origine. Fond anormal, fraction saturée et étoiles allongées (P6) sont **signalés**, avec la marche à suivre pour les rendre bloquants. Raison : pas de rejet silencieux sur des critères dont les seuils ne sont pas encore éprouvés ; un fond élevé ou des étoiles un peu allongées n'empêchent pas une photométrie différentielle correcte.
 - Une image sans WCS reste « sans astrométrie » (A1) et n'est pas comptée parmi les rejets ; une image illisible ou sans étoile mesurable est toujours écartée.
 - **Cache** : les mesures sont gardées par groupe (empreinte : calibration, réglages de mesure, version) ; les décisions sont reprises à chaque exécution. Changer un seuil ne relit donc aucun pixel.
@@ -382,10 +382,17 @@ Choix validés par l'utilisateur avant de coder ([commentaire sur l'issue #25](h
 
 Résultat sur sept06 : rapport de 1,9 Mo, 43 figures (1 nuit, 2 diagrammes, 20 vignettes, 20 courbes). Les vignettes montrent d'un coup d'œil la voisine qui contamine l'ouverture des étoiles « à confirmer » (par exemple Gaia DR3 219468705659485312, une étoile plus brillante au bord de l'ouverture).
 
+**D29 — Lights du dossier `removed/` : mesurés (Q4, issue #27, 07/12/2026).**
+Les 22 lights écartés dans des dossiers `removed/` (18 dans `removed/` à la racine : S du 24/09, H des 07 et 08/10 ; 4 dans `light/O/SESSION_sept23/removed/` : O du 24/09, alternés avec les S) avaient été écartés par l'utilisateur en 2021, lors du traitement esthétique dans PixInsight ; la raison n'est pas notée. Un rejet esthétique n'est pas un rejet photométrique : traînée de satellite marquée (#29), FWHM un peu forte compensée par les ouvertures proportionnelles, voile léger absorbé par le point zéro de l'image ; les images vraiment mauvaises sont écartées par l'étape `quality`, avec la raison.
+- `inventory.include_removed: true` par défaut ; `false` revient à l'ancien comportement.
+- Jamais en silence : l'inventaire ajoute l'information `removed_included` avec la liste des lights réintégrés.
+- Conséquence sur `quality` (D19) : une image réintégrée de sept23 / O (03 h 09, fond 18 700 ADU, étoiles très allongées, non résolue) comptait 11 916 « étoiles » et faisait écarter les 10 bonnes images O de la nuit pour « trop peu d'étoiles ». Le nombre d'étoiles de référence est désormais pris parmi les images résolues.
+
+Résultat sur sept23, oct07 et oct08 : 12 des 22 lights réintégrés sont retenus (10 H d'oct07, 2 H d'oct08) ; tous ceux du 24/09 (S et O, 02 h 24 – 03 h 19) restent écartés ou sans astrométrie (fond de 4 000 à 26 000 ADU, H7 : moins de 2 °C du point de rosée), ce qui confirme les rejets de 2021 pour cette nuit.
+
+**D30 — Flats d'aout31 pris le 29/08 : valables (Q3, issue #15, 07/12/2026).**
+L'utilisateur confirme que le montage n'a pas bougé entre le 29/08 et le 01/09 : les flats d'un même dossier SESSION restent acceptés (comportement inchangé), avec l'avertissement de date dans le rapport.
+
 ## Questions ouvertes (à confirmer par l'utilisateur ; défauts entre crochets)
 
-**Q3 — Flats de aout31 pris le 29/08.** Montage inchangé jusqu'au 01/09 ?
-[Défaut : oui (les dates de flats d'un même dossier SESSION sont acceptées) ; avertissement dans le rapport.]
-
-**Q4 — Lights du dossier `removed/`.**
-[Défaut : ignorés. Option `include_removed` pour les réintégrer : un rejet esthétique, par exemple pour un satellite, n'est pas forcément un rejet photométrique.]
+Aucune pour l'instant.

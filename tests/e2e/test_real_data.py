@@ -19,7 +19,9 @@ pytestmark = [pytest.mark.real_data,
 def test_reference_inventory():
     inv = build_inventory(DATA, load_settings(CONFIG))
     c = inv.counts_by_type()
-    assert c["LIGHT"] == 170
+    assert c["LIGHT"] == 192                                  # 170 + 22 set aside in removed/ (D29, issue #27)
+    (back,) = [a for a in inv.anomalies if a.code == "removed_included"]
+    assert len(back.files) == 22
     lv = {(inv.session_label(s).split(" ")[1].strip("()"), f): v
           for (s, f), v in inv.levels_by_session_filter().items()}
     assert lv[("aout27", "H")] == "B"

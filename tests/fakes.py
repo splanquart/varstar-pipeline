@@ -44,7 +44,8 @@ class InMemoryFrameSource:
         return FileStat(str(path), 1000, self.mtimes.get(str(path), 0))
 
     def _kept(self, cfg: dict[str, Any], exclude: list[Path] | None) -> list[Frame]:
-        patterns = [p.lower() for p in cfg.inventory.ignore_dirs]
+        patterns = [p.lower() for p in cfg.inventory.ignore_dirs
+                    if not (cfg.inventory.include_removed and p.lower() == "removed")]
         excluded = [str(p) for p in exclude or []]
         kept = []
         for f in self.frames:

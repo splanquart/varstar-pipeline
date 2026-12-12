@@ -183,6 +183,19 @@ def test_judge_group_rejects_on_the_configured_criteria_only():
     assert rows["e"]["status"] == "rejected" and rows["d"]["rejected_by"] == ["background", "stars"]
 
 
+def test_unsolved_artefacts_do_not_raise_the_star_bar():
+    # https://github.com/splanquart/varstar-pipeline/issues/27: a foggy image of removed/ counted 11916
+    # « stars » (unsolved); the 10 good images (~5000 stars) were rejected for too few stars.
+    q = make_settings().quality
+    images = {f"g{i}": {"measure": good(n_stars=5000 + i), "solved": True} for i in range(3)}
+    images["fog"] = {"measure": good(n_stars=11916, background_adu=18700.0), "solved": False}
+    j = judge_group(images, q)
+    assert j["reference"]["n_stars_best"] == 5002 and j["n_ok"] == 3
+    assert j["images"]["fog"]["status"] == "unsolved"
+    # Nothing solved: every image counts, as before.
+    assert group_reference([good(n_stars=10), good(n_stars=40)], [False, False]).n_stars_best == 40
+
+
 def test_group_reference_and_summary():
     ref = group_reference([good(fwhm_px=None), ImageMeasure.failed("x")])
     assert ref == GroupReference(None, 300, 1000.0)
