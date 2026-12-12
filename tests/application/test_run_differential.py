@@ -133,3 +133,65 @@ def test_field_term_setting_reaches_the_frames(field_term):
     res = env.run()
     orders = {f["field_order"] for f in res["filters"]["H"]["frames"].values()}
     assert orders == {0 if field_term == "none" else 2}
+
+
+# --------------------------------------------------------------------------- best aperture (issue #36)
+
+JITTER = {1.0: 0.018, 1.5: 0.008, 2.0: 0.0045}     # unstated noise (seeing, recentring) per aperture
+
+
+def test_best_aperture_per_bin_of_g():
+    """https://github.com/splanquart/varstar-pipeline/issues/36"""
+    env = Env({"H": {"n_stars": 300, "frames": {"2021-09-06/1": 20}, "apertures": JITTER,
+                     "zp": lambda i, seg: 1.0 if i == 2 else 0.0}})
+    res = env.run()
+    h = res["filters"]["H"]
+    assert res["apertures"] == {"enabled": True, "main": 1.5, "candidates": [1.5, 1.0, 2.0],
+                                "bins_g": [6.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0]}
+    ap = h["apertures"]
+    chosen = {(b["mag_min"], b["mag_max"]): b["aperture"] for b in ap["bins"] if b["n_stars"]}
+    assert chosen == {(9.0, 10.0): 2.0, (10.0, 11.0): 1.5, (11.0, 12.0): 1.0, (12.0, 13.0): 1.0}
+    assert set(ap["ensembles"]) == {"1.0", "1.5", "2.0"} and ap["notes"] == []
+    assert sum(ap["n_stars"].values()) == 300
+    # The cloudy frame is rejected by the main aperture, and left out for every aperture.
+    assert h["n_rejected"] == 1
+    t = load_lightcurves(env.store)
+    assert len(t["source_id"]) == 300 * 19 and not any("002.fits" in c for c in t["calibrated"])
+    # One aperture per star; magnitudes, zero points and comparisons of that aperture.
+    g = t["g"].astype(float)
+    assert (t["aperture"][g < 10] == 2.0).all() and (t["aperture"][(g >= 11) & (g < 13)] == 1.0).all()
+    assert np.allclose(t["mag"], t["mag_inst"] - t["zp"], equal_nan=True)
+    big = t["aperture"] == 2.0
+    flux = env.table["flux_k2"][np.isin(env.table["calibrated"], t["calibrated"])]
+    assert np.allclose(t["mag_inst"][big], -2.5 * np.log10(flux[big]))
+    assert t["comparison"][big].any() and t["comparison"][t["aperture"] == 1.0].any()
+    assert not np.allclose(t["zp"][big][:5], t["zp"][t["aperture"] == 1.5][:5])
+
+
+def test_an_aperture_without_zero_point_on_a_kept_frame_is_left_aside():
+    env = Env({"H": {"apertures": JITTER}})
+    env.table["flux_k2"][env.table["calibrated"] == env.table["calibrated"][0]] = np.nan
+    env.store.write_table(MEASUREMENTS_REL, env.table)
+    ap = env.run()["filters"]["H"]["apertures"]
+    assert ap["notes"] == ["ouverture 2.0 × FWHM écartée : pas de point zéro sur 1 image(s)"]
+    assert set(ap["ensembles"]) == {"1.0", "1.5"} and "2.0" not in ap["n_stars"]
+
+
+def test_main_aperture_only_when_disabled_or_when_extra_apertures_are_missing():
+    cfg = make_settings(photometry={"min_snr": 5}, differential={"best_aperture": False})
+    env = Env({"H": {"apertures": JITTER}}, cfg)
+    res = env.run()
+    assert res["apertures"]["enabled"] is False and res["apertures"]["candidates"] == [1.5]
+    assert res["filters"]["H"]["apertures"] == {"enabled": False, "main": 1.5, "n_stars": {"1.5": 150}}
+    t = load_lightcurves(env.store)
+    assert (t["aperture"] == 1.5).all()
+    # Switched on: computed again (fingerprint).
+    env.cfg = make_settings(photometry={"min_snr": 5})
+    assert not env.run()["skipped"]
+    # Measures without the extra apertures: main aperture, with a note.
+    env = Env({"H": {}})
+    ap = env.run()["filters"]["H"]["apertures"]
+    assert ap["enabled"] is True and set(ap["ensembles"]) == {"1.5"}
+    assert ap["notes"][0].startswith("ouverture 1.0 × FWHM absente des mesures (flux_k1)")
+    assert "  " + ap["notes"][1] in env.reporter.lines
+    assert all(b["aperture"] == 1.5 for b in ap["bins"])

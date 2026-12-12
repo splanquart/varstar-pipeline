@@ -112,7 +112,8 @@ def run_report(cfg: Settings, *, store: ArtifactStore, pixels: PixelStats, plott
 
 def _cutouts(inp: ReportInputs, stars: list[tuple[str, list[dict[str, str]]]], store: ArtifactStore,
              pixels: PixelStats) -> list[Cutout]:
-    """One vignette per star, on the sharpest kept image of its first filter (another filter as a fallback).
+    """One vignette per star, on the sharpest kept image of its first filter (another filter as a fallback),
+    with the aperture of the star in the light curves.
     The reason of each missing vignette goes to ``inp.cutout_notes``."""
     frames = cutout_frames(inp)
     if not frames:
@@ -126,6 +127,7 @@ def _cutouts(inp: ReportInputs, stars: list[tuple[str, list[dict[str, str]]]], s
     calibrated = np.asarray(lc["calibrated"]).astype(str)
     source = np.asarray(lc["source_id"]).astype(str)
     x, y = np.asarray(lc["x"], float), np.asarray(lc["y"], float)
+    aperture = np.asarray(lc["aperture"], float) if "aperture" in lc else None     # chosen per star (issue #36)
     positions: dict[str, tuple[dict[str, int], np.ndarray]] = {}
     loaded: dict[str, np.ndarray | None] = {}
     settings = (inp.photometry or {}).get("settings") or {}
@@ -156,7 +158,8 @@ def _cutouts(inp: ReportInputs, stars: list[tuple[str, list[dict[str, str]]]], s
                 why.append(f"image calibrée {fr.band} illisible ou absente (étape « calibrate »)")
                 continue
             others = idx[source[idx] != sid]
-            out.append(make_cutout(sid, fr, image, float(x[i]), float(y[i]), x[others], y[others], settings))
+            radii = {**settings, "k_aperture": float(aperture[i])} if aperture is not None else settings
+            out.append(make_cutout(sid, fr, image, float(x[i]), float(y[i]), x[others], y[others], radii))
             break
         else:
             inp.cutout_notes[sid] = why[0] if why else "aucune image retenue dans ses filtres"

@@ -101,6 +101,7 @@ def test_differential_section_is_typed():
     assert (d.ensemble_iterations, d.field_term, d.min_frame_fraction, d.min_comparisons) == (5, "auto", 0.8, 10)
     assert make_settings(differential={"field_term": None}).differential.field_term == "none"
     assert make_settings(differential={"field_term": "quadratic"}).differential.field_term == "quadratic"
+    assert d.best_aperture is True and d.aperture_bins_g == (6.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0)
 
 
 @pytest.mark.parametrize("values, message", [
@@ -109,6 +110,8 @@ def test_differential_section_is_typed():
     ({"min_frame_fraction": 0.0}, "min_frame_fraction = 0 hors de"),
     ({"min_frame_fraction": 1.5}, "min_frame_fraction = 1.5 hors de"),
     ({"min_comparisons": 0}, "min_comparisons doit valoir au moins 1"),
+    ({"aperture_bins_g": [10]}, "aperture_bins_g doit donner au moins deux bornes croissantes"),
+    ({"aperture_bins_g": [10, 9]}, "aperture_bins_g doit donner au moins deux bornes croissantes"),
 ])
 def test_invalid_differential_settings(values, message):
     from builders import make_settings

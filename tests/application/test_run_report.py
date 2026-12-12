@@ -119,3 +119,14 @@ def test_load_inputs_reads_every_output():
     assert inp.variability["mag_median"].size == 60 and inp.workdir == str(env.store.root)
     image = inp.quality["2021-09-06_H_300s"]["images"]["/raw/light/H/SESSION_sept06/H_0.fits"]
     assert image["calibrated"] == REPORT_CAL.format(band="H", i=0)
+
+
+def test_vignette_draws_the_aperture_chosen_for_the_star():
+    """https://github.com/splanquart/varstar-pipeline/issues/36: the circle of the aperture of the light curves."""
+    files = report_files()
+    lc = files["photometry/lightcurves.parquet"]
+    lc["aperture"] = np.where(lc["source_id"] == "1000", 2.0, 1.5)
+    env = Env(files)
+    env.run()
+    cutouts = {c.source_id: c for k, c in env.plotter.figures if k == "cutout"}
+    assert np.isclose(cutouts["1000"].r_aperture, 2.0 * 1.5) and np.isclose(cutouts["1003"].r_aperture, 1.5 * 1.5)

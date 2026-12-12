@@ -184,9 +184,143 @@
     "with_proper_motion": true
   },
   "differential.json": {
+    "apertures": {
+      "bins_g": [
+        6.0,
+        9.0,
+        10.0,
+        11.0,
+        12.0,
+        13.0,
+        14.0,
+        15.0
+      ],
+      "candidates": [
+        1.5,
+        1.0,
+        2.0
+      ],
+      "enabled": true,
+      "main": 1.5
+    },
     "error_floor_mag": 0.003,
     "filters": {
       "H": {
+        "apertures": {
+          "bins": [
+            {
+              "aperture": 1.5,
+              "gain": null,
+              "mag_max": 9.0,
+              "mag_min": 6.0,
+              "n_stars": 0,
+              "note": "moins de 10 étoiles : ouverture principale",
+              "scatter_mag": {
+                "1.0": null,
+                "1.5": null,
+                "2.0": null
+              }
+            },
+            {
+              "aperture": 1.5,
+              "gain": null,
+              "mag_max": 10.0,
+              "mag_min": 9.0,
+              "n_stars": 0,
+              "note": "moins de 10 étoiles : ouverture principale",
+              "scatter_mag": {
+                "1.0": null,
+                "1.5": null,
+                "2.0": null
+              }
+            },
+            {
+              "aperture": 1.5,
+              "gain": null,
+              "mag_max": 11.0,
+              "mag_min": 10.0,
+              "n_stars": 0,
+              "note": "moins de 10 étoiles : ouverture principale",
+              "scatter_mag": {
+                "1.0": null,
+                "1.5": null,
+                "2.0": null
+              }
+            },
+            {
+              "aperture": 1.5,
+              "gain": null,
+              "mag_max": 12.0,
+              "mag_min": 11.0,
+              "n_stars": 0,
+              "note": "moins de 10 étoiles : ouverture principale",
+              "scatter_mag": {
+                "1.0": null,
+                "1.5": null,
+                "2.0": null
+              }
+            },
+            {
+              "aperture": 1.5,
+              "gain": null,
+              "mag_max": 13.0,
+              "mag_min": 12.0,
+              "n_stars": 0,
+              "note": "moins de 10 étoiles : ouverture principale",
+              "scatter_mag": {
+                "1.0": null,
+                "1.5": null,
+                "2.0": null
+              }
+            },
+            {
+              "aperture": 1.5,
+              "gain": null,
+              "mag_max": 14.0,
+              "mag_min": 13.0,
+              "n_stars": 0,
+              "note": "moins de 10 étoiles : ouverture principale",
+              "scatter_mag": {
+                "1.0": null,
+                "1.5": null,
+                "2.0": null
+              }
+            },
+            {
+              "aperture": 1.5,
+              "gain": null,
+              "mag_max": 15.0,
+              "mag_min": 14.0,
+              "n_stars": 0,
+              "note": "moins de 10 étoiles : ouverture principale",
+              "scatter_mag": {
+                "1.0": null,
+                "1.5": null,
+                "2.0": null
+              }
+            }
+          ],
+          "enabled": true,
+          "ensembles": {
+            "1.0": {
+              "n_comparisons": 0,
+              "n_removed": 0
+            },
+            "1.5": {
+              "n_comparisons": 0,
+              "n_removed": 0
+            },
+            "2.0": {
+              "n_comparisons": 0,
+              "n_removed": 0
+            }
+          },
+          "main": 1.5,
+          "n_stars": {
+            "1.5": 10
+          },
+          "notes": []
+        },
         "frames": {
           "<RAW>/light/H/SESSION_s1/2021-09-06_23-00-00_NGC 1499_H_300.00s_120_0000.fits": {
             "chi2": null,
@@ -342,6 +476,121 @@
         "zp_range": null
       },
       "S": {
+        "apertures": {
+          "bins": [
+            {
+              "aperture": 1.5,
+              "gain": null,
+              "mag_max": 9.0,
+              "mag_min": 6.0,
+              "n_stars": 0,
+              "note": "moins de 10 étoiles : ouverture principale",
+              "scatter_mag": {
+                "1.0": null,
+                "1.5": null,
+                "2.0": null
+              }
+            },
+            {
+              "aperture": 1.5,
+              "gain": null,
+              "mag_max": 10.0,
+              "mag_min": 9.0,
+              "n_stars": 0,
+              "note": "moins de 10 étoiles : ouverture principale",
+              "scatter_mag": {
+                "1.0": null,
+                "1.5": null,
+                "2.0": null
+              }
+            },
+            {
+              "aperture": 1.5,
+              "gain": null,
+              "mag_max": 11.0,
+              "mag_min": 10.0,
+              "n_stars": 0,
+              "note": "moins de 10 étoiles : ouverture principale",
+              "scatter_mag": {
+                "1.0": null,
+                "1.5": null,
+                "2.0": null
+              }
+            },
+            {
+              "aperture": 1.5,
+              "gain": null,
+              "mag_max": 12.0,
+              "mag_min": 11.0,
+              "n_stars": 0,
+              "note": "moins de 10 étoiles : ouverture principale",
+              "scatter_mag": {
+                "1.0": null,
+                "1.5": null,
+                "2.0": null
+              }
+            },
+            {
+              "aperture": 1.5,
+              "gain": null,
+              "mag_max": 13.0,
+              "mag_min": 12.0,
+              "n_stars": 0,
+              "note": "moins de 10 étoiles : ouverture principale",
+              "scatter_mag": {
+                "1.0": null,
+                "1.5": null,
+                "2.0": null
+              }
+            },
+            {
+              "aperture": 1.5,
+              "gain": null,
+              "mag_max": 14.0,
+              "mag_min": 13.0,
+              "n_stars": 0,
+              "note": "moins de 10 étoiles : ouverture principale",
+              "scatter_mag": {
+                "1.0": null,
+                "1.5": null,
+                "2.0": null
+              }
+            },
+            {
+              "aperture": 1.5,
+              "gain": null,
+              "mag_max": 15.0,
+              "mag_min": 14.0,
+              "n_stars": 0,
+              "note": "moins de 10 étoiles : ouverture principale",
+              "scatter_mag": {
+                "1.0": null,
+                "1.5": null,
+                "2.0": null
+              }
+            }
+          ],
+          "enabled": true,
+          "ensembles": {
+            "1.0": {
+              "n_comparisons": 0,
+              "n_removed": 0
+            },
+            "1.5": {
+              "n_comparisons": 0,
+              "n_removed": 0
+            },
+            "2.0": {
+              "n_comparisons": 0,
+              "n_removed": 0
+            }
+          },
+          "main": 1.5,
+          "n_stars": {
+            "1.5": 10
+          },
+          "notes": []
+        },
         "frames": {
           "<RAW>/light/S/SESSION_s1/2021-09-07_00-30-00_NGC 1499_S_300.00s_120_0000.fits": {
             "chi2": null,
@@ -660,7 +909,7 @@
       "zp_drop_max_mag": 0.7
     },
     "table": "photometry/lightcurves.parquet",
-    "version": 1
+    "version": 2
   },
   "exit_code": 0,
   "masters.md": [

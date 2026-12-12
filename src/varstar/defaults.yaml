@@ -152,6 +152,9 @@ differential:                    # SPEC §4.8 : magnitudes différentielles par 
   field_term: auto               # terme de champ du point zéro : auto (quadratique en niveau C) | none | linear | quadratic
   min_frame_fraction: 0.8        # comparaison : mesurable (non marquée, SNR ≥ photometry.min_snr) dans 80 % des images du segment
   min_comparisons: 10            # moins d'étoiles de comparaison sur une image → image rejetée
+  best_aperture: true            # meilleur rayon d'ouverture par tranche de G (photometry.k_aperture et extra_apertures,
+                                 # issue #36) ; false : ouverture principale seulement
+  aperture_bins_g: [6, 9, 10, 11, 12, 13, 14, 15]   # bornes des tranches de G du choix de l'ouverture
 
 detection:                       # SPEC §4.9 : indices de variabilité et candidates (DECISIONS D25)
   min_points: 10                 # mesures valides au moins, par étoile et par filtre

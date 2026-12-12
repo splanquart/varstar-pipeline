@@ -246,7 +246,7 @@ Choix validés par l'utilisateur avant de coder (commentaire sur l'issue #22) :
 - **Terme de champ** : `auto` = quadratique en niveau C, aucun sinon ; par image et par segment ; abaissé s'il y a moins de 10 comparaisons par coefficient.
 - **Rejet** : point zéro > `quality.zp_drop_max_mag` au-dessus de la meilleure image du groupe (nuit, filtre, pose), ou moins de `differential.min_comparisons` (nouvelle clé, 10) comparaisons ; contrôle **D1**, image absente des courbes de lumière.
 - **Sorties** : `photometry/lightcurves.parquet` (toutes les mesures des images gardées, cibles marquées comprises) et `photometry/differential.json`. Pas de cache par groupe : l'ensemble couvre toutes les nuits d'un filtre ; l'étape est refaite quand une empreinte de groupe de `photometry` ou un réglage change.
-- **Ouverture** principale seulement ; le choix du meilleur rayon par tranche de magnitude : [#36](https://github.com/splanquart/varstar-pipeline/issues/36).
+- **Ouverture** principale seulement ; le choix du meilleur rayon par tranche de magnitude est venu ensuite (D31, [#36](https://github.com/splanquart/varstar-pipeline/issues/36)).
 
 Résultat sur sept06 (29 images, 177 598 mesures, environ 1 s pour l'étape) :
 - 886 comparaisons en H (23 retirées en 3 passes), 1 007 en S (13 retirées en 2 passes) ; 760 à 970 comparaisons par image ; aucune image rejetée ;
@@ -392,6 +392,32 @@ Résultat sur sept23, oct07 et oct08 : 12 des 22 lights réintégrés sont reten
 
 **D30 — Flats d'aout31 pris le 29/08 : valables (Q3, issue #15, 07/12/2026).**
 L'utilisateur confirme que le montage n'a pas bougé entre le 29/08 et le 01/09 : les flats d'un même dossier SESSION restent acceptés (comportement inchangé), avec l'avertissement de date dans le rapport.
+
+**D31 — Meilleur rayon d'ouverture par tranche de G (issue #36, 12/12/2026).**
+Choix validés par l'utilisateur avant de coder (commentaire sur l'issue #36) :
+- **Un ensemble complet par ouverture** (`photometry.k_aperture` et `extra_apertures` : 1,5, 1,0 et 2,0 × FWHM). Une étoile mesurée à k × FWHM est corrigée par les points zéro calculés à k × FWHM : la part du flux hors de l'ouverture varie avec le seeing, et pas de la même façon selon le rayon, donc on ne mélange pas les ouvertures. Magnitudes d'une ouverture supplémentaire : −2,5 log₁₀ `flux_k…`, erreur 1,0857 × σ_F / F, SNR = F / σ_F (comparaisons choisies avec ce SNR).
+- **Images rejetées** : décidées par l'ouverture principale ; les autres reprennent la même liste (aucun autre rejet). Une ouverture qui n'a pas de point zéro sur une image gardée est écartée pour ce filtre, avec une note.
+- **Critère** : dispersion robuste **observée** (1,4826 × MAD) des magnitudes différentielles, et non l'erreur prévue. L'erreur prévue ignore le seeing et le recentrage, justement ce que corrige une grande ouverture.
+- **Étoiles jugées** : toutes les étoiles de la tranche, et pas seulement les comparaisons, absentes au-delà de G ≈ 13 (SNR ≥ 20). Mesures non marquées des images gardées, hors variables connues VSX, et les mêmes mesures pour toutes les ouvertures (finies dans chacune) ; au moins 5 mesures par étoile. Valeur de la tranche : médiane des étoiles ; les quelques variables ne la déplacent pas.
+- **Tranches et garde-fous** : `differential.aperture_bins_g` (6, 9, 10, …, 15, comme le tableau des comparaisons). Une tranche de moins de 10 étoiles, ou dont la meilleure ouverture baisse la dispersion de moins de 2 %, garde l'ouverture principale (pas de bascule sur du bruit). Une étoile hors des tranches garde l'ouverture principale. `differential.best_aperture: false` revient au comportement de D23.
+- **Sorties** : colonne `aperture` (× FWHM) de `lightcurves.parquet` ; `mag_inst`, `mag_inst_err`, `snr`, `mag`, `mag_err`, `zp`, `zp_err`, `zp_segment` et `comparison` sont ceux de l'ouverture de l'étoile. Dans `differential.json`, `apertures` par filtre : tableau par tranche (étoiles, dispersion par ouverture, ouverture retenue, gain, note), comparaisons de chaque ensemble, nombre d'étoiles par ouverture. Les images et les segments du résumé restent ceux de l'ouverture principale ; la dispersion des comparaisons par tranche de G est celle des courbes finales. `DIFFERENTIAL_VERSION` passe à 2.
+- **Marqueurs** inchangés : ils sont calculés sur l'ouverture principale (pixel défectueux, amp glow, contamination, traînée), sauf `edge` qui couvre toutes les ouvertures. Limite connue : une ouverture de 2,0 × FWHM peut toucher un pixel défectueux ou une voisine sans que la mesure soit marquée. Les recalculer par ouverture relève de l'étape `photometry` (nouvelle issue seulement si les résultats le justifient).
+- **Rapport** : la vignette dessine le cercle de l'ouverture choisie pour l'étoile.
+
+Résultat sur sept06 (29 images, moins de 9 s de `differential` à `report`) : dispersion médiane des étoiles par tranche, ouverture principale → ouverture retenue :
+
+| G | H | S |
+|---|---|---|
+| 9–10 | 0,0075 (1,5 gardée ; 2,0 : 0,0079) | 0,0084 → **0,0076** (2,0) |
+| 10–11 | 0,013 (1,5) | 0,013 (1,5) |
+| 11–12 | 0,0231 → 0,0223 (1,0) | 0,021 (1,5) |
+| 12–13 | 0,044 → **0,038** (1,0) | 0,040 → **0,036** (1,0) |
+| 13–14 | 0,093 → **0,074** (1,0) | 0,084 → **0,070** (1,0) |
+| 14–15 | 0,120 → **0,101** (1,0) | 0,129 → **0,106** (1,0) |
+
+- Les étoiles faibles (G > 12), la grande majorité du champ, gagnent 10 à 20 % avec 1,0 × FWHM. En H, le plancher de G 9–10 ne vient pas de l'ouverture (2,0 × FWHM fait un peu moins bien que 1,5) ; en S, 2,0 × FWHM le baisse de 9 %.
+- Ensembles : en H 991 comparaisons à 1,0, 820 à 1,5, 691 à 2,0 ; en S 1 086, 931, 774. Aucune image rejetée.
+- Détection : 2 candidates (1 avant), 17 à confirmer (19), 51 sans confirmation (47). Les variables VSX qui ressortent passent de 3 à 6 sur 480 mesurées, et les « nouvelles » de 17 à 13. WISE J040230.9+360509 (EW, G 12,6) devient candidate confirmée. Deux variables connues (Gaia DR3 219703077732011776, ROT, G 9,5 ; Gaia DR3 219723624855373312, RS) entrent parmi les « à confirmer ». Huit mélanges inconnus sortent de cette liste.
 
 ## Questions ouvertes (à confirmer par l'utilisateur ; défauts entre crochets)
 
