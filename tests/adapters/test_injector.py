@@ -5,7 +5,7 @@ import pytest
 from astropy.io import fits
 
 from varstar.adapters.injector import InternalFrameInjector, inject_job
-from varstar.domain.injection import InjectionJob
+from varstar.domain.injection import INJECTION_VERSION, InjectionJob
 
 
 def write(path, value=100.0):
@@ -56,4 +56,4 @@ def test_parallel(tmp_path):
     out = InternalFrameInjector(2).inject(jobs)
     assert list(out) == [j.target for j in jobs] and all(v is None for v in out.values())
     assert fits.getdata(tmp_path / "out" / "3.fits").min() == pytest.approx(30.0)
-    assert InternalFrameInjector(0).processes == 1 and InternalFrameInjector().name() == "interne v1"
+    assert InternalFrameInjector(0).processes == 1 and InternalFrameInjector().name() == f"interne v{INJECTION_VERSION}"

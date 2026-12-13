@@ -7,7 +7,8 @@ its own (``store``), read from the main one (``main``) and never written there:
    stars, on most of the frames kept by « quality »;
 2. copies of the kept calibrated frames with the artificial stars (``FrameInjector``) in
    ``injection/frames/<group>/`` (never the raw lights, never ``calibrated/``); the flux of each star
-   follows the zero point of the frame, measured on the real stars of the same colour;
+   follows the zero point of the frame, measured on the real stars of the same colour in the aperture that
+   measures the star (best aperture per bin of G of the main run, D31);
 3. the outputs the next steps read, copied with the calibrated frames replaced by the copies, and the
    catalogue with the artificial stars added;
 4. the steps « photometry », « differential » (artificial stars never comparisons) and « detect » (artificial
@@ -34,10 +35,11 @@ from typing import Any
 import numpy as np
 
 from ..domain.astrometry import WcsSolution
-from ..domain.injection import (INJECTION_VERSION, FakeStar, FrameArea, InjectionJob, completeness, draw_stars,
-                                frame_zero_points, injected_flux, place_stars_on_sky, star_rows)
+from ..domain.apertures import with_aperture
+from ..domain.injection import (INJECTION_VERSION, FakeStar, FrameArea, InjectionJob, aperture_of, completeness,
+                                draw_stars, frame_zero_points, injected_flux, place_stars_on_sky, star_rows)
 from ..domain.model import Frame, Inventory
-from ..domain.photometry import place_stars
+from ..domain.photometry import aperture_tag, place_stars
 from ..domain.plan import MastersPlan
 from ..domain.settings import Settings
 from ..domain.timing import julian_date, mid_exposure
@@ -46,6 +48,7 @@ from .calibrate import manifest_rel as calibrate_manifest_rel
 from .catalog import NEIGHBORS_REL, STARS_REL
 from .catalog import SUMMARY_REL as CATALOG_SUMMARY_REL
 from .detect import VARIABILITY_REL, run_detect
+from .differential import SUMMARY_REL as DIFFERENTIAL_SUMMARY_REL
 from .differential import run_differential
 from .masters import PLAN_JSON, load_plan
 from .photometry import load_measurements, run_photometry
@@ -108,13 +111,24 @@ def run_injection(cfg: Settings, inv: Inventory, *, main: ArtifactStore, store: 
     kept, keys, notes = _kept_frames(plan, main, frames)
     if not kept:
         return _error("aucune image retenue par l'étape « quality » avec une WCS", progress)
-    clean = ~np.asarray(meas["flagged"], bool) & (np.asarray(meas["snr"], float) >= p.min_snr)
-    zps, zp_notes = frame_zero_points(meas["calibrated"], meas["mag"], meas["g"], meas["bp_rp"], clean, s.bp_rp)
-    notes += zp_notes
-    missing = [k for k in kept if k["calibrated"] not in zps]
+    main_k = float(p.k_aperture)
+    apertures = _apertures(main.read_json(DIFFERENTIAL_SUMMARY_REL) or {}, main_k)
+    zps: dict[float, dict[str, float]] = {}
+    for k in sorted({main_k, *(b[2] for bins in apertures.values() for b in bins)}):
+        cols = meas if k == main_k else (with_aperture(meas, aperture_tag(k)) if f"flux_{aperture_tag(k)}" in meas
+                                         else None)
+        if cols is None:
+            continue
+        clean = ~np.asarray(meas["flagged"], bool) & (np.asarray(cols["snr"], float) >= p.min_snr)
+        zps[k], zp_notes = frame_zero_points(meas["calibrated"], cols["mag"], meas["g"], meas["bp_rp"], clean,
+                                             s.bp_rp)
+        if k == main_k:
+            notes += zp_notes
+    apertures = {f: [b for b in bins if b[2] in zps] for f, bins in apertures.items()}
+    missing = [k for k in kept if k["calibrated"] not in zps[main_k]]
     for k in missing:
         notes.append(f"{k['calibrated']} : absente de la photométrie, pas de copie")
-    kept = [k for k in kept if k["calibrated"] in zps]
+    kept = [k for k in kept if k["calibrated"] in zps[main_k]]
 
     # ------------------------------------------------------------------ artificial stars
     rng = np.random.default_rng(s.seed)
@@ -134,11 +148,12 @@ def run_injection(cfg: Settings, inv: Inventory, *, main: ArtifactStore, store: 
              "du catalogue …")
 
     # ------------------------------------------------------------------ injected copies
-    jobs, jd = _jobs(kept, fakes, zps, inv, store, s.seed, p.k_aperture)
+    jobs, jd = _jobs(kept, fakes, zps, apertures, main_k, inv, store, s.seed)
     catalog_fp = (main.read_json(CATALOG_SUMMARY_REL) or {}).get("fingerprint", "")
     fp = _fingerprint({"v": INJECTION_VERSION, "injector": injector.name(), "injection": cfg.section("injection"),
                        "photometry": cfg.section("photometry"), "catalog": catalog_fp,
-                       "frames": {j.target: [j.source, round(zps[k["calibrated"]], 4)]
+                       "apertures": apertures,
+                       "frames": {j.target: [j.source, round(zps[main_k][k["calibrated"]], 4)]
                                   for j, k in zip(jobs, kept)}})
     prev = None if force else store.read_json(MANIFEST_REL)
     failed: dict[str, str] = {}
@@ -181,7 +196,7 @@ def run_injection(cfg: Settings, inv: Inventory, *, main: ArtifactStore, store: 
     store.write_csv(STARS_OUT_REL, STAR_COLUMNS, per_star)
     real = ~np.array([str(x) in set(fake_ids) for x in rows["source_id"]], dtype=bool)
     summary = {"version": INJECTION_VERSION, "settings": cfg.section("injection"), "n_stars": len(fakes),
-               "n_frames": len(jobs) - len(failed), "min_sep_arcsec": round(min_sep, 1),
+               "n_frames": len(jobs) - len(failed), "min_sep_arcsec": round(min_sep, 1), "apertures": apertures,
                "jd_range": [min(jd.values()), max(jd.values())] if jd else None,
                **comp, "real_candidates": int(np.count_nonzero(real & (rows["status"] == "candidate"))),
                "notes": notes, "seconds": round(time.monotonic() - t0, 1), "fingerprint": fp,
@@ -224,8 +239,21 @@ def _kept_frames(plan: MastersPlan, main: ArtifactStore,
     return kept, keys, notes
 
 
-def _jobs(kept: list[dict[str, Any]], fakes: list[FakeStar], zps: dict[str, float], inv: Inventory,
-          store: ArtifactStore, seed: int, k_aperture: float) -> tuple[list[InjectionJob], dict[str, float]]:
+def _apertures(differential: dict[str, Any], main_k: float) -> dict[str, list[list[float]]]:
+    """Per filter, the bins ``[lo, hi, k]`` of G whose stars the main run measures with another aperture than the
+    main one (``differential.json``, D31)."""
+    out: dict[str, list[list[float]]] = {}
+    for band, f in sorted((differential.get("filters") or {}).items()):
+        ap = f.get("apertures") or {}
+        if ap.get("enabled"):
+            out[band] = [[float(b["mag_min"]), float(b["mag_max"]), float(b["aperture"])]
+                         for b in ap.get("bins") or [] if float(b["aperture"]) != main_k]
+    return out
+
+
+def _jobs(kept: list[dict[str, Any]], fakes: list[FakeStar], zps: dict[float, dict[str, float]],
+          apertures: dict[str, list[list[float]]], main_k: float, inv: Inventory, store: ArtifactStore,
+          seed: int) -> tuple[list[InjectionJob], dict[str, float]]:
     ra = np.array([f.ra for f in fakes])
     dec = np.array([f.dec for f in fakes])
     g = np.array([f.g for f in fakes])
@@ -237,7 +265,10 @@ def _jobs(kept: list[dict[str, Any]], fakes: list[FakeStar], zps: dict[str, floa
         jd[k["calibrated"]] = t
         idx, x, y = place_stars(WcsSolution.from_dict(k["wcs"]), ra, dec, frame.naxis1, frame.naxis2)
         dm = np.array([fakes[i].delta_mag(t) for i in idx], float) if math.isfinite(t) else np.zeros(idx.size)
-        flux = injected_flux(g[idx], zps[k["calibrated"]], dm, k_aperture)
+        ks = aperture_of(apertures.get(frame.filter or "", []), g[idx], main_k)
+        cal = k["calibrated"]
+        zp = np.array([zps[a].get(cal, zps[main_k][cal]) for a in ks], float)
+        flux = injected_flux(g[idx], zp, dm, ks)
         target = store.root / FRAMES_DIR / k["key"] / PurePath(k["calibrated"]).name
         jobs.append(InjectionJob(k["calibrated"], str(target), x, y, flux, k["fwhm_px"], _gain(inv, frame) or 1.0,
                                  seed * 1_000_003 + zlib.crc32(k["raw"].encode())))

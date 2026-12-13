@@ -113,6 +113,8 @@ Résultat sur sept06 : 29/29 images retenues, FWHM médiane 1,54 px (5,4″, ét
 
 Réponse de l'utilisateur (29/11/2026) : les images allongées sont **écartées** pour 2021. `config.yaml` déclare `quality.reject_on: [fwhm, stars, elongation]` → 161/170 images retenues, 9 écartées : les 6 de sept12 (O et S n'ont plus aucune image ; P6 en erreur), une de sept23 / O et une d'oct07 / H (ellipticité 0,38 et 0,33), et celle de sept24 / S (étoiles). Le défaut du pipeline reste `[fwhm, stars]`.
 
+> Revu le 13/12/2026 (D32, issue #26) : l'élongation se juge désormais **par rapport au groupe**. Un groupe entièrement allongé (sept12) est gardé ; une image allongée parmi des images rondes est écartée, par défaut.
+
 **D20 — Catalogue de référence : G < 14,5, union des images retenues, voisines listées (issue #19, réponse à Q6, 29/11/2026).**
 
 **Q6, mesure.** Mesure faite sur sept06, sur une image H et une image S de 300 s :
@@ -260,7 +262,7 @@ Résultat sur sept06 (29 images, 177 598 mesures, environ 1 s pour l'étape) :
   | 11–12 | 0,023 | 0,024 | 0,021 | 0,021 |
   | 12–13 | 0,038 | 0,040 | 0,038 | 0,038 |
 
-  Toutes les mesures des comparaisons comptent dans ce tableau, y compris les mesures marquées. Sur les seules mesures retenues dans l'ajustement, le point zéro médian par image de D21 donnait, pour G 9–10, une dispersion robuste de 0,0092 en H et 0,0079 en S. L'ensemble donne 0,0075 en H et 0,0077 en S. Le gain est net en H, nul en S : il reste un plancher de quelques mmag au-dessus de l'erreur prévue. Un terme de champ quadratique forcé (`field_term: quadratic`) baisse le tableau de 0,0085 à 0,0082 en H et de 0,0080 à 0,0076 en S : à réévaluer sur l'année complète (#26) avant d'en faire le défaut des niveaux A et B.
+  Toutes les mesures des comparaisons comptent dans ce tableau, y compris les mesures marquées. Sur les seules mesures retenues dans l'ajustement, le point zéro médian par image de D21 donnait, pour G 9–10, une dispersion robuste de 0,0092 en H et 0,0079 en S. L'ensemble donne 0,0075 en H et 0,0077 en S. Le gain est net en H, nul en S : il reste un plancher de quelques mmag au-dessus de l'erreur prévue. Un terme de champ quadratique forcé (`field_term: quadratic`) baisse le tableau de 0,0085 à 0,0082 en H et de 0,0080 à 0,0076 en S : à réévaluer sur l'année complète (#26) avant d'en faire le défaut des niveaux A et B. Fait (D32) : c'est le défaut depuis le 13/12/2026.
 - Sur minisky (e2e), les 10 étoiles plantées sont toutes contaminées : aucune comparaison, les 11 images sont rejetées par D1. C'est le chemin « l'étape dit pourquoi » ; l'algorithme est vérifié sur séries simulées (`tests/domain/test_differential.py`).
 
 **D24 — Traînées de satellites et d'avions : cherchées contre les voisines, mesures marquées, images gardées (issue #29, 01/12/2026).**
@@ -418,6 +420,61 @@ Résultat sur sept06 (29 images, moins de 9 s de `differential` à `report`) : d
 - Les étoiles faibles (G > 12), la grande majorité du champ, gagnent 10 à 20 % avec 1,0 × FWHM. En H, le plancher de G 9–10 ne vient pas de l'ouverture (2,0 × FWHM fait un peu moins bien que 1,5) ; en S, 2,0 × FWHM le baisse de 9 %.
 - Ensembles : en H 991 comparaisons à 1,0, 820 à 1,5, 691 à 2,0 ; en S 1 086, 931, 774. Aucune image rejetée.
 - Détection : 2 candidates (1 avant), 17 à confirmer (19), 51 sans confirmation (47). Les variables VSX qui ressortent passent de 3 à 6 sur 480 mesurées, et les « nouvelles » de 17 à 13. WISE J040230.9+360509 (EW, G 12,6) devient candidate confirmée. Deux variables connues (Gaia DR3 219703077732011776, ROT, G 9,5 ; Gaia DR3 219723624855373312, RS) entrent parmi les « à confirmer ». Huit mélanges inconnus sortent de cette liste.
+
+**D32 — Jeu complet 2021 : temps, plancher, test d'injection, défauts finaux (issue #26, 13/12/2026).**
+Choix validés par l'utilisateur sur l'issue (commentaire du 13/12/2026), puis mesurés sur les 192 lights de 2021 (170 + 22 de `removed/`), dans un dossier de travail neuf avec une bibliothèque vide.
+
+- **Temps** (Mac de l'utilisateur, `runtime.processes` par défaut) :
+  - exécution complète à froid : 9 min 36 s, dont 8 min 04 s d'`inventory` à `quality` (masters, calibration Siril, astrométrie) et 1 min 32 s de `catalog` à `report` ;
+  - relance sans changement : 24 s ;
+  - relance après un changement de réglage de `quality` : 2 min ; de `differential` : 68 s ;
+  - aucune issue de performance n'est donc nécessaire.
+  - Le service Gaia (TAP, ARI et ESA) a répondu 500 ou « timeout » plusieurs fois pour le cône G < 17 de 2,5° : le catalogue a été fourni en CSV (`catalog.source`), copie de celui de la bibliothèque. Le message d'erreur du pipeline propose déjà ce repli.
+- **Résultats sur l'année** :
+  - 179 images mesurées, 13 exclues : 7 sans astrométrie (A1 : sept23 surtout, des nuages) et 6 écartées par `quality` (2 allongées parmi des rondes, 3 au fond trop haut, 1 au nombre d'étoiles trop faible) ;
+  - 6 692 étoiles G < 14,5, dont 2 755 contaminées ; 179/179 images gardées par `differential` ; comparaisons H 943, O 720, S 1 131 ;
+  - 28 candidates (17 connues VSX, 11 nouvelles), 52 à confirmer, 60 sans confirmation.
+- **Variables VSX** : 23 des 527 du catalogue ressortent. Sur l'année, les binaires à éclipses courtes ressortent toutes (5 EW, 2 E, plus V0340 Per EA/SD et KELT KC03C05249 EA), ainsi que le δ Scuti Gaia DR3 219409301968195584 manqué sur sept06 seul (D27). Sur les 18 attendues (amplitude VSX au-dessus du seuil), 7 manquent :
+  - 5 semi-régulières de 25 à 40 j, dont 2 au-dessus de l'enveloppe mais sans confirmation : 6 semaines et 10 nuits couvrent mal une période de 25 à 40 j ;
+  - une ROT de 5,6 j d'amplitude 0,13 en V ;
+  - NSVS 6707359, une EA dont aucune nuit ne tombe dans l'éclipse.
+- **Plancher des étoiles brillantes** (dispersion robuste sur l'année, mesures non marquées, sans les variables VSX) : 4 à 7 mmag pour les meilleures. Médiane de G 9–10 : 9,2 mmag en H, 12,3 en O, 8,6 en S. Pour G 12–14,5, la dispersion vaut 0,9 à 1,05 × l'erreur prévue.
+- **Terme de champ : `quadratic` par défaut** (avant : `auto`, c'est-à-dire aucun terme aux niveaux A et B). Comparaison sur l'année, toutes choses égales par ailleurs :
+
+  | `field_term` | G 9–10 H / O / S (mmag) | G 11–12 H / O / S | candidates (connues / nouvelles) | VSX ressortent |
+  |---|---|---|---|---|
+  | aucun (`auto`) | 11,9 / 15,8 / 9,8 | 29,3 / 32,9 / 26,1 | 34 (16 / 18) | 21 |
+  | `linear` | 10,3 / 13,1 / 9,5 | 28,2 / 32,1 / 25,0 | 29 (20 / 9) | 26 |
+  | `quadratic` | 9,2 / 12,3 / 8,6 | 26,7 / 31,3 / 25,4 | 28 (17 / 11) | 23 |
+
+  - Le gain est net : −20 à −25 % pour les étoiles brillantes. Les nouvelles candidates qui disparaissent sont surtout des étoiles brillantes (G 8,6–10,5), poussées par un gradient du champ qui change d'une nuit à l'autre (flats de nuits différentes).
+  - Le linéaire retrouve 3 variables VSX de plus, des semi-régulières à la limite. Le quadratique a le plancher le plus bas, critère de l'issue. `auto` (quadratique au niveau C seulement) reste disponible.
+- **Élongation : rejet relatif au groupe, par défaut** (réponse de l'utilisateur, remplace D19 sur ce point). « Si elles sont toutes allongées, ce n'est pas un problème ; une étoile allongée dans un champ d'étoiles rondes, on la rejette. »
+  - Une image est écartée si son ellipticité dépasse `quality.ellipticity_max` (0,3) **et** la médiane de son groupe (nuit, filtre) + `quality.ellipticity_max_excess` (0,15).
+  - Un groupe entièrement allongé est gardé et signalé (`elongated_group`, P6). C'est le cas de sept12 en O et S (ellipticité 0,47–0,72, dérive du suivi) : ses magnitudes ne sont pas plus dispersées que celles des autres nuits (rapport dispersion / erreur prévue 1,08, contre 0,92–1,20).
+  - `reject_on` vaut désormais `[fwhm, stars, elongation]` par défaut, et `config.yaml` n'a plus besoin de le déclarer.
+  - Sont écartées : sept23 / O (0,38) et oct07 / H (0,33), parmi des images rondes.
+- **Test d'injection** (`varstar inject <workdir>`, SPEC §9) :
+  - Étoiles artificielles : sinusoïdes de période 0,1–30 j et de phase tirées au hasard (graine fixe), même amplitude crête à crête dans tous les filtres.
+  - Grille : tranches de G 9–10, …, 14–14,5 × amplitudes 0, 0,01, 0,02, 0,05, 0,1, 0,2, 0,5 mag, 20 étoiles par case, soit 840 étoiles. L'amplitude 0 donne les fausses alarmes.
+  - Placement : loin des étoiles du catalogue, à au moins (rayon extérieur de l'anneau + plus grande ouverture) × FWHM ; présentes sur au moins 90 % des images.
+  - Profil gaussien à la FWHM de chaque image, intégré sur les pixels, bruit de photons en électrons. Le flux est calé sur le point zéro de l'image (`mag_inst − G` des étoiles de BP−RP 1 ± 0,3) **dans l'ouverture qui mesure l'étoile** (D31). Calé dans l'ouverture principale, il décalait les étoiles faibles d'une nuit à l'autre : 7 fausses alarmes sur 118 au lieu de 4.
+  - Copies dans `injection/frames/` (8,2 Go, gardées) ; `photometry`, `differential` et `detect` tournent inchangées. Les étoiles artificielles ne sont jamais comparaisons et ne font pas l'enveloppe ; le périodogramme est coupé.
+  - Le statut étant décidé par étoile (tous filtres), un seul tableau. Retrouvée = candidate (pas « à confirmer »). 1 min 40 s.
+  - Résultat, amplitude crête à crête retrouvée une fois sur deux / neuf fois sur dix :
+
+    | G | 9–10 | 10–11 | 11–12 | 12–13 | 13–14 | 14–14,5 |
+    |---|---|---|---|---|---|---|
+    | 50 % | 0,05 | 0,1 | 0,1 | 0,2 | 0,5 | jamais |
+    | 90 % | 0,1 | 0,1 | 0,5 | 0,5 | jamais | jamais |
+
+  - Les amplitudes retrouvées suivent les amplitudes injectées (pente 0,99–1,00, résidu ≈ erreur). Les ratés viennent de l'échantillonnage en phase (10 nuits) et du seuil de l'enveloppe.
+  - **Fausses alarmes : 4/118 (3,4 %), borne haute.** Ce sont 4 étoiles constantes brillantes (G 9–10) décalées de 1 à 2 % la nuit du 27/08, que les vraies étoiles n'ont pas. La cause tient au modèle d'injection : point zéro global par image, alors que le terme de champ varie selon la nuit, et profil gaussien. Elle est suivie dans https://github.com/splanquart/varstar-pipeline/issues/46.
+- **Réglages réexaminés et gardés** :
+  - `detection.n_sigma` 5 : les fausses alarmes du test d'injection viennent d'un défaut du modèle d'injection, pas du bruit ; rien ne justifie de le monter.
+  - `photometry.read_noise_e` 1,5 e⁻ : les étoiles faibles sont dominées par le fond (≈ 18 e⁻ par pixel) ; passer à 2 e⁻ changerait la variance de 0,5 %.
+  - Les clés propres au jeu de données (`same_optical_setup`, `whole_train_rotation_nights`) restent dans `config.yaml`.
+- **Tests `real_data`** : `tests/e2e/test_real_data.py` relit les sorties d'une exécution complète sans rien recalculer (toutes les nuits, élongation, plancher, variables VSX, test d'injection). Ils visent `varstar_work/YEAR_2021`, ou le dossier `VARSTAR_FULL_WORKDIR`, et sont sautés si l'année n'y est pas complète.
 
 ## Questions ouvertes (à confirmer par l'utilisateur ; défauts entre crochets)
 

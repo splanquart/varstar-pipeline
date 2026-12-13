@@ -21,7 +21,7 @@ from varstar.application.photometry import MEASUREMENTS_REL
 from varstar.application.pipeline import PipelineServices, run_pipeline
 from varstar.application.quality import quality_rel
 from varstar.domain.astrometry import CatalogStars
-from varstar.domain.injection import gaussian_fraction
+from varstar.domain.injection import FakeStar, gaussian_fraction
 
 ROOT = Path("/raw")
 H = "2021-09-06_H_300s"
@@ -105,6 +105,27 @@ def test_copies_of_every_kept_frame_with_the_artificial_stars(done):
     varying = [i for i, f in enumerate(fakes) if f["amplitude"] == 0.2]
     assert len({round(float(jb.flux[varying[0]]), 3) for jb in jobs}) > 1
     assert len({jb.seed for jb in jobs}) == 6
+
+
+def test_flux_matched_in_the_aperture_that_measures_the_star():
+    """The main run measures G 9–10 in H with the 1 × FWHM aperture (D31): the flux of those artificial stars is
+    matched in that aperture, every other one in the main aperture (1.5 × FWHM)."""
+    m = Main()
+    dif = m.store.read_json("photometry/differential.json")
+    dif["filters"]["H"]["apertures"] = {"enabled": True, "main": 1.5, "bins": [
+        {"mag_min": 9.0, "mag_max": 10.0, "aperture": 1.0}, {"mag_min": 10.0, "mag_max": 11.0, "aperture": 1.5}]}
+    m.store.write_json("photometry/differential.json", dif)
+    out = m.inject()
+    assert out["apertures"]["H"] == [[9.0, 10.0, 1.0]] and out["apertures"]["S"] == []
+    fakes = [FakeStar.from_dict(f) for f in m.inj.read_json(FAKES_REL)["stars"]]
+    zp = np.median([-2.5 * math.log10(10000.0) - g for g in (14.0, 13.0)])   # same flux in every aperture (fake)
+    for j in m.injector.jobs:
+        for i, f in enumerate(fakes):
+            if f.amplitude:
+                continue
+            k = 1.0 if f.g < 10 and "_H_" in j.target else 1.5
+            assert j.flux[i] * gaussian_fraction(k) == pytest.approx(10 ** (-0.4 * (f.g + zp)))
+            assert j.flux[i] * gaussian_fraction(2.5 - k) != pytest.approx(10 ** (-0.4 * (f.g + zp)))
 
 
 def test_injection_work_directory_and_the_main_one_untouched(done):

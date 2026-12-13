@@ -37,7 +37,7 @@ from scipy.special import erf
 from .astrometry import WcsSolution
 from .settings import InjectionSettings
 
-INJECTION_VERSION = 1
+INJECTION_VERSION = 2
 ID_PREFIX = "inj-"
 COVERAGE = 0.9              # an artificial star falls on at least 90 % of the frames kept by « quality »
 COLOUR_HALF_WIDTH = 0.3     # real stars within ± 0.3 in BP−RP of the artificial ones set the flux
@@ -190,9 +190,21 @@ def place_stars_on_sky(stars: Sequence[FakeStar], frames: Sequence[FrameArea], c
 # =========================================================================== flux
 
 
-def gaussian_fraction(k: float) -> float:
+def gaussian_fraction(k: float | np.ndarray) -> float | np.ndarray:
     """Fraction of the flux of a circular Gaussian inside a radius of ``k`` × FWHM."""
-    return 1.0 - math.exp(-4.0 * math.log(2.0) * k * k)
+    if np.ndim(k):
+        return 1.0 - np.exp(-4.0 * math.log(2.0) * np.square(np.asarray(k, float)))
+    return 1.0 - math.exp(-4.0 * math.log(2.0) * float(k) * float(k))
+
+
+def aperture_of(bins: Sequence[Sequence[float]], g: np.ndarray, main: float) -> np.ndarray:
+    """Aperture (``k`` × FWHM) that measures stars of magnitude ``g``: that of their bin ``(lo, hi, k)`` of G
+    (lo ≤ G < hi, best aperture of « differential », D31), the main one outside the bins."""
+    g = np.asarray(g, float)
+    out = np.full(g.shape, float(main))
+    for lo, hi, k in bins:
+        out[(g >= lo) & (g < hi)] = float(k)
+    return out
 
 
 def frame_zero_points(calibrated: np.ndarray, mag: np.ndarray, g: np.ndarray, bp_rp: np.ndarray,
@@ -220,9 +232,13 @@ def frame_zero_points(calibrated: np.ndarray, mag: np.ndarray, g: np.ndarray, bp
     return out, notes
 
 
-def injected_flux(g: np.ndarray, zero_point: float, delta_mag: np.ndarray, k_aperture: float) -> np.ndarray:
+def injected_flux(g: np.ndarray, zero_point: float | np.ndarray, delta_mag: np.ndarray,
+                  k_aperture: float | np.ndarray) -> np.ndarray:
     """Total flux (ADU) of artificial stars of magnitude ``g`` + ``delta_mag`` on a frame of zero point
-    ``zero_point`` (``mag_inst − G``), such that the main aperture holds the flux of a real star."""
+    ``zero_point`` (``mag_inst − G`` in the aperture ``k_aperture``), such that this aperture holds the flux of a
+    real star. The aperture is the one that measures the star (``aperture_of``): the profile of the real stars
+    departs from a Gaussian (wings, trailing), and a flux matched in another aperture would shift the artificial
+    stars from night to night."""
     m = np.asarray(g, float) + zero_point + np.asarray(delta_mag, float)
     return np.power(10.0, -0.4 * m) / gaussian_fraction(k_aperture)
 
@@ -339,5 +355,5 @@ def _round(v: Any) -> float | None:
 
 
 __all__ = ["COVERAGE", "DETECTED", "FakeStar", "FrameArea", "ID_PREFIX", "INJECTION_VERSION", "InjectionJob",
-           "LEVELS", "add_stars", "completeness", "draw_stars", "frame_zero_points", "gaussian_fraction",
+           "LEVELS", "add_stars", "aperture_of", "completeness", "draw_stars", "frame_zero_points", "gaussian_fraction",
            "injected_flux", "is_injected", "place_stars_on_sky", "star_rows"]

@@ -150,7 +150,7 @@ site:                            # site de repli pour le BJD_TDB (issue #21), si
 
 differential:                    # SPEC §4.8 : magnitudes différentielles par filtre (DECISIONS D23)
   ensemble_iterations: 5         # passes au plus : on retire les comparaisons à dispersion anormale, on recalcule
-  field_term: auto               # terme de champ du point zéro : auto (quadratique en niveau C) | none | linear | quadratic
+  field_term: quadratic          # terme de champ du point zéro (D32) : quadratic | linear | none | auto (quadratique en niveau C seulement)
   min_frame_fraction: 0.8        # comparaison : mesurable (non marquée, SNR ≥ photometry.min_snr) dans 80 % des images du segment
   min_comparisons: 10            # moins d'étoiles de comparaison sur une image → image rejetée
   best_aperture: true            # meilleur rayon d'ouverture par tranche de G (photometry.k_aperture et extra_apertures,

@@ -78,6 +78,7 @@ Repères pratiques :
 | `ImageMeasurer` | qualité des images calibrées : étoiles, FWHM, ellipticité, fond (en parallèle) | `InternalImageMeasurer` | `FakeImageMeasurer` |
 | `TrailDetector` | traînées de satellites et d'avions sur les images retenues, contre leurs voisines (en parallèle) | `InternalTrailDetector` | `FakeTrailDetector` |
 | `Photometer` | photométrie d'ouverture forcée des images calibrées (lit aussi la brute et les masques ; en parallèle) | `InternalPhotometer` | `FakePhotometer` |
+| `FrameInjector` | test d'injection : copies des images calibrées avec étoiles artificielles (en parallèle) | `InternalFrameInjector` | `FakeFrameInjector` |
 | `BarycentricClock` | temps des mesures : UTC → TDB et position barycentrique de l'observateur, une fois par image (le domaine projette ensuite sur chaque étoile) | `AstropyClock` | `FakeClock` |
 
 Les fakes sont dans `tests/fakes.py`. Chacun passe les mêmes **tests de contrat** que l'adaptateur

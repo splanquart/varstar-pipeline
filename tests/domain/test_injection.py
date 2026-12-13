@@ -159,3 +159,12 @@ def test_star_rows():
     assert [(r["filter"], r["status"], r["excess"], r["n_points"]) for r in rows] == [
         ("H", "", None, 38), ("S", "candidate", 6.123, 40)]
     assert rows[0]["ra"] == 60.1 and rows[0]["amplitude"] == 0.1
+
+
+def test_aperture_of_a_star_and_gaussian_fraction_of_several():
+    from varstar.domain.injection import aperture_of
+    assert aperture_of([[9, 10, 1.0], [12, 13, 2.0]], np.array([8.0, 9.0, 9.99, 10.0, 12.5, 14.0]), 1.5).tolist() == [
+        1.5, 1.0, 1.0, 1.5, 2.0, 1.5]
+    assert aperture_of([], np.array([9.0]), 1.5).tolist() == [1.5]
+    many = gaussian_fraction(np.array([1.0, 1.5]))
+    assert many.tolist() == pytest.approx([gaussian_fraction(1.0), gaussian_fraction(1.5)])

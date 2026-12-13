@@ -901,7 +901,7 @@
     "scale": "instrumentale : point zéro médian des images de chaque filtre = 0 (pas de calage sur Gaia G)",
     "settings": {
       "clip_sigma": 3.0,
-      "field_term": "auto",
+      "field_term": "quadratic",
       "iterations": 5,
       "min_comparisons": 10,
       "min_frame_fraction": 0.8,

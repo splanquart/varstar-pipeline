@@ -98,7 +98,7 @@ def test_differential_section_is_typed():
     from builders import make_settings
     from varstar.domain.settings import SettingsError
     d = make_settings().differential
-    assert (d.ensemble_iterations, d.field_term, d.min_frame_fraction, d.min_comparisons) == (5, "auto", 0.8, 10)
+    assert (d.ensemble_iterations, d.field_term, d.min_frame_fraction, d.min_comparisons) == (5, "quadratic", 0.8, 10)
     assert make_settings(differential={"field_term": None}).differential.field_term == "none"
     assert make_settings(differential={"field_term": "quadratic"}).differential.field_term == "quadratic"
     assert d.best_aperture is True and d.aperture_bins_g == (6.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0)
