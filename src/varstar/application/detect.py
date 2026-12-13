@@ -66,25 +66,28 @@ def _silent(_: str) -> None:
 
 
 def fingerprint(differential_fp: str | None, criteria: DetectionCriteria, known: dict[str, Any] | None = None,
-                periods: dict[str, Any] | None = None) -> str:
+                periods: dict[str, Any] | None = None, outside_envelope: frozenset[str] = frozenset()) -> str:
     h = hashlib.sha256()
     h.update(json.dumps({"v": DETECTION_VERSION, "differential": differential_fp, "criteria": criteria.to_dict(),
-                         "known": known, "periods": periods}, sort_keys=True).encode())
+                         "known": known, "periods": periods,
+                         **({"outside_envelope": sorted(outside_envelope)} if outside_envelope else {})},
+                        sort_keys=True).encode())
     return h.hexdigest()
 
 
 def run_detect(cfg: Settings, *, store: ArtifactStore, provenance: ProvenanceRecorder,
                plotter: LightCurvePlotter | None = None, progress: Progress = _silent,
-               force: bool = False) -> dict[str, Any]:
+               force: bool = False, outside_envelope: frozenset[str] = frozenset()) -> dict[str, Any]:
     """Step « detect »; returns the summary (``error`` when there is nothing to work on).
 
-    ``plotter``: figures of the candidates (none without it, the periods are still searched)."""
+    ``plotter``: figures of the candidates (none without it, the periods are still searched).
+    ``outside_envelope``: stars that do not make the envelopes (artificial stars of « varstar inject »)."""
     criteria = DetectionCriteria.of(cfg.detection)
     search = PeriodSearch(cfg.detection.ls_fap_max) if cfg.detection.lomb_scargle else None
     known = load_known_variables(store)
     dif_fp = (store.read_json(DIFFERENTIAL_MANIFEST_REL) or {}).get("fingerprint")
     fp = fingerprint(dif_fp, criteria, {**known.to_dict(), "fingerprint": known.fingerprint},
-                     {**search.to_dict(), "plots": plotter is not None} if search else None)
+                     {**search.to_dict(), "plots": plotter is not None} if search else None, outside_envelope)
     prev = None if force else store.read_json(MANIFEST_REL)
     if prev and prev.get("fingerprint") == fp and all(store.exists(p) for p in (VARIABILITY_REL, CANDIDATES_REL,
                                                                                     SUMMARY_REL)):
@@ -105,7 +108,7 @@ def run_detect(cfg: Settings, *, store: ArtifactStore, provenance: ProvenanceRec
     lc = LightCurves.of(table)
     progress(f"  indices de variabilité : {len(lc)}/{lc.n_rows} mesure(s) valide(s), "
              f"{len(set(lc.star.tolist()))} étoile(s) …")
-    res = detect(lc, criteria)
+    res = detect(lc, criteria, outside_envelope)
     known_by_star = by_star(known.rows)
     ident = identify(res.rows["source_id"], known_by_star, known.checked)
     res.rows["identification"] = np.array(ident, dtype=object)

@@ -56,6 +56,7 @@ footer { margin-top: 2.5em; border-top: 1px solid #ddd; color: #666; font-size: 
 <li><a href="#rms-mag">Dispersion des étoiles en fonction de la magnitude</a></li>
 <li><a href="#candidates">Candidates</a></li>
 <li><a href="#vsx">Variables connues (VSX)</a></li>
+<li><a href="#sensibilite">Sensibilité (test d'injection)</a></li>
 </ol></nav>
 </header>
 <section id="resume">
@@ -222,6 +223,19 @@ footer { margin-top: 2.5em; border-top: 1px solid #ddd; color: #666; font-size: 
 <tr><td>V0002 Per</td><td>DSCT</td><td>0,960 h</td><td>0,10 G</td><td>1005</td><td class="num">10,30</td><td>sous le seuil</td><td>oui</td><td>à examiner</td></tr>
 </tbody>
 </table></div>
+</section>
+<section id="sensibilite">
+<h2>Sensibilité (test d'injection)</h2>
+<p>60 étoiles variables artificielles (sinusoïdes, période de 0,1 à 30 j, phase au hasard ; même amplitude dans tous les filtres) ajoutées à 29 copies des images calibrées, loin des étoiles du catalogue (au moins 99″), puis mesurées et analysées comme les autres (mesurées par filtre : H 58, S 57). Une étoile est retrouvée si elle sort comme candidate. Amplitudes crête à crête.</p>
+<div class="table-wrap"><table>
+<caption>Étoiles retrouvées / mesurées, par amplitude ; plus petite amplitude retrouvée une fois sur deux et neuf fois sur dix (elle et toutes les plus grandes). Fausses alarmes (étoiles artificielles constantes) : 1/19.</caption>
+<thead><tr><th>G</th><th>0,05 mag</th><th>0,20 mag</th><th>1 fois sur 2</th><th>9 fois sur 10</th></tr></thead>
+<tbody>
+<tr><td>9,0–10,0</td><td class="num">7/10</td><td class="num">10/10</td><td class="num">0,05 mag</td><td class="num">0,20 mag</td></tr>
+<tr><td>13,0–14,0</td><td class="num">0/9</td><td class="num">—</td><td class="num">jamais</td><td class="num">jamais</td></tr>
+</tbody>
+</table></div>
+<p class="note">Détail par étoile et par filtre : injection/stars.csv ; copies des images : injection/frames/.</p>
 </section>
 <footer>
 <p>Rapport généré le 06/12/2026 12:00 par varstar 0.1.0.</p>

@@ -166,6 +166,15 @@ detection:                       # SPEC §4.9 : indices de variabilité et candi
   ls_fap_max: 0.01               # période retenue si sa probabilité de fausse alarme est sous 1 %
   vsx_match_radius_arcsec: 7.0   # croisement VSX par position (entrées « Gaia DR3 n » : par identifiant)
 
+injection:                       # test d'injection (varstar inject, issue #26) : étoiles variables artificielles
+  seed: 2021                     # tirages (positions, périodes, phases, bruit de photons) reproductibles
+  g_bins: [9, 10, 11, 12, 13, 14, 14.5]   # tranches de G ; G tiré au hasard dans sa tranche
+  amplitudes: [0, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5]   # crête à crête (mag) ; 0 : étoiles constantes (fausses alarmes)
+  stars_per_cell: 20             # étoiles par (tranche de G, amplitude)
+  period_min_days: 0.1           # sinusoïde de période tirée entre 2,4 h…
+  period_max_days: 30            # … et 30 jours (loi log-uniforme), phase au hasard
+  bp_rp: 1.0                     # couleur des étoiles artificielles : flux calé sur les étoiles de cette couleur
+
 runtime:
   processes: 6
   log_level: INFO

@@ -192,6 +192,35 @@ def report(workdir: Path = typer.Argument(..., exists=True, file_okay=False, dir
 
 
 @app.command()
+def inject(workdir: Path = typer.Argument(..., exists=True, file_okay=False, dir_okay=True,
+                                          help="Dossier de travail d'une exécution complète de « varstar run »"),
+           force: bool = typer.Option(False, "--force", help="Refaire les copies et les mesures")) -> None:
+    """Test d'injection : étoiles variables artificielles dans des copies des images calibrées (dossier
+    injection/), puis photométrie, différentiel et détection ; amplitude minimale détectable par magnitude."""
+    try:
+        out = bootstrap.run_injection(workdir.resolve(), force)
+    except (*bootstrap.USER_ERRORS, SettingsError) as exc:
+        typer.echo(f"ERREUR : {exc}", err=True)
+        raise typer.Exit(1)
+    if out.get("error"):
+        typer.echo(f"ERREUR : {out['error']}", err=True)
+        raise typer.Exit(1)
+    typer.echo(f"Test d'injection : {out['n_stars']} étoile(s) artificielle(s) sur {out['n_frames']} image(s), "
+               f"{out['seconds']:.0f} s")
+    typer.echo("  Amplitude crête à crête retrouvée (1 fois sur 2 / 9 fois sur 10) :")
+    for lim in out["limits"]:
+        typer.echo(f"    G {lim['g_lo']:g}–{lim['g_hi']:g} : {_mag(lim['amplitude_50'])} / {_mag(lim['amplitude_90'])}")
+    fa = out["false_alarms"]
+    typer.echo(f"  Fausses alarmes (étoiles artificielles constantes) : {fa['n_detected']}/{fa['n_measured']}")
+    typer.echo(f"Résultats : {workdir.resolve() / 'injection' / 'injection.json'}, "
+               f"{workdir.resolve() / 'injection' / 'stars.csv'}")
+
+
+def _mag(v: float | None) -> str:
+    return "jamais" if v is None else f"{v:g} mag"
+
+
+@app.command()
 def check(source: Path = SourceArg, config: Optional[Path] = ConfigOpt, workdir: Optional[Path] = WorkdirOpt,
           headers_only: bool = typer.Option(False, "--headers-only", help="En-têtes seulement (aucun pixel lu)")) -> None:
     """Contrôles qualité précoces (en-têtes + pixels bruts), à lancer dès le lendemain d'une séance."""

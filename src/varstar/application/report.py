@@ -2,8 +2,8 @@
 
 Read: inventory.json, qa/qa.json, masters/plan.json, quality/<group>.json, photometry/photometry.json,
 photometry/differential.json, photometry/lightcurves.parquet (positions of the stars for the vignettes),
-results/detect.json, candidates.csv, known_variables.csv, variability.parquet, results/folded/*.png and
-provenance.json. Any of them may be absent: the section says so (``domain.report``).
+results/detect.json, candidates.csv, known_variables.csv, variability.parquet, results/folded/*.png,
+provenance.json and injection/injection.json (« varstar inject », when it has run). Any of them may be absent: the section says so (``domain.report``).
 
 Written: results/plots/quality_<night>.png, rms_mag_<filter>.png, cutouts/<source_id>.png and report.html,
 a single self-contained file (figures embedded). Rewritten at each call, without cache (a few seconds; the
@@ -25,6 +25,7 @@ from .check import REPORT_JSON as QA_REL
 from .detect import CANDIDATES_REL, KNOWN_REL, SUMMARY_REL as DETECT_REL, load_variability
 from .differential import SUMMARY_REL as DIFFERENTIAL_REL
 from .differential import load_lightcurves
+from .injection import load_injection
 from .masters import PLAN_JSON
 from .photometry import SUMMARY_REL as PHOTOMETRY_REL
 from .ports import ArtifactStore, PixelStats, Progress, ProvenanceRecorder, ReportPlotter, ReportRenderer
@@ -54,7 +55,7 @@ def load_inputs(store: ArtifactStore, generated: str) -> ReportInputs:
                         photometry=store.read_json(PHOTOMETRY_REL), differential=store.read_json(DIFFERENTIAL_REL),
                         detect=store.read_json(DETECT_REL), candidates=store.read_csv(CANDIDATES_REL),
                         known=store.read_csv(KNOWN_REL), variability=load_variability(store),
-                        provenance=store.read_json(PROVENANCE_REL))
+                        provenance=store.read_json(PROVENANCE_REL), injection=load_injection(store))
 
 
 def run_report(cfg: Settings, *, store: ArtifactStore, pixels: PixelStats, plotter: ReportPlotter,

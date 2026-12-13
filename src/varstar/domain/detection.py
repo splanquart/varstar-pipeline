@@ -222,7 +222,7 @@ class Envelope:
 
 
 def envelope(mag: np.ndarray, scatter: np.ndarray, expected: np.ndarray,
-             window: int = ENVELOPE_WINDOW) -> Envelope | None:
+             window: int = ENVELOPE_WINDOW, reference: np.ndarray | None = None) -> Envelope | None:
     """Running median of the scatter over the ``window`` stars nearest in magnitude (rank window, shifted
     at the ends so that it keeps its size), and its width 1.4826 × MAD. None with fewer than
     ``MIN_ENVELOPE_STARS`` stars.
@@ -230,14 +230,18 @@ def envelope(mag: np.ndarray, scatter: np.ndarray, expected: np.ndarray,
     The scatter rises steeply with the magnitude, so a window of stars that are all brighter (at the
     faint end) would put the faintest ones above the envelope. Inside the window, the scatters are
     therefore compared at the magnitude of the star through the expected errors: median and MAD of
-    scatter / expected error, multiplied by the expected error of the star."""
+    scatter / expected error, multiplied by the expected error of the star.
+
+    ``reference`` (mask): only those stars make the envelope; the others (artificial stars of the injection
+    test, issue #26) are judged against it, with the window of the reference stars nearest in magnitude."""
     ok = np.isfinite(mag) & np.isfinite(scatter) & np.isfinite(expected) & (expected > 0)
-    n = int(np.count_nonzero(ok))
+    ref = ok if reference is None else ok & np.asarray(reference, bool)
+    n = int(np.count_nonzero(ref))
     centre = np.full(mag.size, np.nan)
     width = np.full(mag.size, np.nan)
     if n < MIN_ENVELOPE_STARS:
         return None
-    idx = np.flatnonzero(ok)[np.argsort(mag[ok], kind="stable")]
+    idx = np.flatnonzero(ref)[np.argsort(mag[ref], kind="stable")]
     ratio = scatter[idx] / expected[idx]
     w = min(window, n)
     windows = sliding_window_view(ratio, w)
@@ -246,6 +250,12 @@ def envelope(mag: np.ndarray, scatter: np.ndarray, expected: np.ndarray,
     start = np.clip(np.arange(n) - w // 2, 0, n - w)
     centre[idx] = med[start] * expected[idx]
     width[idx] = np.maximum(mad[start] * expected[idx], ENVELOPE_MIN_WIDTH_MAG)
+    others = np.flatnonzero(ok & ~ref)
+    if others.size:
+        rank = np.searchsorted(mag[idx], mag[others])
+        st = np.clip(rank - w // 2, 0, n - w)
+        centre[others] = med[st] * expected[others]
+        width[others] = np.maximum(mad[st] * expected[others], ENVELOPE_MIN_WIDTH_MAG)
     return Envelope(centre, width)
 
 
@@ -338,7 +348,7 @@ class _Nights:
     excess: np.ndarray           # above the night envelopes, scatter or range, the larger (NaN without one)
 
 
-def _night_stats(lc: LightCurves, sf: np.ndarray) -> _Nights:
+def _night_stats(lc: LightCurves, sf: np.ndarray, reference: np.ndarray | None = None) -> _Nights:
     gid, n, first = codes(sf, lc.night)
     counts = np.bincount(gid, minlength=n)
     med, scat = group_robust_sigma(lc.mag, gid, n)
@@ -353,8 +363,9 @@ def _night_stats(lc: LightCurves, sf: np.ndarray) -> _Nights:
     for b in np.unique(band):
         for night in np.unique(nights.night[band == b]):
             sel = (band == b) & (nights.night == night)
-            env = envelope(nights.median[sel], scat[ok][sel], err[ok][sel])
-            spread = envelope(nights.median[sel], nights.amplitude[sel], err[ok][sel])
+            r = None if reference is None else reference[nights.sf[sel]]
+            env = envelope(nights.median[sel], scat[ok][sel], err[ok][sel], reference=r)
+            spread = envelope(nights.median[sel], nights.amplitude[sel], err[ok][sel], reference=r)
             if env is not None and spread is not None:
                 nights.excess[sel] = np.fmax(env.excess(scat[ok][sel]), spread.excess(nights.amplitude[sel]))
     return nights
@@ -368,9 +379,12 @@ def _medians_differ(median: np.ndarray, err: np.ndarray) -> bool:
     return bool(median[i] - median[j] > CONFIRM_SIGMA * math.hypot(err[i], err[j]))
 
 
-def detect(lc: LightCurves, c: DetectionCriteria) -> DetectionResult:
+def detect(lc: LightCurves, c: DetectionCriteria, outside_envelope: frozenset[str] = frozenset()) -> DetectionResult:
     """Indices of every star and filter with at least ``min_points`` valid measures, envelope per filter,
-    status of each star (``candidate``, ``to_confirm``, ``unconfirmed`` or empty)."""
+    status of each star (``candidate``, ``to_confirm``, ``unconfirmed`` or empty).
+
+    ``outside_envelope``: stars judged against the envelopes without making them (the artificial stars of the
+    injection test, issue #26: hundreds of variables at the same magnitudes would widen the envelope)."""
     sf_all, _, _ = codes(lc.star, lc.band)
     enough = np.bincount(sf_all)[sf_all] >= c.min_points
     lc = lc.subset(enough)
@@ -397,7 +411,9 @@ def detect(lc: LightCurves, c: DetectionCriteria) -> DetectionResult:
     stetson = j[pos] if ids.size else np.full(n, np.nan)
     stetson_pairs = pairs[pos] if ids.size else np.zeros(n, np.int64)
 
-    nights = _night_stats(lc, sf)
+    reference = (np.array([str(x) not in outside_envelope for x in star], dtype=bool) if outside_envelope
+                 else None)
+    nights = _night_stats(lc, sf, reference)
     n_nights = np.bincount(nights.sf, minlength=n)
     amp_intra = np.full(n, np.nan)
     np.fmax.at(amp_intra, nights.sf, nights.amplitude)
@@ -412,13 +428,14 @@ def detect(lc: LightCurves, c: DetectionCriteria) -> DetectionResult:
     filters: dict[str, dict[str, Any]] = {}
     for b in sorted(set(band.tolist())):
         sel = band == b
-        env = envelope(med[sel], scatter[sel], expected[sel])
+        r = None if reference is None else reference[sel]
+        env = envelope(med[sel], scatter[sel], expected[sel], reference=r)
         if env is None:
             notes.append(f"{b} : {int(np.count_nonzero(sel))} étoile(s) seulement, pas d'enveloppe "
                          f"(au moins {MIN_ENVELOPE_STARS})")
             filters[b] = {"n_stars": int(np.count_nonzero(sel)), "envelope": []}
             continue
-        env_spread = envelope(med[sel], spread[sel], expected[sel])    # same stars: never None here
+        env_spread = envelope(med[sel], spread[sel], expected[sel], reference=r)   # same stars: never None
         centre[sel], width[sel] = env.centre, env.width
         spread_centre[sel], spread_width[sel] = env_spread.centre, env_spread.width  # type: ignore[union-attr]
         filters[b] = {"n_stars": int(np.count_nonzero(sel)), "envelope": envelope_profile(med[sel], env),

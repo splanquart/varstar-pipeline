@@ -106,3 +106,11 @@ def test_report_command_on_a_partial_or_wrong_folder(tmp_path):
     (tmp_path / "config.used.yaml").write_text("matching:\n  temp_tolerance_c: chaud\n", encoding="utf-8")
     res = runner.invoke(app, ["report", str(tmp_path)])
     assert res.exit_code == 1 and "ERREUR : Configuration invalide" in res.output
+
+
+def test_inject_command_needs_a_complete_run(tmp_path):
+    res = runner.invoke(app, ["inject", str(tmp_path)])
+    assert res.exit_code == 1 and "n'est pas un dossier de travail de varstar" in res.output
+    (tmp_path / "inventory.json").write_text('{"root": "/nulle/part"}', encoding="utf-8")
+    res = runner.invoke(app, ["inject", str(tmp_path)])
+    assert res.exit_code == 1 and "dossier source /nulle/part introuvable" in res.output

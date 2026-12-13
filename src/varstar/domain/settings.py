@@ -205,6 +205,19 @@ class DetectionSettings:
 
 
 @dataclass(frozen=True)
+class InjectionSettings:
+    """Injection test (« varstar inject », issue #26): artificial variable stars added to copies of the frames."""
+
+    seed: int                               # random draws (positions, periods, phases, photon noise)
+    g_bins: tuple[float, ...]               # bins of G; the G of each star is drawn uniformly in its bin
+    amplitudes: tuple[float, ...]           # peak-to-peak amplitudes (mag); 0: constant stars (false alarms)
+    stars_per_cell: int                     # artificial stars per (bin of G, amplitude)
+    period_min_days: float                  # periods drawn log-uniformly between these bounds
+    period_max_days: float
+    bp_rp: float                            # colour of the artificial stars (flux from the stars of this colour)
+
+
+@dataclass(frozen=True)
 class RuntimeSettings:
     processes: int
     log_level: str
@@ -215,7 +228,7 @@ TYPED_SECTIONS = {"paths": PathsSettings, "siril": SirilSettings, "inventory": I
                   "qa": QASettings, "astrometry": AstrometrySettings, "quality": QualitySettings,
                   "catalog": CatalogSettings, "photometry": PhotometrySettings, "site": SiteSettings,
                   "differential": DifferentialSettings, "detection": DetectionSettings,
-                  "runtime": RuntimeSettings}
+                  "injection": InjectionSettings, "runtime": RuntimeSettings}
 
 
 @dataclass(frozen=True, eq=False)
@@ -234,6 +247,7 @@ class Settings:
     site: SiteSettings
     differential: DifferentialSettings
     detection: DetectionSettings
+    injection: InjectionSettings
     runtime: RuntimeSettings
     raw: Mapping[str, Any]                  # the merged configuration, as read (never modified)
 
@@ -296,6 +310,8 @@ def _section(name: str, cls: type, data: Mapping[str, Any]) -> Any:
         _check_detection(values)
     if name == "quality":
         _check_quality(values)
+    if name == "injection":
+        _check_injection(values)
     return cls(**values)
 
 
@@ -387,6 +403,20 @@ def _check_detection(v: dict[str, Any]) -> None:
     if not 0 < v["ls_fap_max"] < 1:
         raise SettingsError(f"Configuration invalide : detection.ls_fap_max = {v['ls_fap_max']:g} doit être entre 0 "
                             "et 1 (probabilité de fausse alarme, par exemple 0.01)")
+
+
+def _check_injection(v: dict[str, Any]) -> None:
+    edges = v["g_bins"]
+    if len(edges) < 2 or any(b <= a for a, b in zip(edges, edges[1:])):
+        raise SettingsError("Configuration invalide : injection.g_bins doit donner au moins deux bornes croissantes")
+    if not v["amplitudes"] or any(a < 0 for a in v["amplitudes"]):
+        raise SettingsError("Configuration invalide : injection.amplitudes doit lister des amplitudes positives ou "
+                            "nulles (mag)")
+    if v["stars_per_cell"] < 1:
+        raise SettingsError("Configuration invalide : injection.stars_per_cell doit valoir au moins 1")
+    if not 0 < v["period_min_days"] <= v["period_max_days"]:
+        raise SettingsError("Configuration invalide : injection.period_min_days doit être positif et au plus égal à "
+                            "injection.period_max_days")
 
 
 ENGINES = ("internal",)
