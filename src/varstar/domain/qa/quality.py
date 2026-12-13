@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections import Counter
 from typing import Any, Mapping, Sequence
 
+from ..settings import REJECT_CRITERIA
 from ..trails import TrailSearch
 from .model import QAItem, sort_items
 
@@ -19,6 +20,8 @@ IMPACT = {
     "background": "bruit du ciel plus fort, gradients : étoiles faibles perdues, fond local moins sûr",
     "saturation": "étoiles brillantes inutilisables, fond saturé par endroits",
     "elongation": "étoiles allongées : flux tronqué par une ouverture circulaire, voisines mélangées",
+    "elongated_group": "toutes les images du groupe ont des étoiles allongées : le point zéro de chaque image "
+                       "absorbe le flux hors de l'ouverture, mais les voisines se mélangent davantage",
     "no_stars": "aucune étoile mesurable : image inutilisable",
     "error": "image inutilisable",
 }
@@ -32,11 +35,13 @@ ADVICE = {
                   "la photométrie",
     "elongation": "vérifier le suivi et le guidage (équilibrage, vent, flexion) ; écarter ces poses si l'ellipticité "
                   "dépasse le seuil",
+    "elongated_group": "vérifier le suivi et le guidage (équilibrage, vent, flexion) avant la prochaine séance",
     "no_stars": "vérifier la mise au point, les nuages et la buée",
     "error": "vérifier le fichier calibré (relancer l'étape « calibrate »)",
 }
 WHAT = {"fwhm": "FWHM trop forte", "stars": "trop peu d'étoiles", "background": "fond de ciel anormal",
         "saturation": "fraction saturée", "elongation": "étoiles allongées (traînées)",
+        "elongated_group": "étoiles allongées dans tout le groupe",
         "no_stars": "aucune étoile mesurable", "error": "mesure impossible"}
 
 
@@ -67,10 +72,12 @@ def quality_checks(groups: Sequence[Mapping[str, Any]]) -> list[QAItem]:
         for c, n in sorted(flagged.items()):
             files = sorted(raw for raw, r in measured.items() if c in r["findings"] and c not in r["rejected_by"])
             worst = _worst(c, [measured[f] for f in files])
+            how = (f" : ajouter « {c} » à quality.reject_on pour les écarter" if c in REJECT_CRITERIA else
+                   " : une image allongée parmi des images rondes serait écartée (quality.ellipticity_max_excess)")
             items.append(QAItem(
                 "P6", "warning",
-                f"{_label(g)} : {WHAT[c]} sur {n}/{len(measured)} image(s) ({worst}) — gardée(s) : ajouter « {c} » "
-                "à quality.reject_on pour les écarter", files, IMPACT[c], ADVICE[c],
+                f"{_label(g)} : {WHAT[c]} sur {n}/{len(measured)} image(s) ({worst}) — gardée(s){how}",
+                files, IMPACT[c], ADVICE[c],
                 {"group": g["key"], "criterion": c, "n": n}))
         items.extend(trail_checks(g, measured))
     return sort_items(items)
@@ -117,7 +124,7 @@ def _worst(criterion: str, rows: Sequence[Mapping[str, Any]]) -> str:
         return f"jusqu'à {max(r['background_adu'] for r in rows):.0f} ADU"
     if criterion == "saturation":
         return f"jusqu'à {100 * max(r['saturated_frac'] for r in rows):.3f} % de pixels"
-    if criterion == "elongation":
+    if criterion in ("elongation", "elongated_group"):
         return f"ellipticité jusqu'à {max(r['ellipticity'] for r in rows):.2f}"
     if criterion == "fwhm":
         return f"FWHM jusqu'à {max(r['fwhm_px'] for r in rows):.2f} px"

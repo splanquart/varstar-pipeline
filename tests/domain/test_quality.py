@@ -146,6 +146,7 @@ def test_findings_against_the_group():
     assert sorted(f) == ["background", "elongation", "fwhm", "saturation", "stars"]
     assert f["fwhm"] == "FWHM 4.60 px > 1.8 × la médiane du groupe (2.50 px)"
     assert f["stars"] == "140 étoiles détectées < 50 % de la meilleure image (300)"
+    assert f["elongation"] == "étoiles allongées : ellipticité 0.35 > 0.3 (axe à 10°)"
     assert "axe à 10°" in f["elongation"] and "1.000 % de pixels saturés" in f["saturation"]
     assert findings(good(fwhm_px=None, n_stars=2, n_saturated=1), ref, q)["no_stars"] == \
         "aucune étoile mesurable (2 détectée(s), 1 saturée(s))"
@@ -168,19 +169,38 @@ def test_judge_group_rejects_on_the_configured_criteria_only():
     j = judge_group(images, q)
     rows = j["images"]
     # Reference over every measured image, the one without WCS included (median of 2.5 ×3, 2.6, 5, 9).
-    assert j["reference"] == {"fwhm_px": 2.55, "n_stars_best": 300, "background_adu": 1000.0}
+    assert j["reference"] == {"fwhm_px": 2.55, "n_stars_best": 300, "background_adu": 1000.0, "ellipticity": 0.1}
     assert {k: r["status"] for k, r in rows.items()} == {"a": "ok", "b": "ok", "c": "rejected", "d": "rejected",
-                                                         "e": "ok", "f": "rejected", "g": "unsolved"}
+                                                         "e": "rejected", "f": "rejected", "g": "unsolved"}
     assert rows["d"]["rejected_by"] == ["stars"] and rows["d"]["findings"] == ["background", "stars"]
-    assert rows["e"]["findings"] == ["elongation"] and rows["e"]["rejected_by"] == []
+    # Elongated among round images: rejected by default (issue #26).
+    assert rows["e"]["findings"] == ["elongation"] and rows["e"]["rejected_by"] == ["elongation"]
     assert rows["f"]["rejected_by"] == ["error"] and rows["g"]["findings"] == ["fwhm"]
     assert abs(rows["a"]["fwhm_arcsec"] - 8.75) < 1e-9 and rows["d"]["fwhm_arcsec"] is None
-    assert (j["n"], j["n_ok"], j["n_rejected"], j["n_unsolved"]) == (7, 3, 3, 1)
+    assert (j["n"], j["n_ok"], j["n_rejected"], j["n_unsolved"]) == (7, 2, 4, 1)
     assert "measure" not in rows["a"] and rows["a"]["time"] == "t1"
-    # The user may also reject on the P6 findings.
-    strict = make_settings(quality={"reject_on": ["fwhm", "stars", "elongation", "background"]}).quality
+    # The user chooses the criteria: the P6 findings may reject too, elongation may only be flagged.
+    strict = make_settings(quality={"reject_on": ["fwhm", "stars", "background"]}).quality
     rows = judge_group(images, strict)["images"]
-    assert rows["e"]["status"] == "rejected" and rows["d"]["rejected_by"] == ["background", "stars"]
+    assert rows["e"]["status"] == "ok" and rows["d"]["rejected_by"] == ["background", "stars"]
+
+
+def test_a_whole_elongated_group_is_kept():
+    # sept12 in 2021: every frame trailed by the tracking (ellipticity 0.47 to 0.72): kept, flagged (issue #26).
+    q = make_settings().quality
+    images = {f"s{i}": {"measure": good(ellipticity=e), "solved": True} for i, e in enumerate((0.47, 0.53, 0.54,
+                                                                                              0.62))}
+    j = judge_group(images, q)
+    assert j["n_ok"] == 4 and abs(j["reference"]["ellipticity"] - 0.535) < 1e-9
+    assert {tuple(r["findings"]) for r in j["images"].values()} == {("elongated_group",)}
+    assert "médiane du groupe 0.5" in j["images"]["s3"]["reasons"][0]
+    # One more frame, much worse than the others: rejected.
+    images["s4"] = {"measure": good(ellipticity=0.8), "solved": True}
+    assert judge_group(images, q)["images"]["s4"]["rejected_by"] == ["elongation"]
+    from varstar.domain.qa.quality import quality_checks
+    (item,) = quality_checks([{"key": "k", "label": "sept12 / S", "judged": j}])
+    assert "étoiles allongées dans tout le groupe sur 4/4" in item.message
+    assert "ellipticité jusqu'à 0.62" in item.message and "ellipticity_max_excess" in item.message
 
 
 def test_unsolved_artefacts_do_not_raise_the_star_bar():
@@ -198,7 +218,7 @@ def test_unsolved_artefacts_do_not_raise_the_star_bar():
 
 def test_group_reference_and_summary():
     ref = group_reference([good(fwhm_px=None), ImageMeasure.failed("x")])
-    assert ref == GroupReference(None, 300, 1000.0)
+    assert ref == GroupReference(None, 300, 1000.0, 0.1)
     assert group_reference([]) == GroupReference(None, 0, None)
     j = judge_group({"a": {"measure": good(), "solved": True, "scale_arcsec": 3.5},
                      "a2": {"measure": good(), "solved": True, "scale_arcsec": 3.5},

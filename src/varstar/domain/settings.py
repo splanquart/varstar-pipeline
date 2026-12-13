@@ -137,7 +137,8 @@ class QualitySettings:
     reject_on: tuple[str, ...]              # criteria that reject an image (the others are only flagged)
     background_max_factor: float
     saturated_frac_max: float
-    ellipticity_max: float
+    ellipticity_max: float                  # stars elongated above this ellipticity …
+    ellipticity_max_excess: float           # … and this much above the group median: rejectable (issue #26)
     detect_sigma: float
     max_stars: int
     shape_stars: int
@@ -358,8 +359,9 @@ def _check_quality(v: dict[str, Any]) -> None:
     for key in ("trail_sigma", "trail_min_length_px"):
         if not v[key] > 0:
             raise SettingsError(f"Configuration invalide : quality.{key} doit être positif")
-    if v["trail_margin_fwhm"] < 0:
-        raise SettingsError("Configuration invalide : quality.trail_margin_fwhm doit être positif ou nul")
+    for key in ("trail_margin_fwhm", "ellipticity_max_excess"):
+        if v[key] < 0:
+            raise SettingsError(f"Configuration invalide : quality.{key} doit être positif ou nul")
 
 
 def _check_differential(v: dict[str, Any]) -> None:

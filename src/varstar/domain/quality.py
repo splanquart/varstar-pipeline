@@ -195,6 +195,7 @@ class GroupReference:
     fwhm_px: float | None       # median FWHM of the measured images
     n_stars_best: int           # star count of the best image
     background_adu: float | None  # median background
+    ellipticity: float | None = None  # median ellipticity: a whole group of elongated stars is kept (issue #26)
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -212,8 +213,10 @@ def group_reference(measures: Sequence[ImageMeasure], solved: Sequence[bool] | N
     fwhm = [m.fwhm_px for m in ok if m.fwhm_px is not None]
     flags = list(solved) if solved is not None else [True] * len(measures)
     proven = [m for m, s in zip(measures, flags) if m.ok and s] or ok
+    ell = [m.ellipticity for m in ok if m.ellipticity is not None]
     return GroupReference(float(np.median(fwhm)) if fwhm else None, max((m.n_stars for m in proven), default=0),
-                          float(np.median([m.background_adu for m in ok])) if ok else None)
+                          float(np.median([m.background_adu for m in ok])) if ok else None,
+                          float(np.median(ell)) if ell else None)
 
 
 def findings(m: ImageMeasure, ref: GroupReference, q: QualitySettings) -> dict[str, str]:
@@ -238,8 +241,16 @@ def findings(m: ImageMeasure, ref: GroupReference, q: QualitySettings) -> dict[s
         out["saturation"] = (f"{100 * m.saturated_frac:.3f} % de pixels saturés "
                              f"(> {100 * q.saturated_frac_max:.3f} %)")
     if m.ellipticity is not None and m.ellipticity > q.ellipticity_max:
-        out["elongation"] = (f"étoiles allongées : ellipticité {m.ellipticity:.2f} > {q.ellipticity_max:g}"
-                             + (f" (axe à {m.angle_deg:.0f}°)" if m.angle_deg is not None else ""))
+        axis = f" (axe à {m.angle_deg:.0f}°)" if m.angle_deg is not None else ""
+        e_ref = ref.ellipticity
+        if e_ref is None or m.ellipticity > e_ref + q.ellipticity_max_excess:
+            out["elongation"] = (f"étoiles allongées : ellipticité {m.ellipticity:.2f} > {q.ellipticity_max:g}"
+                                 + (f", médiane du groupe {e_ref:.2f}" if e_ref is not None else "") + axis)
+        else:
+            # The whole group is elongated (tracking drift over the night, sept12 in 2021): the apertures
+            # follow the FWHM and the zero point of each frame absorbs the loss; kept (issue #26).
+            out["elongated_group"] = (f"étoiles allongées dans tout le groupe : ellipticité {m.ellipticity:.2f}, "
+                                      f"médiane du groupe {e_ref:.2f}{axis}")
     return out
 
 
