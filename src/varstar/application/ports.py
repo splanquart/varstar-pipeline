@@ -12,6 +12,7 @@ import numpy as np
 
 from ..domain.astrometry import CatalogStars, SolveJob, SolveResult, SolveSettings
 from ..domain.calibration import CalibrationSensor, FileStat, MasterRecord, Rejection
+from ..domain.injection import InjectionJob
 from ..domain.model import Frame, Inventory, SourceScan
 from ..domain.periods import CurvePlot
 from ..domain.photometry import ApertureSettings, FrameJob, FramePhotometry
@@ -297,6 +298,16 @@ class Photometer(Protocol):
                 progress: Progress | None = None) -> dict[str, FramePhotometry]:
         """One ``FramePhotometry`` per ``FrameJob.calibrated``; an unreadable frame gives
         ``FramePhotometry.failed`` (never raises)."""
+
+
+class FrameInjector(Protocol):
+    """Copies of calibrated frames with artificial stars (injection test, issue #26); the source frames are
+    never modified."""
+
+    def name(self) -> str: ...
+
+    def inject(self, jobs: list[InjectionJob], progress: Progress | None = None) -> dict[str, str | None]:
+        """``InjectionJob.target`` → None when the copy is written, else the reason (never raises)."""
 
 
 class BarycentricClock(Protocol):

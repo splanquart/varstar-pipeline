@@ -505,6 +505,20 @@ def write_report_files(store: Any, files: dict[str, Any] | None = None) -> None:
             store.write_bytes(rel, data)
 
 
+def injection_summary() -> dict[str, Any]:
+    """injection/injection.json of « varstar inject » (issue #26): one filter, two bins of G, two amplitudes."""
+    def cell(lo, amp, n, found):
+        return {"g_lo": lo, "g_hi": lo + 1, "amplitude": amp, "n_injected": 10, "n_measured": n, "n_detected": found,
+                "n_other_status": 0, "rate": found / n if n else None}
+    cells = [cell(9, 0.0, 10, 0), cell(9, 0.05, 10, 7), cell(9, 0.2, 10, 10),
+             cell(13, 0.0, 9, 1), cell(13, 0.05, 9, 0), cell(13, 0.2, 0, 0)]
+    return {"version": 1, "settings": {"period_min_days": 0.1, "period_max_days": 30}, "n_stars": 60, "n_frames": 29,
+            "min_sep_arcsec": 99.4, "measured_per_filter": {"H": 58, "S": 57},
+            "cells": cells, "false_alarms": {"n_measured": 19, "n_detected": 1, "rate": 1 / 19},
+            "limits": [{"g_lo": 9, "g_hi": 10, "amplitude_50": 0.05, "amplitude_90": 0.2},
+                       {"g_lo": 13, "g_hi": 14, "amplitude_50": None, "amplitude_90": None}]}
+
+
 def report_inputs(files: dict[str, Any] | None = None, **kw: Any):
     """``ReportInputs`` of ``report_files`` (CSV rows as text, like ``read_csv``)."""
     from varstar.domain.report import ReportInputs

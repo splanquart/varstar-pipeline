@@ -5,7 +5,7 @@ import math
 import numpy as np
 import pytest
 
-from builders import REPORT_CAL, report_files, report_inputs
+from builders import REPORT_CAL, injection_summary, report_files, report_inputs
 from varstar.domain.qa.model import QAItem
 from varstar.domain.report import (Bullets, Checks, Details, Figure, Link, Paragraph, StarCard, Table, build_report,
                                    candidate_stars, cutout_frames, duration, extract, frame_zero_points, make_cutout,
@@ -165,7 +165,7 @@ def test_candidate_stars_keep_the_order_of_the_file():
 def test_report_sections_in_order():
     r = build_report(report_inputs(figures=ALL_FIGURES))
     assert [s.anchor for s in r.sections] == ["resume", "inventaire", "controles", "images", "qualite", "rms-mag",
-                                              "candidates", "vsx"]
+                                              "candidates", "vsx", "sensibilite"]
     assert r.title == "Étoiles variables — NGC1499" and "06/12/2026 12:00" in r.subtitle
     assert r.footer[0] == "Rapport généré le 06/12/2026 12:00 par varstar 0.1.0."
     assert r.footer[-1] == "Logiciels : varstar 0.1.0, python 3.13."
@@ -315,5 +315,20 @@ def test_empty_workdir():
     r = build_report(report_inputs(files={}))
     assert r.title == "Étoiles variables — work" and r.figures() == []
     kinds = {s.anchor: [b.kind for b in s.blocks if isinstance(b, Paragraph)] for s in r.sections}
+    assert kinds.pop("sensibilite") == ["note"]                           # « varstar inject » is not a step
     assert all("missing" in k for k in kinds.values())
     assert len(r.footer) == 3
+
+
+def test_sensitivity():
+    """Issue #26: detection rates of the injection test, one table per filter."""
+    assert "varstar inject" in texts(build_report(report_inputs()), "sensibilite")[0]
+    sec = next(s for s in build_report(report_inputs(injection=injection_summary())).sections
+               if s.anchor == "sensibilite")
+    assert "60 étoiles variables artificielles" in sec.blocks[0].text and "29 copies" in sec.blocks[0].text
+    assert "au moins 99″" in sec.blocks[0].text and "(mesurées par filtre : H 58, S 57)" in sec.blocks[0].text
+    (table,) = [b for b in sec.blocks if isinstance(b, Table)]
+    assert table.columns == ("G", "0,05 mag", "0,20 mag", "1 fois sur 2", "9 fois sur 10")
+    assert table.rows == (("9,0–10,0", "7/10", "10/10", "0,05 mag", "0,20 mag"),
+                          ("13,0–14,0", "0/9", "—", "jamais", "jamais"))
+    assert "Fausses alarmes (étoiles artificielles constantes) : 1/19" in table.caption

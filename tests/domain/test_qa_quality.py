@@ -28,7 +28,8 @@ def test_rejections_and_flags():
                            "/raw/c.fits": (good(fwhm_px=6.0), True),
                            "/raw/d.fits": (good(n_stars=40, background_adu=3000.0), True),
                            "/raw/e.fits": (good(ellipticity=0.45), True),
-                           "/raw/f.fits": (good(fwhm_px=9.0), False)})          # no WCS: not counted here
+                           "/raw/f.fits": (good(fwhm_px=9.0), False)},          # no WCS: not counted here
+              reject_on=["fwhm", "stars"])                                   # elongation only flagged
     items = quality_checks([g])
     assert [(i.check, i.severity) for i in items] == [("P6", "warning")] * 3
     rej, bg, trail = items

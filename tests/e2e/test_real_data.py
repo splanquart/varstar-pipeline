@@ -1,5 +1,6 @@
 """Integration test on the reference dataset (pytest -m real_data)."""
 
+import os
 from pathlib import Path
 
 import pytest
@@ -122,6 +123,103 @@ def test_reference_detect_sept06():
     const = v[v["status"] == ""]
     assert 0.8 < (const["scatter"] / const["expected_err"]).median() < 1.3
     assert abs(const["stetson_j"].median()) < 0.05 and 0.4 < const["inv_eta"].median() < 0.6
-    assert det["n_candidates"] <= 3                                       # 1 on 2026-12-04
-    c = pd.read_csv(WORKDIR / "results" / "candidates.csv")
-    assert set(c["status"]) <= {"candidate", "to_confirm"} and c["ra"].notna().all()
+    c = pd.read_csv(WORKDIR / "results" / "candidates.csv", dtype={"source_id": str}, keep_default_na=False)
+    assert set(c["status"]) <= {"candidate", "to_confirm"} and (c["ra"] != "").all()
+    found = c[c["status"] == "candidate"].drop_duplicates("source_id")
+    # 4 on 2026-12-13 with the quadratic field term (D32): 3 VSX eclipsing binaries, 1 new (also on the year)
+    assert det["n_candidates"] <= 5 and (found["identification"] == "new").sum() <= 2
+    assert {"ASASSN-V J035934.51+351618.8", "WISE J040230.9+360509"} <= set(found["vsx_name"])
+
+
+# =========================================================================== M7: the whole year (issue #26)
+# Read-only checks of a complete run (`varstar run`) and of the injection test (`varstar inject`) on the 10
+# nights of 2021: they read the outputs, nothing is recomputed (the run takes about 10 minutes).
+# VARSTAR_FULL_WORKDIR points to another work directory (e.g. a run in a fresh folder).
+
+FULL = Path(os.environ.get("VARSTAR_FULL_WORKDIR", str(WORKDIR)))
+SESSIONS_2021 = {"2021-08-27", "2021-08-31", "2021-09-02", "2021-09-06", "2021-09-12", "2021-09-23", "2021-09-24",
+                 "2021-10-06", "2021-10-07", "2021-10-08"}
+
+
+def _full_year() -> bool:
+    if not (FULL / "photometry" / "lightcurves.parquet").exists():
+        return False
+    import pyarrow.parquet as pq
+    sessions = set(pq.read_table(FULL / "photometry" / "lightcurves.parquet", columns=["session"])
+                   .column("session").unique().to_pylist())
+    return sessions == SESSIONS_2021
+
+
+full_year = pytest.mark.skipif(not _full_year(), reason="année 2021 complète pas encore traitée (varstar run)")
+
+
+def _json(rel: str):
+    import json
+    return json.loads((FULL / rel).read_text(encoding="utf-8"))
+
+
+@full_year
+def test_full_year_frames():
+    """Every night measured; sept12 (whole group trailed by the tracking) kept, the two frames elongated among
+    round ones set aside (D32)."""
+    pho = _json("photometry/photometry.json")
+    assert pho["n_frames"] >= 175                                 # 179 on 2026-12-13
+    assert {g.split("_")[0] for g in pho["groups"]} == SESSIONS_2021
+    dif = _json("photometry/differential.json")
+    assert dif["n_rejected"] == 0
+    for key in ("2021-09-12_O_300s", "2021-09-12_S_300s"):
+        rows = _json(f"quality/{key}.json")["images"].values()
+        assert all(r["status"] == "ok" and "elongated_group" in r["findings"] for r in rows)
+    rejected = [r for k in ("2021-09-23_O_300s", "2021-10-07_H_300s")
+                for r in _json(f"quality/{k}.json")["images"].values()
+                if r["status"] == "rejected" and "elongation" in r["rejected_by"]]
+    assert len(rejected) == 2
+
+
+@full_year
+def test_full_year_bright_star_floor():
+    """SPEC §9: a few mmag for the best bright stars over the whole year (unflagged measures, no VSX variable)."""
+    import numpy as np
+    import pandas as pd
+    t = pd.read_parquet(FULL / "photometry" / "lightcurves.parquet",
+                        columns=["filter", "source_id", "g", "session", "mag", "flagged"])
+    var = set(pd.read_csv(FULL / "catalog" / "vsx.csv", dtype=str)["source_id"].dropna())
+    t = t[~t["flagged"] & np.isfinite(t["mag"]) & ~t["source_id"].isin(var) & (t["g"] < 10)]
+
+    def rs(x):
+        return 1.4826 * np.median(np.abs(x - np.median(x)))
+
+    s = t.groupby(["filter", "source_id"]).agg(n=("mag", "size"), nights=("session", "nunique"), sd=("mag", rs))
+    s = s[(s["n"] >= 20) & (s["nights"] >= 4)]
+    for filt in ("H", "S"):
+        f = s.loc[filt]
+        assert (f["sd"] < 0.007).sum() >= 2                       # 4–7 mmag on 2026-12-13
+        assert f["sd"].median() < 0.015
+
+
+@full_year
+def test_full_year_known_variables():
+    """SPEC §9: known VSX variables found again, among them the δ Scuti missed on sept06 alone (D27)."""
+    import pandas as pd
+    k = pd.read_csv(FULL / "results" / "known_variables.csv", dtype=str, keep_default_na=False)
+    found = set(k.loc[k["outcome"] == "detected", "vsx_name"])
+    assert len(found) >= 15                                       # 21 on 2026-12-13
+    assert {"ASASSN-V J035934.51+351618.8", "WISE J040230.9+360509", "HAT-170-0028815",
+            "Gaia DR3 219409301968195584", "V0340 Per"} <= found
+
+
+@pytest.mark.skipif(not (FULL / "injection" / "injection.json").exists(),
+                    reason="test d'injection pas encore fait (varstar inject)")
+def test_full_year_injection():
+    """SPEC §9 (D32): artificial variables found down to a few hundredths of a magnitude for the bright stars,
+    few false alarms among the constant ones."""
+    inj = _json("injection/injection.json")
+    assert inj["n_stars"] >= 800 and inj["n_frames"] >= 170
+    limits = {lim["g_lo"]: lim for lim in inj["limits"]}
+    assert limits[9]["amplitude_50"] <= 0.05
+    assert limits[10]["amplitude_50"] <= 0.1
+    assert limits[12]["amplitude_50"] <= 0.2
+    fa = inj["false_alarms"]
+    # 4/118 on 2026-12-13, an upper bound: the constant artificial stars drift by 1–2 % on 27/08 (Gaussian
+    # profile, zero point of the whole frame), https://github.com/splanquart/varstar-pipeline/issues/46
+    assert fa["n_measured"] >= 100 and fa["n_detected"] <= 0.05 * fa["n_measured"]

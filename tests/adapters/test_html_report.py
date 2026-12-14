@@ -4,7 +4,7 @@ import base64
 
 import pytest
 
-from builders import report_inputs
+from builders import injection_summary, report_inputs
 from varstar.adapters.reporting.html_report import HtmlReportAdapter, text
 from varstar.domain.report import (Figure, Paragraph, Report, Section, build_report, night_quality, rms_mag_plots)
 
@@ -14,7 +14,7 @@ FIGURES = {"results/plots/quality_2021-09-06.png": b"Q", "results/plots/rms_mag_
 
 
 def sample_report():
-    inp = report_inputs(figures=frozenset(FIGURES))
+    inp = report_inputs(figures=frozenset(FIGURES), injection=injection_summary())
     return build_report(inp, night_quality(inp), rms_mag_plots(inp.variability, 5.0))
 
 

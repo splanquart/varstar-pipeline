@@ -5,6 +5,7 @@ Nothing else in the code base builds an adapter (checked by tests/architecture/t
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Any
 
@@ -15,6 +16,7 @@ from ..adapters.curve_plot import MatplotlibCurvePlotter
 from ..adapters.discovery import FilesystemFrameSource
 from ..adapters.fits_io import FitsPixelReader
 from ..adapters.image_quality import InternalImageMeasurer
+from ..adapters.injector import InternalFrameInjector
 from ..adapters.trail_detector import InternalTrailDetector
 from ..adapters.library import DiskMasterRepository
 from ..adapters.photometer import InternalPhotometer
@@ -35,6 +37,7 @@ from ..adapters.star_catalog import CsvStarCatalog, GaiaTapCatalog
 from ..adapters.vsx_catalog import CsvVariableCatalog, VizierVsxCatalog
 from ..adapters.workspace import Workspace
 from ..application import check as check_use_case
+from ..application import injection as injection_use_case
 from ..application import inventory as inventory_use_case
 from ..application import pipeline as pipeline_use_case
 from ..application import report as report_use_case
@@ -149,3 +152,23 @@ def run_report(workdir: Path) -> dict[str, Any]:
     return report_use_case.run_report(cfg, store=Workspace(workdir), pixels=PixelStatsCache.from_config(
         workdir, cfg, reporter.progress), plotter=MatplotlibReportPlotter(), renderer=HtmlReportAdapter(),
         provenance=ProvenanceStore(workdir), progress=reporter.progress)
+
+
+def run_injection(workdir: Path, force: bool = False) -> dict[str, Any]:
+    """« varstar inject »: injection test on the outputs of a complete run, in <workdir>/injection/."""
+    if not (workdir / "inventory.json").exists():
+        raise PipelineError(f"{workdir} n'est pas un dossier de travail de varstar (inventory.json absent) : lancer "
+                            "d'abord « varstar run »")
+    cfg = report_settings(workdir)
+    root = Path(json.loads((workdir / "inventory.json").read_text(encoding="utf-8"))["root"])
+    if not root.exists():
+        raise PipelineError(f"dossier source {root} introuvable (en-têtes des images brutes nécessaires)")
+    inj = workdir / injection_use_case.INJECTION_DIR
+    inj.mkdir(parents=True, exist_ok=True)
+    step_log(inj, cfg).start("inject")
+    inv = load_inventory(root, cfg, exclude=[workdir])
+    reporter = ConsoleReporter()
+    return injection_use_case.run_injection(
+        cfg, inv, main=Workspace(workdir), store=Workspace(inj), injector=InternalFrameInjector(cfg.runtime.processes),
+        photometer=InternalPhotometer(cfg.runtime.processes), clock=AstropyClock(), provenance=ProvenanceStore(inj),
+        qa_report=QAReportAdapter(), progress=reporter.progress, force=force)

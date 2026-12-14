@@ -73,8 +73,8 @@ L'utilisateur continue à traiter ses « belles images » dans PixInsight. Ce pi
 ### 4.5 Qualité des images
 Pour chaque image calibrée (étape `quality`, après l'astrométrie) : nombre d'étoiles détectées, FWHM médiane et ellipticité (profil gaussien elliptique ajusté sur les étoiles isolées et non saturées les plus brillantes, sans rééchantillonner l'image), fond de ciel, bruit, fraction de pixels saturés. La FWHM est donnée en pixels et en secondes d'arc (échelle de la WCS) ; c'est elle qui fixe les ouvertures (§4.7).
 - Référence : le **groupe** (nuit, filtre) — FWHM médiane, nombre d'étoiles de la meilleure image, fond médian.
-- Rejet automatique (configurable, `quality.reject_on`, défaut `[fwhm, stars]`) si FWHM > `fwhm_max_factor` × médiane du groupe, ou si le nombre d'étoiles tombe sous `min_star_fraction` × celui de la meilleure image (nuages, buée). Une image sans étoile mesurable ou illisible est toujours écartée.
-- Contrôle P6 (QA_CHECKS) : fond anormal (`background_max_factor` × la médiane : Lune, aube), fraction saturée (`saturated_frac_max`), étoiles allongées (`ellipticity_max` : suivi, guidage, vent). Ces critères sont **signalés** ; ils n'écartent l'image que s'ils sont ajoutés à `quality.reject_on`.
+- Rejet automatique (configurable, `quality.reject_on`, défaut `[fwhm, stars, elongation]`) si FWHM > `fwhm_max_factor` × médiane du groupe, si le nombre d'étoiles tombe sous `min_star_fraction` × celui de la meilleure image (nuages, buée), ou si les étoiles sont allongées **parmi des images rondes** : ellipticité > `ellipticity_max` (0,3) **et** > médiane du groupe + `ellipticity_max_excess` (0,15) (coup de vent, raté de guidage). Un groupe dont toutes les images sont allongées (dérive du suivi sur la nuit, sept12 en 2021) est gardé et signalé (`elongated_group`, DECISIONS D32). Une image sans étoile mesurable ou illisible est toujours écartée.
+- Contrôle P6 (QA_CHECKS) : fond anormal (`background_max_factor` × la médiane : Lune, aube), fraction saturée (`saturated_frac_max`), groupe entièrement allongé. Ces critères sont **signalés** ; le fond et la saturation n'écartent l'image que s'ils sont ajoutés à `quality.reject_on`.
 - **Traînées de satellites et d'avions** (DECISIONS D24, `quality.trails`) : cherchées sur chaque image retenue. La référence est la médiane de ses `trail_neighbours` voisines retenues, les plus proches dans le temps, du même groupe et du même segment. Ces voisines sont recalées d'un nombre entier de pixels par la WCS, seulement pour le masque. Dans le résidu, une transformée de Hough trouve les droites, puis chacune est vérifiée le long de son axe. Chaque traînée est notée comme un segment (extrémités, demi-largeur) dans `quality/<groupe>.json`. L'image n'est **jamais écartée** : P6 compte les images traversées, et la photométrie marque les mesures touchées (§4.7).
 - Une image sans WCS (A1) est mesurée mais reste « sans astrométrie » : elle n'est pas comptée parmi les rejets.
 - Le rejet sur chute du point zéro (`zp_drop_max_mag`) a besoin de la photométrie : il se fait à l'étape `differential`.
@@ -112,7 +112,7 @@ Pour chaque image calibrée (étape `quality`, après l'astrométrie) : nombre d
   2. entre segments : niveau de l'étoile dans le segment = magnitude moyenne de l'étoile + **point zéro du segment** (+ terme de champ).
   Les résidus de flat propres à chaque segment (retournement, autre nuit) restent dans le niveau des comparaisons au lieu de bruiter les points zéro ; une cible garde ses variations d'une nuit à l'autre.
 - **Ajustement** : moyennes pondérées (1/σ², plancher de 3 mmag ajouté en quadrature), écrêtage itératif à 3 σ des résidus normalisés autour de leur médiane ; puis on retire de l'ensemble les étoiles dont dispersion robuste / erreur prévue dépasse médiane + 3 σ (MAD) des comparaisons, et on recommence, au plus `ensemble_iterations` fois (arrêt dès que l'ensemble ne change plus).
-- **Terme de champ** (`differential.field_term`) : polynôme en (x, y) normalisés, linéaire (u, v) ou quadratique (+ u², uv, v²), ajusté sur les résidus des comparaisons, par image et par segment. `auto` : quadratique pour les groupes de niveau C (sans flat), aucun sinon. Abaissé (avec une note) s'il y a moins de 10 comparaisons par coefficient.
+- **Terme de champ** (`differential.field_term`) : polynôme en (x, y) normalisés, linéaire (u, v) ou quadratique (+ u², uv, v²), ajusté sur les résidus des comparaisons, par image et par segment. Défaut `quadratic` (D32 : −20 à −25 % de dispersion pour G 9–10 sur l'année 2021, les flats de nuits différentes laissant un gradient qui change d'une nuit à l'autre) ; `auto` : quadratique pour les groupes de niveau C (sans flat) seulement. Abaissé (avec une note) s'il y a moins de 10 comparaisons par coefficient.
 - **Rejet des images** : point zéro plus de `quality.zp_drop_max_mag` au-dessus de la meilleure image du groupe (nuit, filtre, pose : nuages), ou moins de `differential.min_comparisons` comparaisons. L'ensemble est refait sans elles ; elles sont listées (contrôle D1, `photometry/differential.json`) et absentes des courbes de lumière.
 - **Ouverture** (`differential.best_aperture`, DECISIONS D31) : un ensemble complet par ouverture (`k_aperture` et `extra_apertures`), les images rejetées étant celles de l'ouverture principale. Par filtre et par tranche de G (`differential.aperture_bins_g`), chaque étoile prend l'ouverture dont les courbes dispersent le moins : médiane, sur toutes les étoiles de la tranche (mesures non marquées, hors variables connues), de la dispersion robuste des magnitudes différentielles. Une tranche de moins de 10 étoiles, ou un gain de moins de 2 %, garde l'ouverture principale. L'étoile est alors corrigée par les points zéro de son ouverture.
 - **Échelle** : instrumentale, pas de calage sur Gaia G (les bandes H et S dépendent de la couleur de l'étoile) ; la constante est choisie pour que le point zéro médian des images du filtre vaille 0.
@@ -159,10 +159,12 @@ Croisement **VSX** (DECISIONS D27) : la liste des variables connues du champ est
   results/folded/<source_id>.png        (courbe de chaque candidate, brute + repliée si la période est retenue)
   results/plots/      rms_mag_<filtre>.png, quality_<nuit>.png, cutouts/<source_id>.png (vignettes)
   report.html         rapport auto-contenu en français (figures intégrées ; `varstar report <workdir>` le régénère)
+  injection/          test d'injection (`varstar inject`) : frames/ (copies), injection.json, stars.csv, et les sorties
+                      des étapes photometry à detect sur les copies
   provenance.json
   logs/
 ```
-Le rapport contient : résumé, inventaire et niveau par session, images rejetées et pourquoi, qualité (FWHM, fond, point zéro au fil du temps), diagrammes RMS-magnitude, tableau des candidates (Gaia ID, RA/Dec, mag médiane, amplitude, indices, période, statut VSX), vignettes et courbes de lumière. Une section dont les données manquent le dit et nomme l'étape à relancer (DECISIONS D28).
+Le rapport contient : résumé, inventaire et niveau par session, images rejetées et pourquoi, qualité (FWHM, fond, point zéro au fil du temps), diagrammes RMS-magnitude, tableau des candidates (Gaia ID, RA/Dec, mag médiane, amplitude, indices, période, statut VSX), vignettes et courbes de lumière, et la sensibilité (test d'injection) quand `varstar inject` a tourné. Une section dont les données manquent le dit et nomme l'étape à relancer (DECISIONS D28).
 
 ## 5. Configuration
 Voir `config.example.yaml`. Toute valeur a un défaut raisonnable ; la config effective est copiée dans le dossier de travail.
@@ -172,6 +174,7 @@ Voir `config.example.yaml`. Toute valeur a un défaut raisonnable ; la config ef
 - `varstar run <dossier> [-c config] [--workdir chemin] [--from étape] [--sessions s1,s2] [--filters H,S]`.
 - `varstar darks-todo <dossier>`.
 - `varstar report <workdir>` — régénère le rapport à partir des sorties déjà écrites, sans rien recalculer.
+- `varstar inject <workdir> [--force]` — test d'injection (§9) sur les sorties d'un `run` complet.
 Étapes nommées : `inventory`, `masters`, `calibrate`, `astrometry`, `quality`, `catalog`, `photometry`, `differential`, `detect`, `report`.
 
 ## 7. Robustesse
@@ -185,7 +188,11 @@ Voir `config.example.yaml`. Toute valeur a un défaut raisonnable ; la config ef
 
 ## 9. Validation
 - **Tests unitaires** sur FITS synthétiques : appariement darks/flats et niveaux A/B/C, conversion d'unités (facteur ×4), photométrie d'étoiles gaussiennes de flux connu, point zéro d'ensemble, indices de variabilité sur séries simulées (constante, sinusoïde, éclipse).
-- **Test d'injection** sur données réelles : injecter une étoile artificielle variable (amplitude connue) dans des images calibrées et vérifier qu'elle est détectée ; en déduire l'amplitude minimale détectable selon la magnitude.
+- **Test d'injection** sur données réelles (`varstar inject <workdir>`, DECISIONS D32), après un `run` complet :
+  - étoiles variables artificielles (sinusoïdes de période 0,1 à 30 j tirée au hasard, même amplitude dans tous les filtres ; grille `injection.g_bins` × `injection.amplitudes`, `stars_per_cell` étoiles par case, amplitude 0 = étoiles constantes pour les fausses alarmes ; graine `injection.seed`) ;
+  - placées loin des étoiles du catalogue ((`annulus_out` + plus grande ouverture) × FWHM, centile 90) et sur au moins 90 % des images retenues ; profil gaussien à la FWHM de chaque image, intégré sur les pixels, bruit de photons ; flux calé sur le point zéro de l'image (`mag_inst − G` des étoiles de même couleur) ;
+  - ajoutées à des **copies** des images calibrées (`injection/frames/<groupe>/`, jamais les bruts ni `calibrated/`) ; `photometry`, `differential` (étoiles artificielles jamais comparaisons) et `detect` (étoiles artificielles hors de l'enveloppe, sans périodogramme) tournent inchangées dans `injection/` ;
+  - une étoile est retrouvée si elle sort **candidate** (statut décidé par étoile, tous filtres) ; taux par tranche de G et amplitude, plus petite amplitude retrouvée une fois sur deux et neuf fois sur dix, fausses alarmes : `injection/injection.json`, `injection/stars.csv`, section « Sensibilité » du rapport.
 - **Contrôles réels** : plancher de dispersion des étoiles brillantes (quelques millimagnitudes attendus pour les meilleures) ; variables VSX connues du champ retrouvées.
 
 ## 9 bis. Contrôles qualité précoces

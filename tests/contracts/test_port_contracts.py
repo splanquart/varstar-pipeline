@@ -682,6 +682,41 @@ def test_photometer_contract(photometer):
     assert measurer.name()
 
 
+# --------------------------------------------------------------------------- FrameInjector
+
+
+@pytest.fixture(params=["fake", "real"])
+def frame_injector(request, tmp_path):
+    from fakes import FakeFrameInjector
+    from varstar.adapters.injector import InternalFrameInjector
+    src = tmp_path / "calibrated" / "cal.fits"
+    src.parent.mkdir()
+    fits.writeto(src, np.full((40, 50), 100.0, dtype=np.float32))
+    work = tmp_path / "work"
+    injector = (FakeFrameInjector(Workspace(work), failing={"absent": "image calibrée introuvable"})
+                if request.param == "fake" else InternalFrameInjector(1))
+    return injector, src, work
+
+
+def test_frame_injector_contract(frame_injector):
+    """Copies written under the target path, the source never modified; a missing source or a target equal to
+    the source give a reason (never raise)."""
+    from varstar.domain.injection import InjectionJob
+    injector, src, work = frame_injector
+    before = src.read_bytes()
+    star = dict(x=np.array([20.0]), y=np.array([15.0]), flux=np.array([5000.0]), fwhm_px=2.5, gain=0.25, seed=1)
+    jobs = [InjectionJob(str(src), str(work / "frames" / "g" / "cal.fits"), **star),
+            InjectionJob(str(src.parent / "absent.fits"), str(work / "frames" / "g" / "absent.fits"), **star),
+            InjectionJob(str(src), str(src), **star)]
+    out = injector.inject(jobs)
+    assert list(out) == [j.target for j in jobs]
+    assert out[jobs[0].target] is None and (work / "frames" / "g" / "cal.fits").exists()
+    assert out[jobs[1].target] == "image calibrée introuvable"
+    assert "remplacerait" in out[jobs[2].target]
+    assert src.read_bytes() == before
+    assert injector.name()
+
+
 # --------------------------------------------------------------------------- BarycentricClock
 
 

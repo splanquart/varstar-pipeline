@@ -549,6 +549,26 @@ def test_golden_run(siril_run, minisky, golden):
 
 
 @pytest.mark.siril
+def test_inject(siril_run, minisky):
+    """« varstar inject » (issue #26) on minisky: copies under injection/frames/, the main outputs untouched. The
+    frames are too small (96 × 64 px, a star every 14 px) to leave room for an artificial star, and there is no
+    comparison star (D1): the detection cannot conclude and says so."""
+    _, wd, _, _ = siril_run
+    before = (wd / "photometry" / "photometry.json").read_bytes()
+    res = invoke("inject", wd)
+    assert res.exit_code == 1 and "ERREUR : détection impossible sur les copies" in res.output
+    copies = sorted((wd / "injection" / "frames").rglob("*.fits"))
+    assert len(copies) == 11
+    with fits.open(copies[0]) as h:
+        assert h[0].header["VSINJECT"] == 0
+    assert load(wd / "injection" / "fakes.json")["stars"] == []
+    assert (wd / "injection" / "photometry" / "raw_measurements.parquet").exists()
+    assert (wd / "photometry" / "photometry.json").read_bytes() == before
+    assert (wd / "injection" / "logs" / "inject.log").exists()
+    assert M.file_state(minisky.root) == minisky.raw_state
+
+
+@pytest.mark.siril
 def test_run_raw_untouched_and_idempotent(siril_run, minisky):
     # Last test of the module: it rewrites the outputs of the first run.
     _, wd, _, _ = siril_run

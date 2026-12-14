@@ -654,3 +654,28 @@ class FakeClock:
                 pos[2] += 0.02 * math.sin(math.radians(e.site.lat))
             out.append(ObserverState(jd + self.TDB_MINUS_UTC_S / 86400, (pos[0], pos[1], pos[2])))
         return out
+
+
+class FakeFrameInjector:
+    """``FrameInjector`` reading no pixel: every job whose source does not contain a key of ``failing`` is « written »
+    (a small image in ``store`` under the target path, when a store is given). A stub and a spy (``jobs``)."""
+
+    def __init__(self, store=None, failing: dict[str, str] | None = None):
+        self.store = store
+        self.failing = failing or {}
+        self.jobs: list = []
+
+    def name(self) -> str:
+        return "injection fake"
+
+    def inject(self, jobs, progress=None) -> dict[str, str | None]:
+        self.jobs.extend(jobs)
+        out: dict[str, str | None] = {}
+        for j in jobs:
+            err = next((e for part, e in self.failing.items() if part in j.source), None)
+            if err is None and j.source == j.target:
+                err = "la copie remplacerait l'image calibrée : refusé"
+            if err is None and self.store is not None:
+                self.store.write_image(str(Path(j.target).relative_to(self.store.root)), np.zeros((2, 2)))
+            out[j.target] = err
+        return out

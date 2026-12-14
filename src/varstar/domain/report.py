@@ -220,6 +220,7 @@ class ReportInputs:
     known: list[dict[str, str]] | None = None          # results/known_variables.csv
     variability: Mapping[str, np.ndarray] | None = None   # results/variability.parquet
     provenance: Mapping[str, Any] | None = None        # provenance.json
+    injection: Mapping[str, Any] | None = None         # injection/injection.json (« varstar inject », issue #26)
     figures: frozenset[str] = frozenset()              # figures available (drawn, or written by « detect »)
     cutout_notes: dict[str, str] = field(default_factory=dict)   # source id → why there is no vignette
 
@@ -773,11 +774,53 @@ def _known(inp: ReportInputs) -> Section:
     return Section("vsx", title, tuple(blocks))
 
 
+def _sensitivity(inp: ReportInputs) -> Section:
+    """Injection test (issue #26): detection rate of artificial variable stars, per bin of G and amplitude."""
+    title = "Sensibilité (test d'injection)"
+    inj = inp.injection
+    if not inj or not inj.get("cells"):
+        return Section("sensibilite", title, (Paragraph(
+            "Test d'injection non fait : `varstar inject <dossier de travail>` ajoute des étoiles variables "
+            "artificielles d'amplitude connue à des copies des images et donne l'amplitude détectable à chaque "
+            "magnitude.", "note"),))
+    s = inj.get("settings") or {}
+    per_filter = ", ".join(f"{b} {n}" for b, n in sorted((inj.get("measured_per_filter") or {}).items()))
+    blocks: list[Any] = [Paragraph(
+        f"{inj.get('n_stars', 0)} étoiles variables artificielles (sinusoïdes, période de "
+        f"{num(s.get('period_min_days'), 1)} à {num(s.get('period_max_days'), 0)} j, phase au hasard ; même "
+        f"amplitude dans tous les filtres) ajoutées à {inj.get('n_frames', 0)} copies des images calibrées, loin des "
+        f"étoiles du catalogue (au moins {num(inj.get('min_sep_arcsec'), 0)}″), puis mesurées et analysées comme les "
+        f"autres{f' (mesurées par filtre : {per_filter})' if per_filter else ''}. Une étoile est retrouvée si elle "
+        "sort comme candidate. Amplitudes crête à crête.")]
+    amps = sorted({c["amplitude"] for c in inj["cells"] if c["amplitude"] > 0})
+    rows = []
+    for lim in inj.get("limits") or []:
+        cells = {c["amplitude"]: c for c in inj["cells"] if c["g_lo"] == lim["g_lo"]}
+        rows.append((f"{num(lim['g_lo'], 1)}–{num(lim['g_hi'], 1)}",
+                     *(f"{cells[a]['n_detected']}/{cells[a]['n_measured']}" if a in cells and cells[a]["n_measured"]
+                       else "—" for a in amps),
+                     _amp_fr(lim.get("amplitude_50")), _amp_fr(lim.get("amplitude_90"))))
+    fa = inj.get("false_alarms") or {}
+    blocks.append(Table(("G", *(f"{num(a, 2)} mag" for a in amps), "1 fois sur 2", "9 fois sur 10"),
+                        tuple(rows), numeric=tuple(range(1, len(amps) + 3)),
+                        caption="Étoiles retrouvées / mesurées, par amplitude ; plus petite amplitude retrouvée une "
+                                "fois sur deux et neuf fois sur dix (elle et toutes les plus grandes). Fausses "
+                                f"alarmes (étoiles artificielles constantes) : {fa.get('n_detected', 0)}/"
+                                f"{fa.get('n_measured', 0)}."))
+    blocks.append(Paragraph("Détail par étoile et par filtre : injection/stars.csv ; copies des images : "
+                            "injection/frames/.", "note"))
+    return Section("sensibilite", title, tuple(blocks))
+
+
+def _amp_fr(v: Any) -> str:
+    return "jamais" if v is None else f"{num(v, 2)} mag"
+
+
 def build_report(inp: ReportInputs, nights: Sequence[NightQuality] = (),
                  plots: Sequence[RmsMagPlot] = ()) -> Report:
     """The whole report, from the outputs already read (sections in the order of SPEC §4.10)."""
     sections = (_summary(inp), _inventory(inp), _checks(inp), _rejected(inp), _quality_over_time(inp, nights),
-                _rms_mag(inp, plots), _candidates(inp), _known(inp))
+                _rms_mag(inp, plots), _candidates(inp), _known(inp), _sensitivity(inp))
     root = str((inp.inventory or {}).get("root", "") or "")
     name = PurePath(root).name if root else PurePath(inp.workdir).name
     soft = (inp.provenance or {}).get("software") or {}

@@ -310,6 +310,36 @@ def test_envelope():
     assert [p["mag"] for p in prof] == [0.0, 10.0, 20.0, 29.0]
 
 
+def test_envelope_without_some_stars():
+    """Issue #26: the artificial stars of the injection test are judged against the envelope of the real stars,
+    without making it (hundreds of variables at the same magnitude would widen it)."""
+    rng = np.random.default_rng(1)
+    mag = np.sort(rng.uniform(9, 14, 200))
+    expected = 0.003 + 0.004 * 10 ** (0.4 * (mag - 10))
+    scatter = expected * rng.uniform(0.9, 1.1, 200)
+    real = np.ones(200, bool)
+    real[::4] = False                                                      # 50 « artificial » stars …
+    scatter[~real] *= 8.0                                                  # … all variable
+    alone = envelope(mag[real], scatter[real], expected[real])
+    env = envelope(mag, scatter, expected, reference=real)
+    assert np.allclose(env.centre[real], alone.centre) and np.allclose(env.width[real], alone.width)
+    assert np.all(env.excess(scatter)[~real] > 20)                         # judged against the real stars
+    mixed = envelope(mag, scatter, expected)
+    assert np.median(mixed.width / env.width) > 1.5                        # they would widen the envelope
+    assert envelope(mag, scatter, expected, reference=np.arange(200) < 9) is None
+
+
+def test_detect_keeps_artificial_stars_out_of_the_envelope():
+    cols = simulate_lightcurves(n_stars=120, signal={s: (lambda t, n, b: 0.3 * np.sin(2 * np.pi * t / 0.08))
+                                                     for s in range(60, 120)})
+    lc = LightCurves.of(cols)
+    fakes = frozenset(str(1000 + s) for s in range(60, 120))
+    both = detect(lc, CRIT, outside_envelope=fakes)
+    status = dict(zip(both.rows["source_id"], both.rows["status"]))
+    assert sum(status[f] == CANDIDATE for f in fakes) >= 55
+    assert detect(lc, CRIT).count(CANDIDATE) < both.count(CANDIDATE)      # they hide each other otherwise
+
+
 def test_helpers():
     gid, n, first = codes(np.array(["b", "a", "b", "a"]), np.array(["H", "H", "S", "H"]))
     assert n == 3 and gid[1] == gid[3] and len(set(gid.tolist())) == 3 and first.size == 3

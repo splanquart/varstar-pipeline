@@ -72,7 +72,7 @@ def test_measures_every_image_and_keeps_the_good_ones(ready):
     assert row["status"] == "ok" and row["fwhm_px"] == 2.5 and abs(row["fwhm_arcsec"] - 2.5 * 3.4855) < 0.01
     assert row["segment_id"] == "2021-09-06/1" and row["solved"] and row["calibrated"] in paths
     assert q["settings"]["saturation_adu"] == 58000.0 and q["measurer"] == "mesure fake"
-    assert q["reference"]["fwhm_px"] == 2.5 and q["reject_on"] == ["fwhm", "stars"]
+    assert q["reference"]["fwhm_px"] == 2.5 and q["reject_on"] == ["fwhm", "stars", "elongation"]
     qa = ready.store.read_json("qa/qa.json")
     assert qa["quality"] == [] and [r["n_ok"] for r in qa["tables"]["quality"]] == [3, 3]
     assert ready.prov.records["quality"]["measurer"] == "mesure fake"
