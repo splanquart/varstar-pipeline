@@ -51,9 +51,10 @@ Le reste à faire est découpé en issues GitHub, rangées par jalon (milestones
 - Tests par couche (`tests/domain`, `application`, `adapters`, `contracts`, `e2e`, `architecture`) ; couverture bloquante (domaine ≥ 90 %, application ≥ 85 %).
 
 ## Commandes
-Disponibles : `inventory`, `check`, `darks-todo`, `run` (étapes `inventory`, `check`, `masters`, `calibrate`, `astrometry`, `quality`, `catalog`, `photometry`, `differential`, `detect`, `report`), `report`, `inject`. Environnement : `.venv/` (installer avec `tools/setup.sh` ou `pip install -e ".[dev]"`). Tests Siril de bout en bout dans `tests/e2e/` (marqueur `siril`, sautés si `siril-cli` est absent).
+Disponibles : `doctor`, `inventory`, `check`, `darks-todo`, `run` (étapes `inventory`, `check`, `masters`, `calibrate`, `astrometry`, `quality`, `catalog`, `photometry`, `differential`, `detect`, `report`), `report`, `inject`. Environnement : `.venv/` (installer avec `tools/setup.sh` ou `pip install -e ".[dev]"`). Tests Siril de bout en bout dans `tests/e2e/` (marqueur `siril`, sautés si `siril-cli` est absent).
 ```
 tools/setup.sh                         # installation (.venv, paquet, Siril, config.yaml), relançable
+varstar doctor [-c config.yaml] [--offline] # vérifie l'installation (Siril, bibliothèque, serveurs Gaia/VSX)
 varstar inventory <dossier>            # inventaire + niveaux de calibration, sans rien calculer
 varstar check <dossier> [--headers-only] # contrôles qualité précoces (qa/qa.md), dès le lendemain d'une séance
 varstar run <dossier> [-c config.yaml] # pipeline complet

@@ -745,3 +745,57 @@ def test_clock_contract(clock):
     assert np.dot(sept, mar) < 0                                       # six months later: other side
     site_shift = np.linalg.norm(sept - np.array(states[3].position_ls))
     assert 0 < site_shift <= 0.0213
+
+
+# --------------------------------------------------------------------------- InstallationProbe
+
+@pytest.fixture(params=["fake", "real"])
+def installation(request, tmp_path):
+    """A computer with Siril 1.4.5, a library, a good and a bad CSV, one server up and one down."""
+    import requests
+
+    from fakes import FakeInstallation
+    from varstar.adapters.installation import SystemInstallation
+    from varstar.domain.doctor import FolderProbe, SirilProbe
+    path = {name: str(tmp_path / name) for name in ("siril-cli", "no-siril", "lib", "new", "good.csv", "bad.csv")}
+    if request.param == "fake":
+        return path, FakeInstallation(
+            sirils={path["no-siril"]: SirilProbe(path["no-siril"], False)},
+            folders={path["new"]: FolderProbe(path["new"], False),
+                     path["bad.csv"]: FolderProbe(path["bad.csv"], True, "ce n'est pas un dossier")},
+            problems={path["bad.csv"]: "illisible", "https://down.org/tap": "injoignable"})
+    (tmp_path / "siril-cli").write_text("#!/bin/sh\necho siril 1.4.5\n")
+    (tmp_path / "siril-cli").chmod(0o755)
+    (tmp_path / "lib").mkdir()
+    (tmp_path / "good.csv").write_text("vsx_name,ra,dec,mag\nRR Lyr,291.3663,42.7844,7.6\n")
+    (tmp_path / "bad.csv").write_text("x\n1\n")
+
+    def vsx(url, *cone):
+        if "down" in url:
+            raise requests.ConnectionError("down")
+        return ("#Table\tB_vsx_vsx:\n\nOID\tName\tRAJ2000\tDEJ2000\tf_min\nunits\n---\n"
+                "1\tRR Lyr\t291.3663\t42.7844\t \n")
+
+    def gaia(url, query):
+        if "down" in url:
+            import pyvo
+            raise pyvo.dal.DALFormatError(requests.ConnectionError("down"), url)
+        return {"source_id": [1], "ra": [291.3663], "dec": [42.7844], "phot_g_mean_mag": [7.6]}, False
+    return path, SystemInstallation(gaia_fetch=gaia, vsx_fetch=vsx)
+
+
+def test_installation_probe_contract(installation):
+    path, probe = installation
+    assert probe.python_version() >= (3, 11) and probe.packages()["numpy"]
+    siril = probe.siril(path["siril-cli"])
+    assert siril.found and siril.release == (1, 4, 5) and siril.problem is None
+    assert not probe.siril(path["no-siril"]).found
+    assert probe.folder(path["lib"]).exists and probe.folder(path["lib"]).problem is None
+    assert not probe.folder(path["new"]).exists and probe.folder(path["new"]).problem is None
+    assert probe.folder(path["bad.csv"]).problem
+    for check in (probe.star_file, probe.variable_file):
+        assert check(path["good.csv"]) is None and check(path["bad.csv"])
+    for ask in (probe.gaia_server, probe.vsx_server):
+        up, down = ask("https://up.org/tap"), ask("https://down.org/tap")
+        assert (up.host, up.problem) == ("up.org", None) and up.seconds >= 0
+        assert down.host == "down.org" and "injoignable" in down.problem

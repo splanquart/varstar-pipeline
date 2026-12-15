@@ -20,8 +20,41 @@ Référence de toutes les commandes et options. Pour une première prise en main
 - **Caches** : chaque étape note ses entrées et sa configuration. Si rien n'a changé, elle est sautée
   quand on relance. `--force` refait tout.
 - **Codes de sortie** : `0` succès ; `1` erreur d'utilisation (configuration invalide, dossier
-  inconnu, Siril absent…) ; `2` (`run`) au moins un groupe d'images n'a pas pu être calibré ;
+  inconnu, Siril absent…), ou au moins une erreur trouvée par `doctor` ; `2` (`run`) au moins un groupe d'images n'a pas pu être calibré ;
   `3` (`check`) au moins un contrôle qualité en erreur.
+
+## `varstar doctor`
+
+```
+varstar doctor [-c config.yaml] [--offline]
+```
+
+Vérifie l'installation **avant la première exécution**, sans rien écrire. `tools/setup.sh` la lance à la fin
+de l'installation. Une ligne par contrôle, suivie de la correction à faire s'il y a lieu :
+
+| Contrôle | Erreur | Avertissement |
+|---|---|---|
+| Python et bibliothèques | Python antérieur à 3.11, bibliothèque manquante | liste des bibliothèques introuvable |
+| Configuration (`-c`) | fichier illisible, clé inconnue ou invalide ; les contrôles suivants ne sont alors pas faits | sans `-c` : un `config.yaml` du dossier courant n'est pas lu |
+| Siril (`paths.siril_cli`) | absent, ne s'exécute pas, ou version antérieure à 1.4 | version illisible |
+| Bibliothèque (`paths.library`) | écriture ou création impossible | — |
+| Serveurs Gaia (`astrometry.tap_urls`) | aucun ne fonctionne | une ligne par serveur en panne |
+| Serveurs VSX (`catalog.vsx_urls`) | — | une ligne par serveur en panne ; aucun ne fonctionne |
+| Catalogues CSV (`astrometry.catalog`, `catalog.source`, `catalog.vsx_source`) | fichier d'étoiles illisible ou vide | liste de variables illisible ou vide |
+
+Chaque serveur reçoit une vraie petite requête (l'étoile RR Lyr), pas un simple test de connexion : un
+serveur dont la base de données est arrêtée est donc signalé en panne. Sans réponse, l'attente est de 15 s par
+serveur. Un seul serveur de chaque catalogue suffit, et aucun n'est nécessaire si le champ est déjà dans
+`<library>/catalogs`.
+
+Si la commande elle-même ne démarre pas, une bibliothèque Python manque : relancer `tools/setup.sh`.
+
+| Option | Rôle |
+|---|---|
+| `--config`, `-c` | Fichier de configuration YAML à vérifier. |
+| `--offline` | Ne pas interroger les serveurs Gaia et VSX. |
+
+Code de sortie : `1` s'il y a au moins une erreur, `0` sinon (même avec des avertissements).
 
 ## `varstar inventory`
 

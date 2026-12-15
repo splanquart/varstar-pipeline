@@ -476,6 +476,13 @@ Choix validés par l'utilisateur sur l'issue (commentaire du 13/12/2026), puis m
   - Les clés propres au jeu de données (`same_optical_setup`, `whole_train_rotation_nights`) restent dans `config.yaml`.
 - **Tests `real_data`** : `tests/e2e/test_real_data.py` relit les sorties d'une exécution complète sans rien recalculer (toutes les nuits, élongation, plancher, variables VSX, test d'injection). Ils visent `varstar_work/YEAR_2021`, ou le dossier `VARSTAR_FULL_WORKDIR`, et sont sautés si l'année n'y est pas complète.
 
+**D33 — `varstar doctor` : ce qui bloque et ce qui avertit (issue #50, 15/12/2026).**
+- **Siril** absent, ou antérieur à 1.4 : erreur. Les versions plus anciennes n'ont jamais été testées.
+- **Serveurs Gaia et VSX** : une vraie petite requête par serveur (RR Lyr, présente dans les deux catalogues, délai 15 s) et **une ligne par serveur**, qui dit s'il fonctionne ou pourquoi non. Un test de connexion ne suffit pas : le 15/12/2026, VizieR à Harvard répondait « 200 » alors que sa base de données était arrêtée.
+- Aucun serveur Gaia : erreur (`run` échoue, sauf champ déjà en cache). Aucun serveur VSX : avertissement (`run` continue, D27).
+- **Sans `-c`**, les défauts sont vérifiés, comme pour les autres commandes, et un `./config.yaml` ignoré est signalé ([#49](https://github.com/splanquart/varstar-pipeline/issues/49)).
+- Rien n'est écrit ; la bibliothèque n'est pas créée. `tools/setup.sh` se termine par cette commande, et un problème signalé n'annule pas l'installation.
+
 ## Questions ouvertes (à confirmer par l'utilisateur ; défauts entre crochets)
 
 Aucune pour l'instant.

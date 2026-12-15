@@ -110,7 +110,7 @@ def test_gaia_falls_back_and_explains_failures(tmp_path):
         bad.cone(60.44, 36.11, 0.3, 13.0)
     msg = str(exc.value)
     for part in ("down : injoignable", "slow : pas de réponse en 30 s", "html : réponse inattendue",
-                 "http : 500 Server Error", "adql : unknown table", "full : résultat tronqué",
+                 "http : erreur HTTP 500", "adql : unknown table", "full : résultat tronqué",
                  "cols : colonnes inattendues", "astrometry.catalog"):
         assert part in msg, part
 

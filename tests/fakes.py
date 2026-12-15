@@ -17,6 +17,7 @@ import numpy as np
 
 from varstar.domain.astrometry import CatalogStars, SolveJob, SolveResult, SolveSettings, WcsSolution
 from varstar.domain.calibration import CalibrationSensor, FileStat, MasterRecord, PipelineError, Rejection
+from varstar.domain.doctor import FolderProbe, ServerProbe, SirilProbe
 from varstar.domain.model import Frame, Inventory, SourceScan
 from varstar.domain.plan import GroupPlan
 from varstar.domain.photometry import ApertureSettings, FrameJob, FramePhotometry, measure_columns
@@ -679,3 +680,43 @@ class FakeFrameInjector:
                 self.store.write_image(str(Path(j.target).relative_to(self.store.root)), np.zeros((2, 2)))
             out[j.target] = err
         return out
+
+
+class FakeInstallation:
+    """``InstallationProbe`` of an imaginary computer where everything works, except what is given:
+    ``sirils`` and ``folders`` (path → probe), ``problems`` (file path or server URL → reason)."""
+
+    def __init__(self, sirils: dict[str, SirilProbe] | None = None, folders: dict[str, FolderProbe] | None = None,
+                 problems: dict[str, str] | None = None, python: tuple[int, int, int] = (3, 13, 1),
+                 packages: dict[str, str | None] | None = None):
+        self.sirils, self.folders, self.problems = sirils or {}, folders or {}, problems or {}
+        self.python, self._packages = python, {"numpy": "2.0.0"} if packages is None else packages
+        self.asked: list[str] = []
+
+    def python_version(self) -> tuple[int, int, int]:
+        return self.python
+
+    def packages(self) -> dict[str, str | None]:
+        return self._packages
+
+    def siril(self, path: str) -> SirilProbe:
+        self.asked.append(path)
+        return self.sirils.get(path, SirilProbe(path, True, "1.4.5", (1, 4, 5)))
+
+    def folder(self, path: str) -> FolderProbe:
+        self.asked.append(path)
+        return self.folders.get(path, FolderProbe(path, exists=True))
+
+    def star_file(self, path: str) -> str | None:
+        self.asked.append(path)
+        return self.problems.get(path)
+
+    def variable_file(self, path: str) -> str | None:
+        return self.star_file(path)
+
+    def gaia_server(self, url: str) -> ServerProbe:
+        self.asked.append(url)
+        return ServerProbe(url.split("/")[2], self.problems.get(url), 0.5)
+
+    def vsx_server(self, url: str) -> ServerProbe:
+        return self.gaia_server(url)
