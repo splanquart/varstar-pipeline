@@ -82,7 +82,7 @@ print(load_settings().paths.siril_cli)')"
 fi
 
 # 4. Vérification -------------------------------------------------------------------------------------
-say "4/4 Vérification (varstar doctor ; jusqu'à une minute si des serveurs ne répondent pas)"
+say "4/4 Vérification (varstar doctor ; jusqu'à 2 min 30 environ si aucun serveur ne répond)"
 PROBLEMS=""
 "$VENV/bin/varstar" doctor -c config.yaml || PROBLEMS=1
 

@@ -98,9 +98,24 @@ def test_servers_receive_a_real_query_and_an_empty_answer_is_a_failure():
     assert asked[0][0] == "https://g.org/tap" and "gaiadr3.gaia_source" in asked[0][1]
 
 
+def test_each_catalogue_has_its_own_timeout(monkeypatch):
+    """60 s for Gaia (limit of the ESA archive), 15 s for VSX, down to the HTTP request and the message."""
+    import requests
+    waited = []
+
+    def silent(self, *args, **kwargs):
+        waited.append(kwargs["timeout"])
+        raise requests.ReadTimeout("silence")
+    monkeypatch.setattr(requests.Session, "request", silent)
+    probe = SystemInstallation()
+    assert probe.gaia_server("https://g.org/tap").problem == "pas de réponse en 60 s"
+    assert probe.vsx_server("https://v.org").problem == "pas de réponse en 15 s"
+    assert waited == [60, 15]
+
+
 @pytest.mark.network
 def test_real_unreachable_servers():
-    probe = SystemInstallation(timeout_s=10)
+    probe = SystemInstallation(gaia_timeout_s=10, vsx_timeout_s=10)
     assert "injoignable" in probe.gaia_server("https://nonexistent.invalid/tap").problem
     assert "injoignable" in probe.vsx_server("https://nonexistent.invalid").problem
 

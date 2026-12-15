@@ -62,9 +62,10 @@ dans un fichier (ou avec la variable d'environnement `NO_COLOR`).
 | Catalogues CSV (`astrometry.catalog`, `catalog.source`, `catalog.vsx_source`) | fichier d'étoiles illisible ou vide | liste de variables illisible ou vide |
 
 Chaque serveur reçoit une vraie petite requête (l'étoile RR Lyr), pas un simple test de connexion : un
-serveur dont la base de données est arrêtée est donc signalé en panne. Sans réponse, l'attente est de 15 s par
-serveur. Un seul serveur de chaque catalogue suffit, et aucun n'est nécessaire si le champ est déjà dans
-`<library>/catalogs`.
+serveur dont la base de données est arrêtée est donc signalé en panne. Sans réponse, l'attente est de 60 s par
+serveur Gaia (l'ESA coupe elle-même les requêtes à 60 s) et de 15 s par serveur VSX, soit environ 2 min 30 au
+pire avec les quatre serveurs par défaut. Un seul serveur de chaque catalogue suffit, et aucun n'est
+nécessaire si le champ est déjà dans `<library>/catalogs`.
 
 Si la commande elle-même ne démarre pas, une bibliothèque Python manque : relancer `tools/setup.sh`.
 

@@ -28,18 +28,22 @@ from .vsx_catalog import CsvVariableCatalog, VizierVsxCatalog
 WITNESS = {"ra": 291.3663, "dec": 42.7844, "radius_deg": 0.02}
 WITNESS_MAG_LIMIT = 13.0
 EMPTY = "réponse vide (l'étoile témoin RR Lyr manque)"
-SERVER_TIMEOUT_S = 15.0
+# ESA stops synchronous queries after 60 s, with or without an account: waiting longer is useless there
+# (https://www.cosmos.esa.int/web/gaia-users/archive/collaborate#GaiaArchiveUserQuotas). Heidelberg allows
+# 30 min by default: 60 s is our choice for it. VSX goes through VizieR, which has no such limit and is fast.
+GAIA_TIMEOUT_S = 60.0
+VSX_TIMEOUT_S = 15.0
 
 
 class SystemInstallation:
     """``gaia_fetch`` and ``vsx_fetch`` replace the network in the tests (see the two catalogue adapters)."""
 
-    def __init__(self, timeout_s: float = SERVER_TIMEOUT_S,
+    def __init__(self, gaia_timeout_s: float = GAIA_TIMEOUT_S, vsx_timeout_s: float = VSX_TIMEOUT_S,
                  gaia_fetch: Callable[[str, str], tuple[Mapping[str, Any], bool]] | None = None,
                  vsx_fetch: Callable[[str, float, float, float], str] | None = None):
         nowhere = Path(os.devnull)            # no cache: ``query`` never touches it
-        self._gaia = GaiaTapCatalog(nowhere, (), timeout_s=timeout_s, fetch=gaia_fetch)
-        self._vsx = VizierVsxCatalog(nowhere, (), timeout_s=timeout_s, fetch=vsx_fetch)
+        self._gaia = GaiaTapCatalog(nowhere, (), timeout_s=gaia_timeout_s, fetch=gaia_fetch)
+        self._vsx = VizierVsxCatalog(nowhere, (), timeout_s=vsx_timeout_s, fetch=vsx_fetch)
 
     # ------------------------------------------------------------------ this computer
 

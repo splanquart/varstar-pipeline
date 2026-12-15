@@ -72,11 +72,11 @@ def test_short_path():
 def test_one_line_per_check_in_80_columns():
     long = Diagnostic(WARNING, CATALOGS, "gaia.ari.uni-heidelberg.de", "en panne", "Incorrect ADQL query: " + "x " * 20,
                       level=1)
-    slow = Diagnostic(WARNING, CATALOGS, "gea.esac.esa.int", "en panne", "pas de réponse en 15 s", level=1)
+    slow = Diagnostic(WARNING, CATALOGS, "gea.esac.esa.int", "en panne", "pas de réponse en 60 s", level=1)
     text = render([long, slow], width=80)
     lines = text[text.index("🌐"):text.index("╭")].strip().splitlines()
     assert len(lines) == 3 and "heidelberg.de en panne" in lines[1]
-    assert lines[1].rstrip().endswith("…") and lines[2].rstrip().endswith("pas de réponse en 15 s")
+    assert lines[1].rstrip().endswith("…") and lines[2].rstrip().endswith("pas de réponse en 60 s")
 
 
 def test_outside_a_terminal_lines_are_not_cut(monkeypatch):
