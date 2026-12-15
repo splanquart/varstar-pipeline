@@ -115,7 +115,7 @@ def check_config(path: str | None, error: str | None, ignored: str | None) -> li
 
 def config_blocks() -> list[Diagnostic]:
     """Lines that cannot be checked with an invalid configuration."""
-    return [Diagnostic(SKIPPED, section, name, "non vérifié", "corriger d'abord la configuration")
+    return [Diagnostic(SKIPPED, section, name, "non vérifié", "configuration invalide")
             for section, name in ((TOOLS, "Siril"), (TOOLS, "Masters"), (CATALOGS, "Gaia DR3"), (CATALOGS, "VSX"))]
 
 

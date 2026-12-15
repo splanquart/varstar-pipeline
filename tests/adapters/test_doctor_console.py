@@ -64,8 +64,19 @@ def test_markup_in_a_message_is_printed_as_is():
 
 def test_short_path():
     assert short_path(str(Path.home() / "lib"), 40) == "~/lib" and short_path("3,7 s", 1) == "3,7 s"
-    short = short_path("/Applications/Siril.app/Contents/MacOS/siril-cli", 30)
-    assert len(short) == 30 and short.startswith("/Applic") and "…" in short and short.endswith("/siril-cli")
+    siril = "/Applications/Siril.app/Contents/MacOS/siril-cli"
+    assert short_path(siril, 60) == siril and short_path(siril, 22) == "…/MacOS/siril-cli"
+    assert short_path(siril, 5) == "…/siril-cli"
+
+
+def test_one_line_per_check_in_80_columns():
+    long = Diagnostic(WARNING, CATALOGS, "gaia.ari.uni-heidelberg.de", "en panne", "Incorrect ADQL query: " + "x " * 20,
+                      level=1)
+    slow = Diagnostic(WARNING, CATALOGS, "gea.esac.esa.int", "en panne", "pas de réponse en 15 s", level=1)
+    text = render([long, slow], width=80)
+    lines = text[text.index("🌐"):text.index("╭")].strip().splitlines()
+    assert len(lines) == 3 and "heidelberg.de en panne" in lines[1]
+    assert lines[1].rstrip().endswith("…") and lines[2].rstrip().endswith("pas de réponse en 15 s")
 
 
 def test_outside_a_terminal_lines_are_not_cut(monkeypatch):

@@ -23,7 +23,7 @@ STYLES = {OK: "green", INFO: "dim", SKIPPED: "dim", WARNING: "yellow", ERROR: "b
 SECTIONS = {ENVIRONMENT: "💻 Environnement", TOOLS: "🔭 Outils", CATALOGS: "🌐 Catalogues"}
 
 INDENT = 5                        # spaces before the lines of a section, and more for each sub-level
-ICON_W, NAME_W, STATE_W = 4, 34, 18
+ICON_W, NAME_W, STATE_W = 4, 32, 17      # leaves 22 characters of detail in an 80-column terminal
 PANEL_W = 88
 PIPE_W = 200                      # outside a terminal: never cut a line
 
@@ -34,16 +34,18 @@ def console() -> Console:
 
 
 def short_path(text: str, width: int) -> str:
-    """A path with « ~ », and its middle replaced by « … » when it is wider than ``width``; any other text as is."""
+    """A path with « ~ », reduced to its last folders (« …/MacOS/siril-cli ») when it is wider than ``width``;
+    any other text as is."""
     if not text.startswith("/"):
         return text
     home = str(Path.home())
     if text == home or text.startswith(home + "/"):
         text = "~" + text[len(home):]
-    if len(text) <= width or width < 10:
+    if len(text) <= width:
         return text
-    tail = (width - 1) * 2 // 3
-    return text[:width - 1 - tail] + "…" + text[-tail:]
+    parts = text.split("/")
+    tails = ("…/" + "/".join(parts[i:]) for i in range(1, len(parts)))
+    return next((t for t in tails if len(t) <= width), "…/" + parts[-1])
 
 
 class DoctorView:
@@ -85,10 +87,12 @@ class DoctorView:
         row = Table.grid()
         for width in (left, ICON_W, name_w, STATE_W):
             row.add_column(width=width)
-        row.add_column(overflow="fold")
-        room = self.out.width - left - ICON_W - name_w - STATE_W
+        row.add_column()
+        room = max(self.out.width - left - ICON_W - name_w - STATE_W, 1)
+        detail = Text(short_path(d.detail, room), style="dim")
+        detail.truncate(room, overflow="ellipsis")      # one line per check; rich would squeeze the other columns
         row.add_row("", ICONS[d.severity], Text(d.name, style="dim" if d.level else "bold"),
-                    Text(d.state, style=STYLES[d.severity]), Text(short_path(d.detail, room), style="dim"))
+                    Text(d.state, style=STYLES[d.severity]), detail)
         self.out.print(row)
 
     def finish(self, v: Verdict, next_step: str) -> None:

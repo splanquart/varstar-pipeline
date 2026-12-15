@@ -260,7 +260,7 @@ def doctor(config: Optional[Path] = ConfigOpt,
             items.append(d)
             view.add(d)
         conclusion = diagnosis.verdict(items)
-        view.finish(conclusion, "varstar inventory <dossier des images brutes>" + (f" -c {config}" if config else ""))
+        view.finish(conclusion, "varstar inventory <dossier>" + (f" -c {config}" if config else ""))
     if conclusion.severity == diagnosis.ERROR:
         raise typer.Exit(1)
 

@@ -46,7 +46,8 @@ de l'installation. Une ligne par contrôle, puis le verdict dans un cadre, avec 
 ```
 
 ✅ bon, 🟠 à surveiller, ❌ à corriger avant `varstar run`, ⚪ non vérifié ou désactivé. Un serveur en panne
-n'est pas compté dans le verdict quand un autre le remplace. Les couleurs disparaissent quand la sortie va
+n'est pas compté dans le verdict quand un autre le remplace. Un détail trop long pour la fenêtre est coupé (« … ») :
+l'élargir pour en voir plus. Les couleurs disparaissent quand la sortie va
 dans un fichier (ou avec la variable d'environnement `NO_COLOR`).
 
 
