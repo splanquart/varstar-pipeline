@@ -30,7 +30,25 @@ varstar doctor [-c config.yaml] [--offline]
 ```
 
 Vérifie l'installation **avant la première exécution**, sans rien écrire. `tools/setup.sh` la lance à la fin
-de l'installation. Une ligne par contrôle, suivie de la correction à faire s'il y a lieu :
+de l'installation. Une ligne par contrôle, puis le verdict dans un cadre, avec les corrections à faire :
+
+```
+🔭 Outils
+     ✅  Siril                             1.4.5             /Applications/Siril.app/…/siril-cli
+     ✅  Masters                           accessible        ~/varstar_library
+
+🌐 Catalogues
+     ✅  Gaia DR3                          1 serveur sur 2   un seul suffit
+          🟠  gaia.ari.uni-heidelberg.de   en panne          erreur HTTP 500
+          ✅  gea.esac.esa.int             répond            3,7 s
+
+╭─ ✅ Tout est prêt ───────────────────────────────────────────────╮
+```
+
+✅ bon, 🟠 à surveiller, ❌ à corriger avant `varstar run`, ⚪ non vérifié ou désactivé. Un serveur en panne
+n'est pas compté dans le verdict quand un autre le remplace. Les couleurs disparaissent quand la sortie va
+dans un fichier (ou avec la variable d'environnement `NO_COLOR`).
+
 
 | Contrôle | Erreur | Avertissement |
 |---|---|---|

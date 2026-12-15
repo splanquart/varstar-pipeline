@@ -481,6 +481,7 @@ Choix validés par l'utilisateur sur l'issue (commentaire du 13/12/2026), puis m
 - **Serveurs Gaia et VSX** : une vraie petite requête par serveur (RR Lyr, présente dans les deux catalogues, délai 15 s) et **une ligne par serveur**, qui dit s'il fonctionne ou pourquoi non. Un test de connexion ne suffit pas : le 15/12/2026, VizieR à Harvard répondait « 200 » alors que sa base de données était arrêtée.
 - Aucun serveur Gaia : erreur (`run` échoue, sauf champ déjà en cache). Aucun serveur VSX : avertissement (`run` continue, D27).
 - **Sans `-c`**, les défauts sont vérifiés, comme pour les autres commandes, et un `./config.yaml` ignoré est signalé ([#49](https://github.com/splanquart/varstar-pipeline/issues/49)).
+- **Affichage** (choisi par l'utilisateur) : sections indentées, un emoji et une couleur par état, verdict et corrections dans un cadre à la fin (`rich`, déjà installé par typer). Un serveur en panne remplacé par un autre est montré, mais ne compte pas dans le verdict.
 - Rien n'est écrit ; la bibliothèque n'est pas créée. `tools/setup.sh` se termine par cette commande, et un problème signalé n'annule pas l'installation.
 
 ## Questions ouvertes (à confirmer par l'utilisateur ; défauts entre crochets)

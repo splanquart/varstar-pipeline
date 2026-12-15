@@ -3,7 +3,7 @@
 from builders import make_settings
 from fakes import FakeInstallation
 from varstar.application.doctor import run_doctor
-from varstar.domain.doctor import ERROR, INFO, OK, WARNING, FolderProbe, SirilProbe
+from varstar.domain.doctor import ERROR, INFO, OK, SKIPPED, WARNING, FolderProbe, SirilProbe
 from varstar.domain.settings import SettingsError
 
 GAIA = ["https://gaia1.org/tap", "https://gaia2.org/tap"]
@@ -25,8 +25,12 @@ def failing(error):
     return load
 
 
-def messages(items, severity):
-    return [d.message for d in items if d.severity == severity]
+def names(items, severity):
+    return [d.name for d in items if d.severity == severity]
+
+
+def problems(items):
+    return [d.problem for d in items if d.problem]
 
 
 def test_everything_works():
@@ -36,33 +40,34 @@ def test_everything_works():
     assert probe.asked == ["/siril", "/lib", *GAIA, *VSX]
 
 
-def test_one_line_per_server():
+def test_one_line_per_server_under_its_catalogue():
     items = doctor(FakeInstallation(problems={GAIA[0]: "erreur HTTP 500", VSX[1]: "pas de réponse en 15 s"}))
-    down = messages(items, WARNING)
-    assert len(down) == 2 and "gaia1.org" in down[0] and "500" in down[0] and "vsx2.org" in down[1]
-    up = messages(items, OK)
-    assert any("gaia2.org : fonctionne" in m for m in up) and any("vsx1.org : fonctionne" in m for m in up)
-    assert not messages(items, ERROR)
+    assert [(d.name, d.level) for d in items[-6:]] == [("Gaia DR3", 0), ("gaia1.org", 1), ("gaia2.org", 1),
+                                                       ("VSX", 0), ("vsx1.org", 1), ("vsx2.org", 1)]
+    assert names(items, WARNING) == ["gaia1.org", "vsx2.org"] and problems(items) == []
 
 
 def test_no_server_at_all():
     items = doctor(FakeInstallation(problems={u: "injoignable" for u in GAIA + VSX}))
-    error, = messages(items, ERROR)
-    assert "Gaia" in error
-    assert len(messages(items, WARNING)) == 5          # four servers, and the VSX summary
+    assert names(items, ERROR) == ["Gaia DR3"] and len(problems(items)) == 2
+
+
+def test_progress_names_each_server():
+    said = []
+    doctor(FakeInstallation(), progress=said.append)
+    assert said == ["Gaia DR3 : gaia1.org…", "Gaia DR3 : gaia2.org…", "VSX : vsx1.org…", "VSX : vsx2.org…"]
 
 
 def test_siril_and_library_problems_do_not_stop_the_checks():
     probe = FakeInstallation(sirils={"/siril": SirilProbe("/siril", False)},
                              folders={"/lib": FolderProbe("/lib", True, "lecture seule")})
-    assert len(messages(doctor(probe), ERROR)) == 2
+    assert names(doctor(probe), ERROR) == ["Siril", "Masters"]
     assert VSX[-1] in probe.asked
 
 
 def test_offline_asks_no_server():
     probe = FakeInstallation()
-    items = doctor(probe, offline=True)
-    assert len(messages(items, INFO)) == 2 and probe.asked == ["/siril", "/lib"]
+    assert names(doctor(probe, offline=True), SKIPPED) == ["Gaia DR3", "VSX"] and probe.asked == ["/siril", "/lib"]
 
 
 def test_invalid_or_unreadable_configuration_skips_what_depends_on_it():
@@ -71,23 +76,25 @@ def test_invalid_or_unreadable_configuration_skips_what_depends_on_it():
                         (UnicodeDecodeError("utf-8", b"\xff", 0, 1, "invalide"), "c.yaml")):
         probe = FakeInstallation()
         items = list(run_doctor(failing(error), probe, config="c.yaml"))
-        message, = messages(items, ERROR)
-        assert text in message and "non vérifiés" in items[-1].message and probe.asked == []
+        problem, = problems(items)
+        assert text in problem and names(items, ERROR) == ["Configuration"] and probe.asked == []
+        assert names(items, SKIPPED) == ["Siril", "Masters", "Gaia DR3", "VSX"]
 
 
 def test_ignored_config_is_reported():
-    assert "config.yaml" in messages(doctor(FakeInstallation(), ignored_config="config.yaml"), WARNING)[0]
+    assert names(doctor(FakeInstallation(), ignored_config="config.yaml"), WARNING) == ["config.yaml"]
 
 
 def test_local_catalogues_replace_the_servers():
     cfg = make_settings(astrometry={"catalog": "a.csv"}, catalog={"source": "b.csv", "vsx_source": "v.csv"})
     probe = FakeInstallation(problems={"b.csv": "illisible", "v.csv": "illisible"})
     items = doctor(probe, cfg, offline=True)
-    assert probe.asked[-3:] == ["a.csv", "b.csv", "v.csv"] and not messages(items, INFO)
-    assert "catalog.source" in messages(items, ERROR)[0] and "catalog.vsx_source" in messages(items, WARNING)[0]
+    assert probe.asked[-3:] == ["a.csv", "b.csv", "v.csv"] and not names(items, SKIPPED)
+    assert names(items, ERROR) == ["catalog.source"] and names(items, WARNING) == ["catalog.vsx_source"]
 
 
 def test_one_local_catalogue_still_needs_gaia():
     probe = FakeInstallation()
-    doctor(probe, make_settings(astrometry={"catalog": "a.csv", "tap_urls": GAIA}, catalog={"vsx_source": "none"}))
-    assert probe.asked[-3:] == ["a.csv", *GAIA]
+    items = doctor(probe, make_settings(astrometry={"catalog": "a.csv", "tap_urls": GAIA},
+                                        catalog={"vsx_source": "none"}))
+    assert probe.asked[-3:] == ["a.csv", *GAIA] and names(items, INFO) == ["VSX"]

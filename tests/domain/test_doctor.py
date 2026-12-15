@@ -2,9 +2,10 @@
 
 import pytest
 
-from varstar.domain.doctor import (ERROR, INFO, OK, WARNING, Diagnostic, FolderProbe, ServerProbe, SirilProbe,
-                                   check_catalog_file, check_config, check_library, check_packages, check_python,
-                                   check_server, check_siril, counts, summarize_gaia, summarize_vsx)
+from varstar.domain.doctor import (ERROR, OK, REASON_MAX, SKIPPED, TOOLS, WARNING, Diagnostic, FolderProbe,
+                                   ServerProbe, SirilProbe, check_catalog_file, check_config, check_library,
+                                   check_packages, check_python, check_server, check_siril, plural, skipped_servers,
+                                   summarize_gaia, summarize_vsx, verdict)
 
 UP = ServerProbe("up.org", None, 1.25)
 DOWN = ServerProbe("down.org", "erreur HTTP 500", 0.1)
@@ -18,7 +19,7 @@ def test_python(version, severity):
 def test_packages():
     assert check_packages({"numpy": "2.0", "scipy": "1.0"}).severity == OK
     missing = check_packages({"numpy": "2.0", "scipy": None})
-    assert missing.severity == ERROR and "scipy" in missing.message and "numpy" not in missing.message
+    assert missing.severity == ERROR and "scipy" in missing.problem and "numpy" not in missing.problem
     assert check_packages({}).severity == WARNING
 
 
@@ -26,7 +27,7 @@ def test_config():
     assert [d.severity for d in check_config("c.yaml", None, None)] == [OK]
     assert [d.severity for d in check_config(None, None, None)] == [OK]
     bad, = check_config("c.yaml", "Configuration invalide : x.y", None)
-    assert bad.severity == ERROR and "x.y" in bad.message and bad.advice
+    assert bad.severity == ERROR and "x.y" in bad.problem and bad.advice
     ignored = check_config(None, None, "config.yaml")[-1]
     assert ignored.severity == WARNING and "-c config.yaml" in ignored.advice
 
@@ -36,12 +37,13 @@ def test_config():
     (SirilProbe("/s", True, problem="Permission denied"), ERROR, "Permission denied"),
     (SirilProbe("/s", True), WARNING, "illisible"),
     (SirilProbe("/s", True, "1.2.6", (1, 2, 6)), ERROR, "1.2.6"),
-    (SirilProbe("/s", True, "1.4.0-beta3", (1, 4, 0)), OK, "1.4.0-beta3"),
-    (SirilProbe("/s", True, "1.10.0", (1, 10, 0)), OK, "1.10.0")])
+    (SirilProbe("/s", True, "1.4.0-beta3", (1, 4, 0)), OK, ""),
+    (SirilProbe("/s", True, "1.10.0", (1, 10, 0)), OK, "")])
 def test_siril(probe, severity, text):
     d = check_siril(probe)
-    assert d.severity == severity and text in d.message and "/s" in d.message
-    assert bool(d.advice) == (severity != OK)
+    assert d.severity == severity and text in d.problem
+    assert bool(d.advice) == bool(d.problem) == (severity != OK)
+    assert severity != OK or (d.state, d.detail) == (probe.version, "/s")
 
 
 def test_missing_siril_names_the_one_found_elsewhere():
@@ -50,26 +52,30 @@ def test_missing_siril_names_the_one_found_elsewhere():
 
 
 def test_library():
-    assert check_library(FolderProbe("/lib", True)).severity == OK
+    assert check_library(FolderProbe("/lib", True)).state == "accessible"
     new = check_library(FolderProbe("/lib", False))
-    assert new.severity == OK and "sera créée" in new.message
+    assert new.severity == OK and new.state == "à créer"
     bad = check_library(FolderProbe("/lib", True, "Permission denied"))
-    assert bad.severity == ERROR and "paths.library" in bad.advice
+    assert bad.severity == ERROR and "Permission denied" in bad.problem and "paths.library" in bad.advice
 
 
 def test_server_lines_say_what_works_and_what_does_not():
-    up, down = check_server("VSX", UP), check_server("VSX", DOWN)
-    assert up.severity == OK and "up.org : fonctionne" in up.message and "1,2 s" in up.message
-    assert down.severity == WARNING and "down.org : ne fonctionne pas (erreur HTTP 500)" in down.message
-    assert check_server("VSX", ServerProbe("h")).message.endswith("(réponse)")
+    up, down = check_server(UP), check_server(DOWN)
+    assert (up.severity, up.name, up.state, up.detail) == (OK, "up.org", "répond", "1,2 s")
+    assert (down.severity, down.name, down.state, down.detail) == (WARNING, "down.org", "en panne", "erreur HTTP 500")
+    assert check_server(ServerProbe("h")).detail == ""
+    long = check_server(ServerProbe("h", "x" * 200)).detail
+    assert len(long) == REASON_MAX and long.endswith("…")
 
 
 def test_one_working_server_is_enough_and_vsx_never_blocks():
     for summarize in (summarize_gaia, summarize_vsx):
         d = summarize([DOWN, UP])
-        assert d.severity == OK and "1 serveur(s) sur 2" in d.message
+        assert (d.severity, d.state, d.detail, d.problem) == (OK, "1 serveur sur 2", "un seul suffit", "")
+        assert summarize([UP, UP]).state == "2 serveurs sur 2"
     for down in ([DOWN, DOWN], []):
         assert summarize_gaia(down).severity == ERROR and summarize_vsx(down).severity == WARNING
+        assert summarize_gaia(down).problem and summarize_vsx(down).advice
 
 
 def test_catalog_file():
@@ -78,6 +84,30 @@ def test_catalog_file():
     assert check_catalog_file("catalog.vsx_source", "v.csv", "illisible", required=False).severity == WARNING
 
 
-def test_counts():
-    assert counts([Diagnostic(OK, "a"), Diagnostic(ERROR, "b"), Diagnostic(OK, "c")]) == {
-        OK: 2, INFO: 0, WARNING: 0, ERROR: 1}
+def test_plural():
+    assert [plural(n, "serveur") for n in (0, 1, 2)] == ["0 serveur", "1 serveur", "2 serveurs"]
+    assert plural(1, "point à surveiller") == "1 point à surveiller"
+    assert plural(3, "erreur à corriger") == "3 erreurs à corriger"
+
+
+def test_verdict():
+    fine = Diagnostic(OK, TOOLS, "a", "ok")
+    warning = Diagnostic(WARNING, TOOLS, "b", "bof", problem="b", advice="x")
+    error = Diagnostic(ERROR, TOOLS, "c", "non", problem="c", advice="y")
+    assert (verdict([fine]).severity, verdict([fine]).title) == (OK, "Tout est prêt")
+    assert verdict([fine, warning]).title == "Prêt à lancer, 1 point à surveiller"
+    v = verdict([warning, error, fine, warning])
+    assert v.severity == ERROR and v.title == "Pas prêt : 1 erreur à corriger, 2 points à surveiller"
+    assert v.problems == (error, warning, warning)
+
+
+def test_a_server_down_beside_a_working_one_is_not_counted():
+    v = verdict([summarize_gaia([DOWN, UP]), check_server(DOWN), check_server(UP)])
+    assert v.severity == OK and v.problems == ()
+
+
+def test_verdict_never_says_ready_when_something_was_not_checked():
+    skipped = skipped_servers("VSX")
+    assert skipped.severity == SKIPPED
+    assert verdict([skipped]).title == "Aucun problème trouvé (1 contrôle non fait)"
+    assert verdict([skipped, skipped]).title.endswith("(2 contrôles non faits)")

@@ -2,17 +2,19 @@
 
 from __future__ import annotations
 
-from typing import Callable, Iterator
+from typing import Callable, Iterator, Sequence
+from urllib.parse import urlparse
 
 from ..domain import doctor as rules
-from ..domain.doctor import INFO, Diagnostic
+from ..domain.doctor import Diagnostic, ServerProbe
 from ..domain.settings import Settings, SettingsError
-from .ports import InstallationProbe
+from .ports import InstallationProbe, Progress
 
 
 def run_doctor(load: Callable[[], Settings], probe: InstallationProbe, config: str | None = None,
-               ignored_config: str | None = None, offline: bool = False) -> Iterator[Diagnostic]:
-    """Diagnostics one by one, as soon as each is known (a silent server takes several seconds).
+               ignored_config: str | None = None, offline: bool = False,
+               progress: Progress = lambda message: None) -> Iterator[Diagnostic]:
+    """Diagnostics one by one. ``progress`` names the server being asked: a silent one takes several seconds.
 
     ``load`` reads the configuration (file ``config``, or the defaults); when it is invalid, what depends
     on it is reported as not checked."""
@@ -27,16 +29,23 @@ def run_doctor(load: Callable[[], Settings], probe: InstallationProbe, config: s
         error = f"Fichier de configuration illisible ({config}) : {exc}"
     yield from rules.check_config(config, error, ignored_config)
     if cfg is None:
-        yield Diagnostic(INFO, "Siril, bibliothèque de masters et catalogues : non vérifiés (corriger d'abord la "
-                               "configuration)")
+        yield from rules.config_blocks()
         return
     yield rules.check_siril(probe.siril(cfg.paths.siril_cli))
     yield rules.check_library(probe.folder(cfg.paths.library))
-    yield from _gaia(cfg, probe, offline)
-    yield from _vsx(cfg, probe, offline)
+    yield from _gaia(cfg, probe, offline, progress)
+    yield from _vsx(cfg, probe, offline, progress)
 
 
-def _gaia(cfg: Settings, probe: InstallationProbe, offline: bool) -> Iterator[Diagnostic]:
+def _ask(name: str, ask: Callable[[str], ServerProbe], urls: Sequence[str], progress: Progress) -> list[ServerProbe]:
+    answers = []
+    for url in urls:
+        progress(f"{name} : {urlparse(url).netloc or url}…")
+        answers.append(ask(url))
+    return answers
+
+
+def _gaia(cfg: Settings, probe: InstallationProbe, offline: bool, progress: Progress) -> Iterator[Diagnostic]:
     """Stars of the steps « astrometry » and « catalog »: the same Gaia servers, or a CSV file each."""
     files = [(key, path) for key, path, online in (("astrometry.catalog", cfg.astrometry.catalog, "gaia"),
                                                    ("catalog.source", cfg.catalog.source, "gaia_dr3"))
@@ -46,26 +55,22 @@ def _gaia(cfg: Settings, probe: InstallationProbe, offline: bool) -> Iterator[Di
     if len(files) == 2:
         return
     if offline:
-        yield Diagnostic(INFO, "Gaia DR3 : serveurs non vérifiés (--offline)")
+        yield rules.skipped_servers("Gaia DR3")
         return
-    answers = []
-    for url in cfg.astrometry.tap_urls:
-        answers.append(probe.gaia_server(url))
-        yield rules.check_server("Gaia DR3", answers[-1])
+    answers = _ask("Gaia DR3", probe.gaia_server, cfg.astrometry.tap_urls, progress)
     yield rules.summarize_gaia(answers)
+    yield from map(rules.check_server, answers)
 
 
-def _vsx(cfg: Settings, probe: InstallationProbe, offline: bool) -> Iterator[Diagnostic]:
+def _vsx(cfg: Settings, probe: InstallationProbe, offline: bool, progress: Progress) -> Iterator[Diagnostic]:
     source = cfg.catalog.vsx_source
     if source == "none":
-        yield Diagnostic(INFO, "VSX : variables connues désactivées (catalog.vsx_source: none)")
+        yield rules.vsx_disabled()
     elif source != "vizier":
         yield rules.check_catalog_file("catalog.vsx_source", source, probe.variable_file(source), required=False)
     elif offline:
-        yield Diagnostic(INFO, "VSX : serveurs non vérifiés (--offline)")
+        yield rules.skipped_servers("VSX")
     else:
-        answers = []
-        for url in cfg.catalog.vsx_urls:
-            answers.append(probe.vsx_server(url))
-            yield rules.check_server("VSX", answers[-1])
+        answers = _ask("VSX", probe.vsx_server, cfg.catalog.vsx_urls, progress)
         yield rules.summarize_vsx(answers)
+        yield from map(rules.check_server, answers)

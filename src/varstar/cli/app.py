@@ -11,6 +11,7 @@ from typing import Optional
 
 import typer
 
+from ..adapters.reporting.doctor_console import DoctorView
 from ..adapters.reporting.markdown import todo_markdown
 from ..adapters.reporting.qa_markdown import SEVERITY_FR, summary_line
 from ..domain import doctor as diagnosis
@@ -248,27 +249,20 @@ def darks_todo_cmd(source: Path = SourceArg, config: Optional[Path] = ConfigOpt)
     typer.echo("\n".join(todo_markdown(darks_todo(inv))))
 
 
-DOCTOR_LABELS = {diagnosis.OK: "OK", diagnosis.INFO: "info", diagnosis.WARNING: "avertissement",
-                 diagnosis.ERROR: "ERREUR"}
-
-
 @app.command()
 def doctor(config: Optional[Path] = ConfigOpt,
            offline: bool = typer.Option(False, "--offline", help="Ne pas interroger les serveurs Gaia et VSX")) -> None:
     """Vérifie l'installation avant la première exécution : Python, configuration, Siril, bibliothèque de masters,
     serveurs Gaia et VSX. N'écrit rien."""
-    items = []
-    for d in bootstrap.run_doctor(config, offline):
-        items.append(d)
-        typer.echo(f"  [{DOCTOR_LABELS[d.severity]}] {d.message}")
-        if d.advice:
-            typer.echo(f"      → {d.advice}")
-    n = diagnosis.counts(items)
-    if n[diagnosis.ERROR]:
-        typer.echo(f"Bilan : {n[diagnosis.ERROR]} erreur(s) à corriger avant « varstar run », "
-                   f"{n[diagnosis.WARNING]} avertissement(s).")
+    with DoctorView() as view:
+        items = []
+        for d in bootstrap.run_doctor(config, offline, view.progress):
+            items.append(d)
+            view.add(d)
+        conclusion = diagnosis.verdict(items)
+        view.finish(conclusion, "varstar inventory <dossier des images brutes>" + (f" -c {config}" if config else ""))
+    if conclusion.severity == diagnosis.ERROR:
         raise typer.Exit(1)
-    typer.echo(f"Bilan : aucune erreur, {n[diagnosis.WARNING]} avertissement(s).")
 
 
 def main() -> None:  # pragma: no cover

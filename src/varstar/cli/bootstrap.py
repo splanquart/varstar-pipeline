@@ -45,6 +45,7 @@ from ..application import pipeline as pipeline_use_case
 from ..application import report as report_use_case
 from ..application.inventory import InventoryResult
 from ..application.pipeline import PipelineServices
+from ..application.ports import Progress
 from ..domain.calibration import PipelineError
 from ..domain.doctor import Diagnostic
 from ..domain.model import Inventory
@@ -58,13 +59,14 @@ def _log_level(cfg: Settings) -> str:
     return cfg.runtime.log_level
 
 
-def run_doctor(config: Path | None, offline: bool = False) -> Iterator[Diagnostic]:
+def run_doctor(config: Path | None, offline: bool = False,
+               progress: Progress = lambda message: None) -> Iterator[Diagnostic]:
     """« varstar doctor »: diagnostics of the installation, one by one; nothing is written."""
     default = Path("config.yaml")
     ignored = str(default) if config is None and default.is_file() else None
     return doctor_use_case.run_doctor(lambda: load_settings(config), SystemInstallation(),
                                       config=None if config is None else str(config), ignored_config=ignored,
-                                      offline=offline)
+                                      offline=offline, progress=progress)
 
 
 def step_log(workdir: Path, cfg: Settings) -> StepLog:

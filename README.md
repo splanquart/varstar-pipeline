@@ -62,8 +62,8 @@ varstar doctor -c config.yaml
 ```
 
 Une ligne par contrôle : Python, configuration, Siril, bibliothèque de masters, et chaque serveur Gaia et
-VSX. Chaque erreur est suivie de sa correction. À relancer après un changement de `config.yaml`, ou quand
-un calcul s'arrête sur une erreur réseau.
+VSX. Le cadre final dit si tout est prêt, et sinon quoi corriger. À relancer après un changement de
+`config.yaml`, ou quand un calcul s'arrête sur une erreur réseau.
 
 <details>
 <summary>Installation à la main (sans le script)</summary>

@@ -1,7 +1,7 @@
 """« varstar doctor »: what the installation must provide, and how to fix what is missing (issue #50).
 
 Pure rules: the facts (``*Probe``) are gathered by an ``InstallationProbe`` adapter, each rule turns
-them into ``Diagnostic`` lines (French messages).
+them into ``Diagnostic`` lines (French messages). The layout belongs to ``adapters.reporting.doctor_console``.
 """
 
 from __future__ import annotations
@@ -9,20 +9,31 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Iterable, Mapping, Sequence
 
-OK, INFO, WARNING, ERROR = "ok", "info", "warning", "error"
-SEVERITIES = (OK, INFO, WARNING, ERROR)
+OK, INFO, SKIPPED, WARNING, ERROR = "ok", "info", "skipped", "warning", "error"
+SEVERITIES = (OK, INFO, SKIPPED, WARNING, ERROR)
+
+ENVIRONMENT, TOOLS, CATALOGS = "environment", "tools", "catalogs"      # sections of the report, in order
 
 PYTHON_MIN = (3, 11)
+REASON_MAX = 60                  # characters of a server error: some services answer a whole paragraph
 SIRIL_MIN = (1, 4, 0)            # oldest version the pipeline is documented for (README)
 
 
 @dataclass(frozen=True)
 class Diagnostic:
-    """One line of the report; ``advice`` says how to fix it (empty when there is nothing to do)."""
+    """One line of the report: « name  state  detail ».
 
-    severity: str                 # SEVERITIES; "info" = not checked, or nothing to check
-    message: str
+    ``problem`` and ``advice`` (what is wrong, how to fix it) go to the conclusion. A line without
+    ``problem`` never appears there: a server down while another one answers is shown, not counted."""
+
+    severity: str                 # SEVERITIES; "info" = nothing to check, "skipped" = not checked
+    section: str
+    name: str
+    state: str
+    detail: str = ""
+    problem: str = ""
     advice: str = ""
+    level: int = 0                # 1: belongs to the line above (a server of a catalogue)
 
 
 @dataclass(frozen=True)
@@ -51,109 +62,159 @@ class ServerProbe:
     seconds: float | None = None
 
 
+@dataclass(frozen=True)
+class Verdict:
+    severity: str                 # ERROR, WARNING or OK
+    title: str
+    problems: tuple[Diagnostic, ...]      # errors first
+
+
 def _dotted(version: Sequence[int]) -> str:
     return ".".join(str(v) for v in version)
 
 
 def check_python(version: Sequence[int]) -> Diagnostic:
     if tuple(version[:2]) < PYTHON_MIN:
-        return Diagnostic(ERROR, f"Python {_dotted(version)} : trop ancien ({_dotted(PYTHON_MIN)} ou plus récent attendu)",
+        return Diagnostic(ERROR, ENVIRONMENT, "Python", _dotted(version), f"{_dotted(PYTHON_MIN)} ou plus récent attendu",
+                          f"Python {_dotted(version)} trop ancien",
                           "installer un Python récent (ex. « brew install python@3.13 »), supprimer .venv, puis "
                           "relancer tools/setup.sh")
-    return Diagnostic(OK, f"Python {_dotted(version)}")
+    return Diagnostic(OK, ENVIRONMENT, "Python", _dotted(version))
 
 
 def check_packages(packages: Mapping[str, str | None]) -> Diagnostic:
     """``packages``: required library → installed version (None when absent)."""
+    name, fix = "Bibliothèques", "relancer tools/setup.sh"
     if not packages:
-        return Diagnostic(WARNING, "Bibliothèques Python : liste introuvable (paquet varstar non installé)",
-                          "relancer tools/setup.sh")
-    missing = sorted(name for name, version in packages.items() if version is None)
+        return Diagnostic(WARNING, ENVIRONMENT, name, "liste absente", "",
+                          "Bibliothèques Python non vérifiées : le paquet varstar n'est pas installé", fix)
+    missing = sorted(n for n, version in packages.items() if version is None)
     if missing:
-        return Diagnostic(ERROR, f"Bibliothèques Python manquantes : {', '.join(missing)}", "relancer tools/setup.sh")
-    return Diagnostic(OK, "Bibliothèques Python : " + ", ".join(f"{n} {v}" for n, v in sorted(packages.items())))
+        names = ", ".join(missing)
+        return Diagnostic(ERROR, ENVIRONMENT, name, plural(len(missing), "manquante"), names,
+                          f"Bibliothèques Python manquantes : {names}", fix)
+    return Diagnostic(OK, ENVIRONMENT, name, plural(len(packages), "installée"))
 
 
 def check_config(path: str | None, error: str | None, ignored: str | None) -> list[Diagnostic]:
     """``path``: file given with -c; ``ignored``: a config.yaml of the current folder that no command reads
     without -c (issue #49)."""
+    name = "Configuration"
     if error is not None:
-        return [Diagnostic(ERROR, error, "corriger la clé ou le fichier cité ; toutes les clés sont décrites dans "
-                                         "docs/CONFIGURATION.md")]
+        return [Diagnostic(ERROR, ENVIRONMENT, name, "invalide", path or "", error,
+                           "corriger la clé ou le fichier cité ; toutes les clés : docs/CONFIGURATION.md")]
     if path is not None:
-        return [Diagnostic(OK, f"Configuration valide : {path}")]
-    out = [Diagnostic(OK, "Configuration : réglages par défaut (pas d'option -c)")]
+        return [Diagnostic(OK, ENVIRONMENT, name, "valide", path)]
+    out = [Diagnostic(OK, ENVIRONMENT, name, "par défaut", "pas d'option -c")]
     if ignored is not None:
-        out.append(Diagnostic(WARNING, f"{ignored} existe mais n'est pas lu sans l'option -c",
-                              f"ajouter « -c {ignored} » à chaque commande, y compris celle-ci"))
+        out.append(Diagnostic(WARNING, ENVIRONMENT, ignored, "pas lu", "option -c absente",
+                              f"{ignored} ignoré : il n'est pas lu sans l'option -c",
+                              f"ajouter « -c {ignored} » à chaque commande, y compris celle-ci", level=1))
     return out
 
 
+def config_blocks() -> list[Diagnostic]:
+    """Lines that cannot be checked with an invalid configuration."""
+    return [Diagnostic(SKIPPED, section, name, "non vérifié", "corriger d'abord la configuration")
+            for section, name in ((TOOLS, "Siril"), (TOOLS, "Masters"), (CATALOGS, "Gaia DR3"), (CATALOGS, "VSX"))]
+
+
 def check_siril(p: SirilProbe) -> Diagnostic:
-    scope = "inventory, check et report fonctionnent sans Siril, run en a besoin"
+    def line(severity: str, state: str, problem: str, advice: str, detail: str = p.path) -> Diagnostic:
+        return Diagnostic(severity, TOOLS, "Siril", state, detail, problem, advice)
+
+    impact = "run ne peut pas fonctionner (inventory et check se passent de lui)"
     need = f"version {_dotted(SIRIL_MIN[:2])} ou plus récente"
     if not p.found:
-        fix = (f"indiquer dans la configuration paths.siril_cli: {p.alternative}" if p.alternative
-               else f"installer Siril ({need}, https://siril.org) ou indiquer son chemin dans paths.siril_cli")
-        return Diagnostic(ERROR, f"Siril introuvable : {p.path}", f"{fix} ; {scope}")
+        return line(ERROR, "introuvable", f"Siril introuvable : {impact}",
+                    f"indiquer dans la configuration paths.siril_cli: {p.alternative}" if p.alternative else
+                    f"l'installer ({need}, https://siril.org) ou indiquer son chemin dans paths.siril_cli")
     if p.problem is not None:
-        return Diagnostic(ERROR, f"Siril ne s'exécute pas : {p.path} ({p.problem})",
-                          f"paths.siril_cli doit désigner le programme siril-cli ; {scope}")
+        return line(ERROR, "ne démarre pas", f"Siril ne démarre pas ({p.problem}) : {impact}",
+                    "paths.siril_cli doit désigner le programme siril-cli")
     if p.release is None:
-        return Diagnostic(WARNING, f"Siril : version illisible ({p.path})",
-                          f"vérifier avec « siril-cli --version » ({need} attendue)")
+        return line(WARNING, "illisible", "Version de Siril illisible",
+                    f"vérifier avec « siril-cli --version » ({need} attendue)")
     if p.release < SIRIL_MIN:
-        return Diagnostic(ERROR, f"Siril {p.version} : trop ancien, {need} attendue ({p.path})",
-                          f"mettre Siril à jour (https://siril.org) ; {scope}")
-    return Diagnostic(OK, f"Siril {p.version} : {p.path}")
+        return line(ERROR, str(p.version), f"Siril {p.version} trop ancien : {need} attendue",
+                    "mettre Siril à jour (https://siril.org)", "trop ancien")
+    return Diagnostic(OK, TOOLS, "Siril", str(p.version), p.path)
 
 
 def check_library(p: FolderProbe) -> Diagnostic:
     if p.problem is not None:
-        return Diagnostic(ERROR, f"Bibliothèque de masters : écriture impossible dans {p.path} ({p.problem})",
+        return Diagnostic(ERROR, TOOLS, "Masters", "inaccessible", p.path,
+                          f"Bibliothèque de masters inaccessible : {p.path} ({p.problem})",
                           "corriger les droits du dossier, ou en choisir un autre dans paths.library")
-    if not p.exists:
-        return Diagnostic(OK, f"Bibliothèque de masters : {p.path} (sera créée à la première exécution)")
-    return Diagnostic(OK, f"Bibliothèque de masters : {p.path} (accessible en écriture)")
+    return Diagnostic(OK, TOOLS, "Masters", "accessible" if p.exists else "à créer", p.path)
 
 
-def check_server(service: str, p: ServerProbe) -> Diagnostic:
-    """One line per server: it answers, or why it does not. Never blocking by itself."""
+def check_server(p: ServerProbe) -> Diagnostic:
+    """One line per server: it answers, or why it does not. Never counted as a problem by itself."""
     if p.problem is not None:
-        return Diagnostic(WARNING, f"{service} — {p.host} : ne fonctionne pas ({p.problem})")
-    took = f" en {p.seconds:.1f} s".replace(".", ",") if p.seconds is not None else ""
-    return Diagnostic(OK, f"{service} — {p.host} : fonctionne (réponse{took})")
+        reason = p.problem if len(p.problem) <= REASON_MAX else p.problem[:REASON_MAX - 1].rstrip() + "…"
+        return Diagnostic(WARNING, CATALOGS, p.host, "en panne", reason, level=1)
+    took = f"{p.seconds:.1f} s".replace(".", ",") if p.seconds is not None else ""
+    return Diagnostic(OK, CATALOGS, p.host, "répond", took, level=1)
 
 
-def _answering(probes: Sequence[ServerProbe]) -> str:
-    return f"{sum(p.problem is None for p in probes)} serveur(s) sur {len(probes)} en état de marche"
+def _summary(name: str, probes: Sequence[ServerProbe], severity: str, problem: str, advice: str) -> Diagnostic:
+    n = sum(p.problem is None for p in probes)
+    state = f"{plural(n, 'serveur')} sur {len(probes)}"
+    if n:
+        return Diagnostic(OK, CATALOGS, name, state, "un seul suffit" if n < len(probes) else "")
+    return Diagnostic(severity, CATALOGS, name, state, "", problem, advice)
 
 
 def summarize_gaia(probes: Sequence[ServerProbe]) -> Diagnostic:
-    if any(p.problem is None for p in probes):
-        return Diagnostic(OK, f"Gaia DR3 : {_answering(probes)}, un seul suffit")
-    return Diagnostic(ERROR, f"Gaia DR3 : {_answering(probes)} ; run échouera, sauf si le champ est déjà en cache",
-                      "vérifier la connexion internet et astrometry.tap_urls, réessayer plus tard, ou fournir un "
-                      "fichier CSV (astrometry.catalog, catalog.source)")
+    return _summary("Gaia DR3", probes, ERROR,
+                    "Gaia injoignable : run échouera, sauf si le champ est déjà en cache",
+                    "vérifier la connexion internet, réessayer plus tard, ou fournir un CSV (astrometry.catalog, "
+                    "catalog.source)")
 
 
 def summarize_vsx(probes: Sequence[ServerProbe]) -> Diagnostic:
-    if any(p.problem is None for p in probes):
-        return Diagnostic(OK, f"VSX : {_answering(probes)}, un seul suffit")
-    return Diagnostic(WARNING, f"VSX : {_answering(probes)} ; run continuera, mais sans reconnaître les variables "
-                               "déjà connues (sauf si le champ est déjà en cache)",
-                      "vérifier la connexion internet et catalog.vsx_urls, réessayer plus tard, ou fournir un "
-                      "fichier CSV (catalog.vsx_source)")
+    return _summary("VSX", probes, WARNING,
+                    "VSX injoignable : les variables déjà connues ne seront pas reconnues, sauf si le champ est "
+                    "déjà en cache",
+                    "vérifier la connexion internet, réessayer plus tard, ou fournir un CSV (catalog.vsx_source)")
+
+
+def skipped_servers(name: str) -> Diagnostic:
+    return Diagnostic(SKIPPED, CATALOGS, name, "non vérifié", "option --offline")
+
+
+def vsx_disabled() -> Diagnostic:
+    return Diagnostic(INFO, CATALOGS, "VSX", "désactivé", "catalog.vsx_source: none")
 
 
 def check_catalog_file(key: str, path: str, problem: str | None, required: bool = True) -> Diagnostic:
     """Local CSV used instead of an online service (``key``: the configuration key naming it)."""
     if problem is not None:
-        return Diagnostic(ERROR if required else WARNING, f"{key} : {problem}",
-                          f"corriger le chemin ou le contenu du fichier indiqué dans {key}")
-    return Diagnostic(OK, f"{key} : fichier {path} lisible")
+        return Diagnostic(ERROR if required else WARNING, CATALOGS, key, "inutilisable", path,
+                          f"{key} inutilisable : {problem}", "corriger le chemin ou le contenu de ce fichier")
+    return Diagnostic(OK, CATALOGS, key, "lisible", path)
 
 
-def counts(items: Iterable[Diagnostic]) -> dict[str, int]:
+def plural(n: int, text: str) -> str:
+    """« 1 serveur », « 2 serveurs » (every word of ``text`` before « à » takes an s)."""
+    head, sep, tail = text.partition(" à ")
+    if n > 1:
+        head = " ".join(word + "s" for word in head.split())
+    return f"{n} {head}{sep}{tail}"
+
+
+def verdict(items: Iterable[Diagnostic]) -> Verdict:
     items = list(items)
-    return {s: sum(i.severity == s for i in items) for s in SEVERITIES}
+    errors, warnings = ([d for d in items if d.problem and d.severity == s] for s in (ERROR, WARNING))
+    skipped = sum(d.severity == SKIPPED for d in items)
+    watch = plural(len(warnings), "point à surveiller")
+    if errors:
+        title = f"Pas prêt : {plural(len(errors), 'erreur à corriger')}" + (f", {watch}" if warnings else "")
+    elif warnings:
+        title = f"Prêt à lancer, {watch}"
+    else:
+        title = "Aucun problème trouvé" if skipped else "Tout est prêt"
+    if skipped:
+        title += f" ({plural(skipped, 'contrôle')} non fait{'s' if skipped > 1 else ''})"
+    return Verdict(ERROR if errors else WARNING if warnings else OK, title, (*errors, *warnings))
