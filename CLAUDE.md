@@ -9,6 +9,7 @@ Pipeline automatique : **images brutes N.I.N.A. → calibration (Siril) → astr
 4. `config.example.yaml` — paramètres par défaut.
 5. `docs/QA_CHECKS.md` — contrôles qualité précoces à intégrer à chaque étape (détecter les erreurs d'acquisition avant le calcul des flux).
 6. `docs/ARCHITECTURE.md` — couches, ports, où placer quoi, marche à suivre pour un nouveau jalon.
+7. `README.md`, `docs/CLI.md`, `docs/CONFIGURATION.md` — documentation utilisateur, à tenir à jour avec chaque nouvelle clé ou option (vérifié par `tests/architecture/test_documentation.py`).
 
 Construire par jalons (SPEC §10), dans l'ordre. À la fin de chaque jalon : tests verts + exécution sur la session `sept06` du jeu de référence, et un court compte rendu.
 
@@ -50,8 +51,9 @@ Le reste à faire est découpé en issues GitHub, rangées par jalon (milestones
 - Tests par couche (`tests/domain`, `application`, `adapters`, `contracts`, `e2e`, `architecture`) ; couverture bloquante (domaine ≥ 90 %, application ≥ 85 %).
 
 ## Commandes
-Disponibles : `inventory`, `check`, `darks-todo`, `run` (étapes `inventory`, `check`, `masters`, `calibrate`, `astrometry`, `quality`, `catalog`, `photometry`, `differential`, `detect`, `report`), `report`, `inject`. Environnement : `.venv/` (installer avec `pip install -e .`). Tests Siril de bout en bout dans `tests/e2e/` (marqueur `siril`, sautés si `siril-cli` est absent).
+Disponibles : `inventory`, `check`, `darks-todo`, `run` (étapes `inventory`, `check`, `masters`, `calibrate`, `astrometry`, `quality`, `catalog`, `photometry`, `differential`, `detect`, `report`), `report`, `inject`. Environnement : `.venv/` (installer avec `tools/setup.sh` ou `pip install -e ".[dev]"`). Tests Siril de bout en bout dans `tests/e2e/` (marqueur `siril`, sautés si `siril-cli` est absent).
 ```
+tools/setup.sh                         # installation (.venv, paquet, Siril, config.yaml), relançable
 varstar inventory <dossier>            # inventaire + niveaux de calibration, sans rien calculer
 varstar check <dossier> [--headers-only] # contrôles qualité précoces (qa/qa.md), dès le lendemain d'une séance
 varstar run <dossier> [-c config.yaml] # pipeline complet

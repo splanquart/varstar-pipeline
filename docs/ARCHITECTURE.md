@@ -126,6 +126,7 @@ un stub : par exemple `requests.Session.request` dans le test qui fige le compor
 - Une fonction reçoit la seule section utile quand une suffit (`MasksSettings`, `MastersSettings`, `MatchingSettings`), sinon `Settings`.
 - `Settings.raw`, la configuration fusionnée et jamais modifiée, est écrite telle quelle dans `config.used.yaml` et `provenance.json`. C'est aussi elle que hachent les empreintes de cache.
 - Une nouvelle section (par exemple `photometry` au jalon M4) devient une dataclass dans `TYPED_SECTIONS` le jour où du code l'utilise.
+- Toute nouvelle clé ou option de commande est décrite pour l'utilisateur dans `docs/CONFIGURATION.md` ou `docs/CLI.md`, et ajoutée à `config.example.yaml`. `tests/architecture/test_documentation.py` échoue sinon.
 
 ## Ajouter un jalon (M3 et suivants) : la marche à suivre
 
