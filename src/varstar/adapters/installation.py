@@ -6,19 +6,18 @@ Nothing is kept: the only file written is an empty temporary one, to test the li
 from __future__ import annotations
 
 import os
-import re
 import shutil
 import subprocess
 import sys
 import tempfile
 import time
 import urllib.parse
-from importlib import metadata
 from pathlib import Path
 from typing import Any, Callable, Mapping
 
 from ..domain.calibration import PipelineError
 from ..domain.doctor import FolderProbe, ServerProbe, SirilProbe
+from .python_packages import installed_packages
 from .siril import Siril, parse_version
 from .star_catalog import CsvStarCatalog, GaiaTapCatalog
 from .vsx_catalog import CsvVariableCatalog, VizierVsxCatalog
@@ -51,20 +50,7 @@ class SystemInstallation:
         return tuple(sys.version_info[:3])
 
     def packages(self) -> dict[str, str | None]:
-        try:
-            required = metadata.requires("varstar") or []
-        except metadata.PackageNotFoundError:
-            return {}
-        out: dict[str, str | None] = {}
-        for requirement in required:
-            if "extra ==" in requirement:     # test tools
-                continue
-            name = re.match(r"[\w.-]+", requirement)[0]
-            try:
-                out[name] = metadata.version(name)
-            except metadata.PackageNotFoundError:
-                out[name] = None
-        return out
+        return installed_packages()
 
     def siril(self, path: str) -> SirilProbe:
         cli = Path(path).expanduser()

@@ -2,7 +2,7 @@ import json
 
 from typer.testing import CliRunner
 
-from varstar.cli import app
+from varstar.cli.app import app
 
 runner = CliRunner()
 

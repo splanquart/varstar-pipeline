@@ -21,18 +21,6 @@ def test_python_and_packages():
     assert packages["numpy"] and "pytest" not in packages
 
 
-def test_packages_when_varstar_or_a_library_is_not_installed(monkeypatch):
-    from importlib import metadata
-
-    def absent(name):
-        raise metadata.PackageNotFoundError(name)
-    monkeypatch.setattr(metadata, "requires", lambda name: ["numpy>=1", 'pytest; extra == "dev"'])
-    monkeypatch.setattr(metadata, "version", absent)
-    assert SystemInstallation().packages() == {"numpy": None}
-    monkeypatch.setattr(metadata, "requires", absent)
-    assert SystemInstallation().packages() == {}
-
-
 def test_siril_versions(tmp_path):
     probe = SystemInstallation()
     old = probe.siril(script(tmp_path / "old", "echo siril 1.2.6"))

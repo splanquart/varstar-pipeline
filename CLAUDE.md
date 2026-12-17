@@ -55,6 +55,7 @@ Disponibles : `doctor`, `inventory`, `check`, `darks-todo`, `run` (étapes `inve
 ```
 tools/setup.sh                         # installation (.venv, paquet, Siril, config.yaml), relançable
 varstar doctor [-c config.yaml] [--offline] # vérifie l'installation (Siril, bibliothèque, serveurs Gaia/VSX)
+python3 tools/doctor.py [options]       # idem quand rien n'est installé : dit si .venv ou une bibliothèque manque
 varstar inventory <dossier>            # inventaire + niveaux de calibration, sans rien calculer
 varstar check <dossier> [--headers-only] # contrôles qualité précoces (qa/qa.md), dès le lendemain d'une séance
 varstar run <dossier> [-c config.yaml] # pipeline complet

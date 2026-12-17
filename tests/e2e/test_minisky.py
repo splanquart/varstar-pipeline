@@ -19,7 +19,7 @@ from typer.testing import CliRunner
 
 import minisky as M
 from compare_outputs import image_signature, master_aliases
-from varstar.cli import app
+from varstar.cli.app import app
 from varstar.domain.masks import BIT_NAMES
 
 runner = CliRunner()

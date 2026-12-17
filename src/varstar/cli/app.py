@@ -263,11 +263,3 @@ def doctor(config: Optional[Path] = ConfigOpt,
         view.finish(conclusion, "varstar inventory <dossier>" + (f" -c {config}" if config else ""))
     if conclusion.severity == diagnosis.ERROR:
         raise typer.Exit(1)
-
-
-def main() -> None:  # pragma: no cover
-    app()
-
-
-if __name__ == "__main__":  # pragma: no cover
-    main()

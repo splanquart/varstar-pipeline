@@ -73,6 +73,10 @@ def _dotted(version: Sequence[int]) -> str:
     return ".".join(str(v) for v in version)
 
 
+def _shorten(reason: str) -> str:
+    return reason if len(reason) <= REASON_MAX else reason[:REASON_MAX - 1].rstrip() + "…"
+
+
 def check_python(version: Sequence[int]) -> Diagnostic:
     if tuple(version[:2]) < PYTHON_MIN:
         return Diagnostic(ERROR, ENVIRONMENT, "Python", _dotted(version), f"{_dotted(PYTHON_MIN)} ou plus récent attendu",
@@ -94,6 +98,27 @@ def check_packages(packages: Mapping[str, str | None]) -> Diagnostic:
         return Diagnostic(ERROR, ENVIRONMENT, name, plural(len(missing), "manquante"), names,
                           f"Bibliothèques Python manquantes : {names}", fix)
     return Diagnostic(OK, ENVIRONMENT, name, plural(len(packages), "installée"))
+
+
+def check_import(name: str | None, reason: str) -> Diagnostic:
+    """A library that is installed (or needed by another one) but cannot be loaded."""
+    return Diagnostic(ERROR, ENVIRONMENT, "Bibliothèques", "inutilisable", _shorten(name or reason),
+                      f"Bibliothèque Python inutilisable : {name or reason}",
+                      "supprimer .venv (rm -rf .venv), puis relancer tools/setup.sh")
+
+
+VENV_ABSENT, VENV_BROKEN, VENV_EMPTY = "pas créé", "inutilisable", "incomplet"
+
+
+def check_venv(path: str, state: str) -> Diagnostic:
+    """The .venv folder of the project, when varstar cannot run from it (``state``: VENV_*)."""
+    advice = "lancer tools/setup.sh" if state == VENV_ABSENT else "relancer tools/setup.sh"
+    detail = path
+    if state == VENV_BROKEN:
+        advice = "supprimer .venv (rm -rf .venv), puis relancer tools/setup.sh"
+    elif state == VENV_EMPTY:
+        detail = "la commande varstar n'y est pas installée"
+    return Diagnostic(ERROR, ENVIRONMENT, ".venv", state, detail, f"Environnement .venv {state} : {path}", advice)
 
 
 def check_config(path: str | None, error: str | None, ignored: str | None) -> list[Diagnostic]:
@@ -152,7 +177,7 @@ def check_library(p: FolderProbe) -> Diagnostic:
 def check_server(p: ServerProbe) -> Diagnostic:
     """One line per server: it answers, or why it does not. Never counted as a problem by itself."""
     if p.problem is not None:
-        reason = p.problem if len(p.problem) <= REASON_MAX else p.problem[:REASON_MAX - 1].rstrip() + "…"
+        reason = _shorten(p.problem)
         return Diagnostic(WARNING, CATALOGS, p.host, "en panne", reason, level=1)
     took = f"{p.seconds:.1f} s".replace(".", ",") if p.seconds is not None else ""
     return Diagnostic(OK, CATALOGS, p.host, "répond", took, level=1)

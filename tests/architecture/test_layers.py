@@ -17,7 +17,8 @@ live at the top of the package. A top-level module would escape all the rules.
 Everywhere: no import of a private name (``_xxx``) from another module.
 
 Composition root: in ``cli``, only ``cli.bootstrap`` instantiates adapters, so it is the only
-``cli`` module importing ``varstar.adapters`` (pure formatting in ``adapters.reporting`` excepted).
+``cli`` module importing ``varstar.adapters`` (pure formatting in ``adapters.reporting`` excepted, and
+``cli.launcher``, which lists the installed libraries before ``bootstrap`` can be imported).
 
 ``TOLERATED`` lists known violations being migrated away (empty since the end of the
 hexagonal migration). It must only shrink: the test also fails when a tolerated violation has
@@ -43,7 +44,8 @@ FORBIDDEN = {
 # Whether a layer may import a module outside the layers (never: see test_every_module_belongs_to_a_layer).
 MAY_IMPORT_LEGACY = {"domain": False, "application": False, "adapters": False, "cli": False}
 
-COMPOSITION_ROOTS = {"varstar.cli.bootstrap"}
+# ``launcher`` runs before ``bootstrap`` can be imported (missing libraries): it only lists the installed ones.
+COMPOSITION_ROOTS = {"varstar.cli.bootstrap", "varstar.cli.launcher"}
 
 # (importing module, imported name).
 TOLERATED: set[tuple[str, str]] = set()

@@ -26,7 +26,7 @@ src/varstar/
 | `domain` | bibliothèque standard, numpy, scipy | toute autre couche, `astropy.io`, `subprocess`, `concurrent.futures`, `logging.handlers`, `shutil`, `typer`, `yaml`, `astroquery`, `matplotlib` |
 | `application` | `domain`, ses propres ports | `adapters`, `cli`, les mêmes bibliothèques d'E/S |
 | `adapters` | `domain`, `application` | `cli` |
-| `cli` | tout | dans `cli/`, seul `bootstrap.py` importe les adaptateurs (sauf `adapters.reporting`, qui n'est que de la mise en forme) |
+| `cli` | tout | dans `cli/`, seul `bootstrap.py` importe les adaptateurs (sauf `adapters.reporting`, qui n'est que de la mise en forme, et `launcher.py`, qui liste les bibliothèques installées avant que `bootstrap.py` puisse être importé ; bibliothèque standard seulement) |
 
 Autres règles :
 - Aucun module ne vit hors des couches.
