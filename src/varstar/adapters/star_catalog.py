@@ -77,6 +77,8 @@ def tap_problem(exc: Exception, timeout_s: float) -> str:
         return "injoignable (réseau ou serveur arrêté)"
     if isinstance(exc, pyvo.dal.DALFormatError):
         return "réponse inattendue (pas une table VOTable : page de maintenance ?)"
+    if isinstance(exc, pyvo.dal.DALServiceError) and exc.code:
+        return f"erreur HTTP {exc.code}"
     text = str(getattr(exc, "reason", None) or exc).strip()
     return text.splitlines()[0][:160] if text else type(exc).__name__
 
@@ -306,28 +308,38 @@ class GaiaTapCatalog:
         result = service.run_sync(query, maxrec=MAXREC)
         return result.to_table(), result.query_status == "OVERFLOW"
 
+    def _download(self, url: str, ra: float, dec: float, radius_deg: float, mag_limit: float) -> str:
+        """Cone asked to one service, as the cache CSV; ``PipelineError`` (French reason) when it fails."""
+        query = GAIA_QUERY.format(ra=ra, dec=dec, radius=radius_deg, mag=mag_limit)
+        try:
+            table, overflow = self._fetch(url, query)
+        except pyvo.dal.DALAccessError as exc:
+            raise PipelineError(tap_problem(exc, self.timeout_s)) from None
+        if overflow:
+            raise PipelineError("résultat tronqué par le service (réduire la magnitude limite : "
+                                "astrometry.catalog_mag_limit ou catalog.mag_limit_g)")
+        try:
+            return table_to_csv(table)
+        except (KeyError, ValueError, TypeError) as exc:
+            raise PipelineError(f"colonnes inattendues ({exc})") from None
+
+    def query(self, url: str, ra: float, dec: float, radius_deg: float, mag_limit: float) -> CatalogStars:
+        """Cone asked to this service only, without the cache (« varstar doctor »); ``PipelineError`` when it
+        fails."""
+        return parse_csv(self._download(url, ra, dec, radius_deg, mag_limit))
+
     def cone(self, ra: float, dec: float, radius_deg: float, mag_limit: float) -> CatalogStars:
         cached = self._cached(ra, dec, radius_deg, mag_limit)
         if cached is not None:
             return cached
         wide = radius_deg + self.pad_deg
-        query = GAIA_QUERY.format(ra=ra, dec=dec, radius=wide, mag=mag_limit)
         problems = []
         for url in self.tap_urls:
             host = urllib.parse.urlparse(url).netloc or url
             try:
-                table, overflow = self._fetch(url, query)
-            except pyvo.dal.DALAccessError as exc:
-                problems.append(f"{host} : {tap_problem(exc, self.timeout_s)}")
-                continue
-            if overflow:
-                problems.append(f"{host} : résultat tronqué par le service (réduire la magnitude limite : "
-                                "astrometry.catalog_mag_limit ou catalog.mag_limit_g)")
-                continue
-            try:
-                text = table_to_csv(table)
-            except (KeyError, ValueError, TypeError) as exc:
-                problems.append(f"{host} : colonnes inattendues ({exc})")
+                text = self._download(url, ra, dec, wide, mag_limit)
+            except PipelineError as exc:
+                problems.append(f"{host} : {exc}")
                 continue
             self._store(text, ra, dec, wide, mag_limit, host)
             log.info("Catalogue Gaia téléchargé depuis %s", host)

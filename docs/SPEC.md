@@ -170,6 +170,7 @@ Le rapport contient : résumé, inventaire et niveau par session, images rejeté
 Voir `config.example.yaml`. Toute valeur a un défaut raisonnable ; la config effective est copiée dans le dossier de travail.
 
 ## 6. CLI
+- `varstar doctor [-c config] [--offline]` — vérifie l'installation (Python, configuration, Siril, bibliothèque, serveurs Gaia et VSX), sans rien écrire.  Toute commande `varstar` signale une bibliothèque manquante au lieu d'une erreur Python.
 - `varstar inventory <dossier>` — inventaire seul.
 - `varstar run <dossier> [-c config] [--workdir chemin] [--from étape] [--sessions s1,s2] [--filters H,S]`.
 - `varstar darks-todo <dossier>`.

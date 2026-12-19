@@ -2,7 +2,7 @@ import json
 
 from typer.testing import CliRunner
 
-from varstar.cli import app
+from varstar.cli.app import app
 
 runner = CliRunner()
 
@@ -114,3 +114,33 @@ def test_inject_command_needs_a_complete_run(tmp_path):
     (tmp_path / "inventory.json").write_text('{"root": "/nulle/part"}', encoding="utf-8")
     res = runner.invoke(app, ["inject", str(tmp_path)])
     assert res.exit_code == 1 and "dossier source /nulle/part introuvable" in res.output
+
+
+def doctor_config(tmp_path, siril_version="1.4.5"):
+    cli = tmp_path / "siril-cli"
+    cli.write_text(f"#!/bin/sh\necho siril {siril_version}\n")
+    cli.chmod(0o755)
+    cfg = tmp_path / "my.yaml"
+    cfg.write_text(f"paths:\n  siril_cli: {cli}\n  library: {tmp_path / 'library'}\n", encoding="utf-8")
+    return cfg
+
+
+def test_doctor_command(tmp_path, monkeypatch):
+    cfg = doctor_config(tmp_path)
+    res = runner.invoke(app, ["doctor", "-c", str(cfg), "--offline"])
+    assert res.exit_code == 0, res.output
+    assert "✅  Siril" in res.output and "--offline" in res.output and "Aucun problème trouvé" in res.output
+    assert not (tmp_path / "library").exists()
+
+    old = doctor_config(tmp_path, "1.2.6")
+    res = runner.invoke(app, ["doctor", "-c", str(old), "--offline"])
+    assert res.exit_code == 1 and "❌ Siril 1.2.6 trop ancien" in res.output and "→ mettre" in res.output
+    assert "1 erreur à corriger" in res.output
+
+    old.write_text("paths:\n  inconnu: 1\n", encoding="utf-8")
+    res = runner.invoke(app, ["doctor", "-c", str(old), "--offline"])
+    assert res.exit_code == 1 and "inconnu" in res.output and "non vérifié" in res.output
+
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "config.yaml").write_text("")
+    assert "config.yaml ignoré" in runner.invoke(app, ["doctor", "--offline"]).output

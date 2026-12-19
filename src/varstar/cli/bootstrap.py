@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
 
 from ..adapters.clock import AstropyClock
 from ..adapters.config_loader import load_settings, resolve_workdir  # noqa: F401  (used by cli.app)
@@ -16,6 +16,7 @@ from ..adapters.curve_plot import MatplotlibCurvePlotter
 from ..adapters.discovery import FilesystemFrameSource
 from ..adapters.fits_io import FitsPixelReader
 from ..adapters.image_quality import InternalImageMeasurer
+from ..adapters.installation import SystemInstallation
 from ..adapters.injector import InternalFrameInjector
 from ..adapters.trail_detector import InternalTrailDetector
 from ..adapters.library import DiskMasterRepository
@@ -37,13 +38,16 @@ from ..adapters.star_catalog import CsvStarCatalog, GaiaTapCatalog
 from ..adapters.vsx_catalog import CsvVariableCatalog, VizierVsxCatalog
 from ..adapters.workspace import Workspace
 from ..application import check as check_use_case
+from ..application import doctor as doctor_use_case
 from ..application import injection as injection_use_case
 from ..application import inventory as inventory_use_case
 from ..application import pipeline as pipeline_use_case
 from ..application import report as report_use_case
 from ..application.inventory import InventoryResult
 from ..application.pipeline import PipelineServices
+from ..application.ports import Progress
 from ..domain.calibration import PipelineError
+from ..domain.doctor import Diagnostic
 from ..domain.model import Inventory
 from ..domain.settings import Settings
 
@@ -53,6 +57,16 @@ USER_ERRORS = (PipelineError, SirilError)
 
 def _log_level(cfg: Settings) -> str:
     return cfg.runtime.log_level
+
+
+def run_doctor(config: Path | None, offline: bool = False,
+               progress: Progress = lambda message: None) -> Iterator[Diagnostic]:
+    """« varstar doctor »: diagnostics of the installation, one by one; nothing is written."""
+    default = Path("config.yaml")
+    ignored = str(default) if config is None and default.is_file() else None
+    return doctor_use_case.run_doctor(lambda: load_settings(config), SystemInstallation(),
+                                      config=None if config is None else str(config), ignored_config=ignored,
+                                      offline=offline, progress=progress)
 
 
 def step_log(workdir: Path, cfg: Settings) -> StepLog:

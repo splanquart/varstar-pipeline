@@ -476,6 +476,16 @@ Choix validés par l'utilisateur sur l'issue (commentaire du 13/12/2026), puis m
   - Les clés propres au jeu de données (`same_optical_setup`, `whole_train_rotation_nights`) restent dans `config.yaml`.
 - **Tests `real_data`** : `tests/e2e/test_real_data.py` relit les sorties d'une exécution complète sans rien recalculer (toutes les nuits, élongation, plancher, variables VSX, test d'injection). Ils visent `varstar_work/YEAR_2021`, ou le dossier `VARSTAR_FULL_WORKDIR`, et sont sautés si l'année n'y est pas complète.
 
+**D33 — `varstar doctor` : ce qui bloque et ce qui avertit (issue #50, 15/12/2026).**
+- **Siril** absent, ou antérieur à 1.4 : erreur. Les versions plus anciennes n'ont jamais été testées.
+- **Serveurs Gaia et VSX** : une vraie petite requête par serveur (RR Lyr, présente dans les deux catalogues) et **une ligne par serveur**, qui dit s'il fonctionne ou pourquoi non. Un test de connexion ne suffit pas : le 15/12/2026, VizieR à Harvard répondait « 200 » alors que sa base de données était arrêtée.
+- **Délais : 60 s par serveur Gaia, 15 s par serveur VSX.** L'ESA coupe les requêtes synchrones à 60 s, avec ou sans compte ([quotas](https://www.cosmos.esa.int/web/gaia-users/archive/collaborate#GaiaArchiveUserQuotas)) : attendre plus ne sert à rien. Heidelberg déclare 30 min par défaut : 60 s est notre choix pour lui. VSX passe par VizieR, non concerné. Un premier délai commun de 15 s donnait de fausses pannes : l'ESA a répondu entre 4 et 15 s le 15/12/2026, et une fois pas à temps. Pas d'état « trop lent » : un serveur muet est « en panne » (« pas de réponse en 60 s »).
+- Aucun serveur Gaia : erreur (`run` échoue, sauf champ déjà en cache). Aucun serveur VSX : avertissement (`run` continue, D27).
+- **Sans `-c`**, les défauts sont vérifiés, comme pour les autres commandes, et un `./config.yaml` ignoré est signalé ([#49](https://github.com/splanquart/varstar-pipeline/issues/49)).
+- **Affichage** (choisi par l'utilisateur) : sections indentées, un emoji et une couleur par état, verdict et corrections dans un cadre à la fin (`rich`, déjà installé par typer). Un serveur en panne remplacé par un autre est montré, mais ne compte pas dans le verdict.
+- **Installation incomplète** (demande de l'utilisateur, 17/12/2026) : une bibliothèque manquante doit être dite clairement, pas par une erreur Python. Le démarrage (`cli/launcher.py`) n'utilise que la bibliothèque standard et protège toutes les commandes. La liste vient de `pyproject.toml`, à jour après un `git pull`, contrairement aux métadonnées de la dernière installation. Un `.venv` absent n'est pas traité : sans lui la commande `varstar` n'existe pas et aucun code du projet ne peut répondre ; `tools/setup.sh` le crée, et le README explique `command not found`. Un script à lancer à part (`tools/doctor.py`) a été essayé puis retiré : personne ne l'aurait lancé.
+- Rien n'est écrit ; la bibliothèque n'est pas créée. `tools/setup.sh` se termine par cette commande, et un problème signalé n'annule pas l'installation.
+
 ## Questions ouvertes (à confirmer par l'utilisateur ; défauts entre crochets)
 
 Aucune pour l'instant.

@@ -11,8 +11,10 @@ from typing import Optional
 
 import typer
 
+from ..adapters.reporting.doctor_console import DoctorView
 from ..adapters.reporting.markdown import todo_markdown
 from ..adapters.reporting.qa_markdown import SEVERITY_FR, summary_line
+from ..domain import doctor as diagnosis
 from ..domain.inventory import darks_todo
 from ..domain.qa.model import report_items
 from ..domain.settings import Settings, SettingsError
@@ -247,9 +249,17 @@ def darks_todo_cmd(source: Path = SourceArg, config: Optional[Path] = ConfigOpt)
     typer.echo("\n".join(todo_markdown(darks_todo(inv))))
 
 
-def main() -> None:  # pragma: no cover
-    app()
-
-
-if __name__ == "__main__":  # pragma: no cover
-    main()
+@app.command()
+def doctor(config: Optional[Path] = ConfigOpt,
+           offline: bool = typer.Option(False, "--offline", help="Ne pas interroger les serveurs Gaia et VSX")) -> None:
+    """Vérifie l'installation avant la première exécution : Python, configuration, Siril, bibliothèque de masters,
+    serveurs Gaia et VSX. N'écrit rien."""
+    with DoctorView() as view:
+        items = []
+        for d in bootstrap.run_doctor(config, offline, view.progress):
+            items.append(d)
+            view.add(d)
+        conclusion = diagnosis.verdict(items)
+        view.finish(conclusion, "varstar inventory <dossier>" + (f" -c {config}" if config else ""))
+    if conclusion.severity == diagnosis.ERROR:
+        raise typer.Exit(1)

@@ -46,10 +46,8 @@ tools/setup.sh
 Le script peut être relancé sans risque. Il :
 1. crée l'environnement Python `.venv/` ;
 2. installe la commande `varstar` ;
-3. vérifie `config.yaml`, ou en crée un de départ s'il n'existe pas ;
-4. vérifie que Siril est présent, et donne sa version.
-
-Il indique quoi faire si quelque chose manque.
+3. crée un `config.yaml` de départ s'il n'existe pas ;
+4. lance `varstar doctor`, qui vérifie l'installation et indique quoi corriger si quelque chose manque.
 
 Ensuite, **dans chaque nouveau terminal** :
 
@@ -60,8 +58,12 @@ source .venv/bin/activate
 Vérification :
 
 ```bash
-varstar --help
+varstar doctor -c config.yaml
 ```
+
+Une ligne par contrôle : Python, configuration, Siril, bibliothèque de masters, et chaque serveur Gaia et
+VSX. Le cadre final dit si tout est prêt, et sinon quoi corriger. À relancer après un changement de
+`config.yaml`, ou quand un calcul s'arrête sur une erreur réseau.
 
 <details>
 <summary>Installation à la main (sans le script)</summary>
@@ -70,7 +72,7 @@ varstar --help
 python3.13 -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev]"
-/Applications/Siril.app/Contents/MacOS/siril-cli --version
+varstar doctor
 ```
 </details>
 
@@ -180,6 +182,7 @@ La liste complète : [docs/SPEC.md §4.10](docs/SPEC.md).
 | Je veux… | Commande |
 |---|---|
 | ajouter une nouvelle nuit | Relancer `varstar run <dossier> -c config.yaml` : seule la nouvelle nuit est calibrée et mesurée ; les étapes globales (différentiel, détection) sont refaites. |
+| vérifier l'installation et les serveurs | `varstar doctor -c config.yaml` |
 | savoir quels darks refaire | `varstar darks-todo <dossier> -c config.yaml` |
 | relancer après avoir changé un réglage de détection | `varstar run <dossier> -c config.yaml --from detect` |
 | ne traiter que certains filtres | `--filters H,S` |
@@ -193,13 +196,14 @@ Toutes les commandes et options : [docs/CLI.md](docs/CLI.md).
 
 | Message ou symptôme | Que faire |
 |---|---|
-| `command not found: varstar` | Activer l'environnement : `source .venv/bin/activate`, ou relancer `tools/setup.sh`. |
-| `siril-cli introuvable` | Installer Siril, ou indiquer son chemin dans `paths.siril_cli`. |
+| `command not found: varstar` | Activer l'environnement : `source .venv/bin/activate`. Si le dossier `.venv/` n'existe pas, lancer `tools/setup.sh`. |
+| `varstar ne peut pas démarrer` | Une bibliothèque Python manque, par exemple après une mise à jour du projet : relancer `tools/setup.sh`. |
+| `siril-cli introuvable` | Lancer `varstar doctor -c config.yaml`, qui cherche Siril sur l'ordinateur. Installer Siril, ou indiquer son chemin dans `paths.siril_cli`. |
 | Fenêtre macOS « Python a quitté de manière imprévue » pendant la calibration | Bogue connu de Siril, contourné par `siril.python_init_guard: auto` (défaut) ([issue #1](https://github.com/splanquart/varstar-pipeline/issues/1)). |
 | `Configuration invalide : …` | La clé est nommée dans le message ; voir [docs/CONFIGURATION.md](docs/CONFIGURATION.md). |
 | Mes réglages ne sont pas pris en compte | Vérifier que `-c config.yaml` est bien passé ; comparer avec `<workdir>/config.used.yaml`. |
 | Un contrôle demande si « tout le train optique » a tourné | Répondre dans `astrometry.whole_train_rotation_nights`, par exemple `{2021-09-02: true}`. |
-| Erreur réseau à l'étape `astrometry` ou `catalog` | Les services Gaia et VizieR sont parfois indisponibles ou trop lents. Plusieurs serveurs sont essayés (`astrometry.tap_urls`, `catalog.vsx_urls`). Relancer plus tard avec `--from astrometry`, ou fournir le catalogue sous forme de fichier CSV (`astrometry.catalog`, `catalog.source`). |
+| Erreur réseau à l'étape `astrometry` ou `catalog` | Les services Gaia et VizieR sont parfois indisponibles ou trop lents ; `varstar doctor` dit lesquels répondent. Plusieurs serveurs sont essayés (`astrometry.tap_urls`, `catalog.vsx_urls`). Relancer plus tard avec `--from astrometry`, ou fournir le catalogue sous forme de fichier CSV (`astrometry.catalog`, `catalog.source`). |
 | Une nuit est en niveau C | Voir `inventory.md` (dark ou flat manquant) et `varstar darks-todo`. |
 
 ## Pour les développeurs

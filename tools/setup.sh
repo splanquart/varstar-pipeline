@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Installation de varstar-pipeline (macOS) — peut être relancé sans risque.
 #
-#   tools/setup.sh            environnement .venv, paquet varstar + outils de test, vérification de Siril,
-#                             config.yaml de départ s'il n'existe pas
+#   tools/setup.sh            environnement .venv, paquet varstar + outils de test, config.yaml de départ
+#                             s'il n'existe pas, puis vérification (varstar doctor)
 #
 # Variables : PYTHON=/chemin/python3.12 pour imposer l'interpréteur (Python >= 3.11).
 # Voir README.md, section « Installation ».
@@ -51,62 +51,18 @@ ok "commande installée : $VENV/bin/varstar"
 # 3. config.yaml ------------------------------------------------------------------------------------
 say "3/4 Configuration"
 if [[ -f config.yaml ]]; then
-    "$VENV/bin/python" - <<'EOF_PY' || fail "config.yaml est invalide : corriger la clé citée (docs/CONFIGURATION.md)."
-import sys
-from varstar.adapters.config_loader import load_settings
-from varstar.domain.settings import SettingsError
-try:
-    load_settings("config.yaml")
-except SettingsError as exc:
-    print(f"  {exc}", file=sys.stderr)
-    sys.exit(1)
-EOF_PY
-    ok "config.yaml existant conservé et valide"
-    CREATED_CONFIG=""
+    ok "config.yaml existant conservé"
 else
-    CREATED_CONFIG=1
-fi
-
-# 4. Siril ------------------------------------------------------------------------------------------
-say "4/4 Siril"
-# Chemin effectif : config.yaml s'il existe, sinon les défauts (paths.siril_cli).
-SIRIL="$("$VENV/bin/python" - <<'EOF_PY'
-from pathlib import Path
-from varstar.adapters.config_loader import load_settings
-cfg = load_settings("config.yaml" if Path("config.yaml").is_file() else None)
-print(Path(cfg.paths.siril_cli).expanduser())
-EOF_PY
-)"
-FOUND_SIRIL=""
-if [[ -x "$SIRIL" ]]; then
-    FOUND_SIRIL="$SIRIL"
-else
-    for candidate in "$HOME/Applications/Siril.app/Contents/MacOS/siril-cli" "$(command -v siril-cli 2>/dev/null || true)"; do
+    # Siril hors de son emplacement habituel (défaut de paths.siril_cli) : le noter dans la configuration.
+    SIRIL="$("$VENV/bin/python" -c 'from varstar.adapters.config_loader import load_settings
+print(load_settings().paths.siril_cli)')"
+    FOUND_SIRIL=""
+    for candidate in "$SIRIL" "$HOME/Applications/Siril.app/Contents/MacOS/siril-cli" "$(command -v siril-cli 2>/dev/null || true)"; do
         if [[ -n "$candidate" && -x "$candidate" ]]; then
             FOUND_SIRIL="$candidate"
             break
         fi
     done
-    if [[ -n "$FOUND_SIRIL" && -z "$CREATED_CONFIG" ]]; then
-        warn "siril-cli absent de $SIRIL mais trouvé ici : $FOUND_SIRIL"
-        warn "l'indiquer dans config.yaml :  paths: { siril_cli: $FOUND_SIRIL }"
-    fi
-fi
-if [[ -n "$FOUND_SIRIL" ]]; then
-    VERSION="$("$FOUND_SIRIL" --version 2>/dev/null | grep -Eo '[0-9]+\.[0-9]+\.[0-9]+' | head -1 || true)"
-    if [[ -z "$VERSION" ]]; then
-        warn "version de Siril illisible ($FOUND_SIRIL)"
-    elif [[ "$(printf '%s\n1.4.0\n' "$VERSION" | sort -V | head -1)" != "1.4.0" ]]; then
-        warn "Siril $VERSION : version 1.4 ou plus récente attendue (testé avec 1.4.5)"
-    else
-        ok "Siril $VERSION : $FOUND_SIRIL"
-    fi
-else
-    warn "Siril introuvable ($SIRIL). L'installer depuis https://siril.org (version 1.4 ou plus récente) ;"
-    warn "inventory, check et report fonctionnent sans lui ; run en a besoin."
-fi
-
-if [[ -n "$CREATED_CONFIG" ]]; then
     {
         echo "# Ma configuration varstar : seules les valeurs qui diffèrent des défauts."
         echo "# Toutes les clés : docs/CONFIGURATION.md ; défauts commentés : config.example.yaml."
@@ -125,7 +81,17 @@ if [[ -n "$CREATED_CONFIG" ]]; then
     ok "config.yaml de départ créé"
 fi
 
+# 4. Vérification -------------------------------------------------------------------------------------
+say "4/4 Vérification (varstar doctor ; jusqu'à 2 min 30 environ si aucun serveur ne répond)"
+PROBLEMS=""
+"$VENV/bin/varstar" doctor -c config.yaml || PROBLEMS=1
+
 say ""
+if [[ -n "$PROBLEMS" ]]; then
+    warn "varstar est installé, mais des erreurs restent à corriger (ci-dessus)."
+    warn "Vérifier à nouveau ensuite : .venv/bin/varstar doctor -c config.yaml"
+    say ""
+fi
 say "Installation terminée. Pour commencer :"
 say "  source .venv/bin/activate"
 say "  varstar inventory <dossier des images brutes> -c config.yaml"

@@ -26,7 +26,7 @@ src/varstar/
 | `domain` | bibliothèque standard, numpy, scipy | toute autre couche, `astropy.io`, `subprocess`, `concurrent.futures`, `logging.handlers`, `shutil`, `typer`, `yaml`, `astroquery`, `matplotlib` |
 | `application` | `domain`, ses propres ports | `adapters`, `cli`, les mêmes bibliothèques d'E/S |
 | `adapters` | `domain`, `application` | `cli` |
-| `cli` | tout | dans `cli/`, seul `bootstrap.py` importe les adaptateurs (sauf `adapters.reporting`, qui n'est que de la mise en forme) |
+| `cli` | tout | dans `cli/`, seul `bootstrap.py` importe les adaptateurs (sauf `adapters.reporting`, qui n'est que de la mise en forme, et `launcher.py`, qui liste les bibliothèques installées avant que `bootstrap.py` puisse être importé ; bibliothèque standard seulement) |
 
 Autres règles :
 - Aucun module ne vit hors des couches.
@@ -80,6 +80,7 @@ Repères pratiques :
 | `Photometer` | photométrie d'ouverture forcée des images calibrées (lit aussi la brute et les masques ; en parallèle) | `InternalPhotometer` | `FakePhotometer` |
 | `FrameInjector` | test d'injection : copies des images calibrées avec étoiles artificielles (en parallèle) | `InternalFrameInjector` | `FakeFrameInjector` |
 | `BarycentricClock` | temps des mesures : UTC → TDB et position barycentrique de l'observateur, une fois par image (le domaine projette ensuite sur chaque étoile) | `AstropyClock` | `FakeClock` |
+| `InstallationProbe` | état de l'ordinateur et des serveurs de catalogues, pour `varstar doctor` | `SystemInstallation` | `FakeInstallation` |
 
 Les fakes sont dans `tests/fakes.py`. Chacun passe les mêmes **tests de contrat** que l'adaptateur
 réel (`tests/contracts/`), avec le vrai Siril sous le marqueur `siril`. Les tests de cas d'usage
@@ -111,6 +112,7 @@ Nos classes mélangent ces genres. Par exemple :
 - `FakePhotometer` ne lit aucun pixel non plus : chaque étoile reçoit le même flux, à sa position WCS, avec des marqueurs ou des échecs préparés pour certaines images. C'est un stub et un spy (`calls`, `jobs`).
 - `FakeVariableCatalog` filtre des entrées VSX fixes comme le vrai catalogue (cône) : fake et spy (`calls`). `FakeCurvePlotter` et `FakeReportPlotter` ne dessinent rien et renvoient une signature PNG : stubs et spies (`plots`, `figures`).
 - `FakeClock` n'a pas d'éphéméride : TDB = UTC + 69,184 s, Terre sur une orbite circulaire. C'est un stub et un spy (`calls`). Le test de contrat vérifie qu'il reste à quelques secondes-lumière de la vraie position.
+- `FakeInstallation` décrit un ordinateur imaginaire (Siril, dossiers, serveurs en panne) : stub et spy (`asked`).
 - Les `Recording*` sont des spies : ils notent ce qu'on leur demande d'écrire.
 
 **Pas de mock au sens strict, par choix.** Les tests vérifient le résultat (ce qui est écrit, ce qui

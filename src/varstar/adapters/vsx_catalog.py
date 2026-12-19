@@ -191,6 +191,25 @@ class VizierVsxCatalog:
         r.raise_for_status()
         return r.text
 
+    def _download(self, url: str, ra: float, dec: float, radius_deg: float) -> list[dict[str, str]]:
+        """Cone asked to one server; ``PipelineError`` (French reason) when it fails."""
+        try:
+            return parse_asu_tsv(self._fetch(url, ra, dec, radius_deg))
+        except requests.Timeout:
+            problem = f"pas de réponse en {self.timeout_s:g} s"
+        except requests.HTTPError as exc:
+            problem = f"erreur HTTP {exc.response.status_code if exc.response is not None else '?'}"
+        except requests.RequestException:
+            problem = "injoignable (réseau ou serveur arrêté)"
+        except ValueError as exc:
+            problem = str(exc)
+        raise PipelineError(problem)
+
+    def query(self, url: str, ra: float, dec: float, radius_deg: float) -> VsxStars:
+        """Cone asked to this server only, without the cache (« varstar doctor »); ``PipelineError`` when it
+        fails."""
+        return parse_csv(rows_to_csv(self._download(url, ra, dec, radius_deg)))
+
     def cone(self, ra: float, dec: float, radius_deg: float) -> VsxStars:
         cached = self._cached(ra, dec, radius_deg)
         if cached is not None:
@@ -200,18 +219,8 @@ class VizierVsxCatalog:
         for url in self.urls:
             host = urllib.parse.urlparse(url).netloc or url
             try:
-                rows = parse_asu_tsv(self._fetch(url, ra, dec, wide))
-            except requests.Timeout:
-                problems.append(f"{host} : pas de réponse en {self.timeout_s:g} s")
-                continue
-            except requests.HTTPError as exc:
-                code = exc.response.status_code if exc.response is not None else "?"
-                problems.append(f"{host} : erreur HTTP {code}")
-                continue
-            except requests.RequestException:
-                problems.append(f"{host} : injoignable (réseau ou serveur arrêté)")
-                continue
-            except ValueError as exc:
+                rows = self._download(url, ra, dec, wide)
+            except PipelineError as exc:
                 problems.append(f"{host} : {exc}")
                 continue
             text = rows_to_csv(rows)

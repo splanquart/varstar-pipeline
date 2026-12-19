@@ -12,6 +12,7 @@ import numpy as np
 
 from ..domain.astrometry import CatalogStars, SolveJob, SolveResult, SolveSettings
 from ..domain.calibration import CalibrationSensor, FileStat, MasterRecord, Rejection
+from ..domain.doctor import FolderProbe, ServerProbe, SirilProbe
 from ..domain.injection import InjectionJob
 from ..domain.model import Frame, Inventory, SourceScan
 from ..domain.periods import CurvePlot
@@ -318,3 +319,31 @@ class BarycentricClock(Protocol):
 
     def observe(self, epochs: Sequence[Epoch]) -> list[ObserverState]:
         """One ``ObserverState`` per epoch, in order (works offline; a geocentric ``Site`` is the Earth's centre)."""
+
+
+class InstallationProbe(Protocol):
+    """Facts about this computer and the catalogue servers, for « varstar doctor ». Never raises."""
+
+    def python_version(self) -> tuple[int, int, int]: ...
+
+    def packages(self) -> dict[str, str | None]:
+        """Libraries required by varstar → installed version (None when absent); empty when varstar itself is
+        not an installed package."""
+
+    def siril(self, path: str) -> SirilProbe:
+        """siril-cli at ``path`` (``~`` allowed): present, runs, version."""
+
+    def folder(self, path: str) -> FolderProbe:
+        """Whether files can be written in ``path``, or the folder created (it is not)."""
+
+    def star_file(self, path: str) -> str | None:
+        """Why this CSV star catalogue cannot be used (French), or None."""
+
+    def variable_file(self, path: str) -> str | None:
+        """Why this CSV list of known variables cannot be used (French), or None."""
+
+    def gaia_server(self, url: str) -> ServerProbe:
+        """A small real query to a Gaia TAP service."""
+
+    def vsx_server(self, url: str) -> ServerProbe:
+        """A small real query to a VizieR server."""
