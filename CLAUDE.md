@@ -45,7 +45,7 @@ Le reste à faire est découpé en issues GitHub, rangées par jalon (milestones
 - Problèmes repérés en chemin : issues GitHub de `splanquart/varstar-pipeline` (`gh issue create`, en français : symptôme, cause, impact, piste). Les citer par leur URL dans le code ou les tests.
 
 ## Architecture (hexagonale, vérifiée par `tests/architecture/test_layers.py`)
-- `domain/` (règles pures : stdlib, numpy, scipy ; aucune E/S) ← `application/` (cas d'usage + ports `Protocol` dans `ports.py`) ← `adapters/` (FITS, Siril, fichiers, Markdown, YAML) / `cli/` (commandes ; `cli/bootstrap.py` est la **seule** racine de composition).
+- `domain/` (règles pures : stdlib, numpy, scipy ; aucune E/S) ← `application/` (cas d'usage + ports `Protocol` dans `ports.py`) ← `adapters/` (FITS, Siril, fichiers, Markdown, YAML) / `cli/` (commandes ; `cli/bootstrap.py` est la **seule** racine de composition ; `cli/launcher.py`, bibliothèque standard seulement, démarre avant et signale une bibliothèque manquante).
 - Nouveau besoin externe (solveur astrométrique, Gaia, VSX…) : un port dans `application/ports.py`, un fake dans `tests/fakes.py`, un adaptateur, un test de contrat fake/réel dans `tests/contracts/`, le branchement dans `cli/bootstrap.py`. Détail : `docs/ARCHITECTURE.md`.
 - Pas de `print` dans les couches (progression : `Reporter`/`Progress`), configuration typée (`domain/settings.py`, une dataclass figée par section ; `Settings.raw` pour `config.used.yaml` et les empreintes).
 - Tests par couche (`tests/domain`, `application`, `adapters`, `contracts`, `e2e`, `architecture`) ; couverture bloquante (domaine ≥ 90 %, application ≥ 85 %).
@@ -55,7 +55,6 @@ Disponibles : `doctor`, `inventory`, `check`, `darks-todo`, `run` (étapes `inve
 ```
 tools/setup.sh                         # installation (.venv, paquet, Siril, config.yaml), relançable
 varstar doctor [-c config.yaml] [--offline] # vérifie l'installation (Siril, bibliothèque, serveurs Gaia/VSX)
-python3 tools/doctor.py [options]       # idem quand rien n'est installé : dit si .venv ou une bibliothèque manque
 varstar inventory <dossier>            # inventaire + niveaux de calibration, sans rien calculer
 varstar check <dossier> [--headers-only] # contrôles qualité précoces (qa/qa.md), dès le lendemain d'une séance
 varstar run <dossier> [-c config.yaml] # pipeline complet

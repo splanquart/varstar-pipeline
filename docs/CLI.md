@@ -67,26 +67,21 @@ serveur Gaia (l'ESA coupe elle-même les requêtes à 60 s) et de 15 s par serve
 pire avec les quatre serveurs par défaut. Un seul serveur de chaque catalogue suffit, et aucun n'est
 nécessaire si le champ est déjà dans `<library>/catalogs`.
 
-**Si l'installation est incomplète**, n'importe quelle commande `varstar` s'arrête avec la liste des
-bibliothèques manquantes au lieu d'une erreur Python. Si la commande `varstar` n'existe pas encore (`.venv` pas
-créé ou pas activé), lancer le script suivant depuis le dossier du projet, avec n'importe quel Python 3 :
-
-```
-python3 tools/doctor.py [-c config.yaml] [--offline]
-```
-
-Il dit si `.venv` est absent, inutilisable ou incomplet ; si tout est en place, il lance `varstar doctor` avec
-les mêmes options. Exemple avec un `.venv` vide :
+**Si l'installation est incomplète** (une bibliothèque manque ou ne se charge pas, par exemple après une
+mise à jour du projet), n'importe quelle commande `varstar` s'arrête avec la liste du problème au lieu d'une
+erreur Python :
 
 ```
 💻 Environnement
-     ❌  .venv           incomplet        la commande varstar n'y est pas installée
      ✅  Python          3.13.1
-     ❌  Bibliothèques   13 manquantes    astropy, astroquery, matplotlib, …
+     ❌  Bibliothèques   1 manquante      scipy
 
 ❌ varstar ne peut pas démarrer
    → relancer tools/setup.sh
 ```
+
+Si la commande `varstar` n'existe pas du tout, l'environnement n'est pas créé ou pas activé : voir
+« En cas de problème » dans le README.
 
 | Option | Rôle |
 |---|---|

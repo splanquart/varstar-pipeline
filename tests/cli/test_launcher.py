@@ -36,8 +36,6 @@ def run(*cmd, **env):
 def bare(tmp_path_factory):
     """A copy of the project (what the start-up needs) whose .venv contains no library."""
     root = tmp_path_factory.mktemp("project")
-    (root / "tools").mkdir()
-    shutil.copy(ROOT / "tools" / "doctor.py", root / "tools")
     shutil.copy(ROOT / "pyproject.toml", root)
     shutil.copytree(ROOT / "src" / "varstar", root / "src" / "varstar", ignore=shutil.ignore_patterns("__pycache__"))
     venv.create(root / ".venv", with_pip=False)
@@ -74,44 +72,3 @@ def test_python_too_old(monkeypatch, capsys):
         launcher.main()
     err = capsys.readouterr().err
     assert "3.9.6" in err and "Bibliothèques" not in err
-
-
-def doctor(root, python=sys.executable):
-    return run(python, root / "tools" / "doctor.py", "--offline", PYTHONPATH="")
-
-
-def test_script_without_venv(bare, tmp_path):
-    root = tmp_path / "fresh"
-    shutil.copytree(bare, root, ignore=shutil.ignore_patterns(".venv"))
-    p = doctor(root)
-    failed(p, ".venv", "pas créé", "lancer tools/setup.sh")
-    assert not (root / ".venv").exists()
-
-
-def test_script_with_an_empty_venv(bare):
-    failed(doctor(bare), ".venv", "incomplet", "manquantes", "numpy")
-
-
-def test_script_with_a_broken_venv(bare, tmp_path):
-    root = tmp_path / "broken"
-    shutil.copytree(bare, root, ignore=shutil.ignore_patterns(".venv"))
-    (root / ".venv" / "bin").mkdir(parents=True)
-    (root / ".venv" / "pyvenv.cfg").write_text("")
-    (root / ".venv" / "bin" / "python").symlink_to(tmp_path / "python-removed")
-    failed(doctor(root), ".venv", "inutilisable", "rm -rf .venv")
-
-
-@pytest.mark.skipif(not os.access("/usr/bin/python3", os.X_OK), reason="no system Python")
-def test_script_with_the_system_python(bare, tmp_path):
-    root = tmp_path / "fresh"
-    shutil.copytree(bare, root, ignore=shutil.ignore_patterns(".venv"))
-    failed(doctor(root, "/usr/bin/python3"), "pas créé")
-
-
-@pytest.mark.skipif(not (Path(sys.prefix) / "bin" / "varstar").exists(), reason="varstar is not installed here")
-def test_script_hands_over_to_the_full_doctor(bare, tmp_path):
-    root = tmp_path / "complete"
-    shutil.copytree(bare, root, ignore=shutil.ignore_patterns(".venv"))
-    (root / ".venv").symlink_to(sys.prefix)
-    p = doctor(root, "/usr/bin/python3" if os.access("/usr/bin/python3", os.X_OK) else sys.executable)
-    assert "varstar doctor" in p.stdout and "Catalogues" in p.stdout and "Traceback" not in p.stderr

@@ -107,20 +107,6 @@ def check_import(name: str | None, reason: str) -> Diagnostic:
                       "supprimer .venv (rm -rf .venv), puis relancer tools/setup.sh")
 
 
-VENV_ABSENT, VENV_BROKEN, VENV_EMPTY = "pas créé", "inutilisable", "incomplet"
-
-
-def check_venv(path: str, state: str) -> Diagnostic:
-    """The .venv folder of the project, when varstar cannot run from it (``state``: VENV_*)."""
-    advice = "lancer tools/setup.sh" if state == VENV_ABSENT else "relancer tools/setup.sh"
-    detail = path
-    if state == VENV_BROKEN:
-        advice = "supprimer .venv (rm -rf .venv), puis relancer tools/setup.sh"
-    elif state == VENV_EMPTY:
-        detail = "la commande varstar n'y est pas installée"
-    return Diagnostic(ERROR, ENVIRONMENT, ".venv", state, detail, f"Environnement .venv {state} : {path}", advice)
-
-
 def check_config(path: str | None, error: str | None, ignored: str | None) -> list[Diagnostic]:
     """``path``: file given with -c; ``ignored``: a config.yaml of the current folder that no command reads
     without -c (issue #49)."""

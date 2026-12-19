@@ -1,4 +1,4 @@
-"""What runs before anything else: the « varstar » command, and « python3 tools/doctor.py ».
+"""What runs before anything else: the « varstar » command.
 
 The commands (``cli.app``) import every library of the pipeline. When one is missing, Python stops with a
 traceback before « varstar doctor » can say anything: here the failure becomes a short report. Standard

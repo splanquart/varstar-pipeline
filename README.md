@@ -196,7 +196,7 @@ Toutes les commandes et options : [docs/CLI.md](docs/CLI.md).
 
 | Message ou symptôme | Que faire |
 |---|---|
-| `command not found: varstar` | Activer l'environnement : `source .venv/bin/activate`. Si cela ne suffit pas, `python3 tools/doctor.py` dit ce qui manque (`.venv` ou bibliothèques). |
+| `command not found: varstar` | Activer l'environnement : `source .venv/bin/activate`. Si le dossier `.venv/` n'existe pas, lancer `tools/setup.sh`. |
 | `varstar ne peut pas démarrer` | Une bibliothèque Python manque, par exemple après une mise à jour du projet : relancer `tools/setup.sh`. |
 | `siril-cli introuvable` | Lancer `varstar doctor -c config.yaml`, qui cherche Siril sur l'ordinateur. Installer Siril, ou indiquer son chemin dans `paths.siril_cli`. |
 | Fenêtre macOS « Python a quitté de manière imprévue » pendant la calibration | Bogue connu de Siril, contourné par `siril.python_init_guard: auto` (défaut) ([issue #1](https://github.com/splanquart/varstar-pipeline/issues/1)). |
